@@ -47,9 +47,9 @@ export const UsageLine: React.FC = () => {
   return (
     <div
       id="usage-meter-line"
-      className="relative pe-[70px] ps-3 sm:ps-4 pb-2 -mt-1 text-[11px] text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-[#131720]"
+      className="relative pe-[70px] ps-3 sm:ps-4 py-1.5 min-h-[46px] flex items-center text-[11px] text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-[#131720]"
     >
-      <div className="grid grid-cols-[auto_auto_auto_auto_auto] justify-start gap-x-5 gap-y-0.5">
+      <div className="grid min-w-0 grid-cols-[auto_auto_auto_auto_auto] justify-start gap-x-5 gap-y-0.5">
         {totals.requests > 0 && last && (
           <>
             <span data-i18n className="whitespace-nowrap">
@@ -77,7 +77,7 @@ export const UsageLine: React.FC = () => {
         onClick={openUsagePanel}
         aria-label={t('usage_details')}
         title={t('usage_details')}
-        className="absolute end-4 top-0 bottom-1 my-auto w-[34px] h-[34px] flex items-center justify-center rounded-[10px] text-[#1EB996] bg-[#1EB996]/15 ring-1 ring-inset ring-[#1EB996]/25 hover:bg-[#1EB996]/25 active:scale-95 transition cursor-pointer"
+        className="absolute end-4 top-0 bottom-0 my-auto w-[34px] h-[34px] flex items-center justify-center rounded-[10px] text-[#1EB996] bg-[#1EB996]/15 ring-1 ring-inset ring-[#1EB996]/25 hover:bg-[#1EB996]/25 active:scale-95 transition cursor-pointer"
       >
         <Clock className="w-[18px] h-[18px]" aria-hidden="true" />
       </button>
