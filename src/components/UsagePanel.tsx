@@ -107,7 +107,10 @@ export const UsagePanel: React.FC = () => {
                           </span>
                         )}
                       </td>
-                      <td className="py-2 text-end"><bdi>{formatCount(r.requests)}</bdi></td>
+                      <td className="py-2 text-end">
+                        <bdi>{formatCount(r.requests)}</bdi>
+                        {r.failed > 0 && <bdi className="block text-[10px] text-amber-500">{t('usage_failed_n', formatCount(r.failed))}</bdi>}
+                      </td>
                       <td className="py-2 text-end"><bdi>{r.hasTokens ? formatCount(r.inputTokens) : dash}</bdi></td>
                       <td className="py-2 text-end"><bdi>{r.hasTokens ? formatCount(r.outputTokens) : dash}</bdi></td>
                       <td className="py-2 text-end"><bdi>{r.hasTokens ? formatCount(r.thinkingTokens) : dash}</bdi></td>

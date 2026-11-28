@@ -42,7 +42,7 @@ export const UsageLine: React.FC = () => {
           <span aria-hidden="true">|</span>
           <span>
             <span data-i18n>{t('usage_today')}</span>{' '}
-            <bdi className="font-semibold text-slate-700 dark:text-slate-200">{totals.requests === 1 ? t('usage_request_one') : t('usage_requests_n', formatCount(totals.requests))}</bdi> ·{' '}
+            <bdi className="font-semibold text-slate-700 dark:text-slate-200">{totals.requests === 1 ? t('usage_request_one') : t('usage_requests_n', formatCount(totals.requests))}</bdi>{totals.failed > 0 && <bdi> ({t('usage_failed_n', formatCount(totals.failed))})</bdi>} ·{' '}
             <bdi>{todayAmount}</bdi>
           </span>
         </>

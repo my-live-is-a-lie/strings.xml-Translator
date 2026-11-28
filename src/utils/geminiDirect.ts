@@ -391,7 +391,7 @@ export async function geminiTranslateDirect(opts: {
    */
   onModelFailover?: (model: string) => void;
   /** Every reply Google sent (also one that failed the structure check), with its token counts. */
-  onUsage?: (u: { model: string; inputTokens?: number; outputTokens?: number; thinkingTokens?: number }) => void;
+  onUsage?: (u: { model: string; inputTokens?: number; outputTokens?: number; thinkingTokens?: number; failed?: boolean }) => void;
 }): Promise<string> {
   const { apiKey, sourceText, targetLang = 'ar', targetLocaleName, pluralQuantity, signal, sourceLang } = opts;
   const langLabel = targetLocaleName ? `${targetLocaleName} (${targetLang})` : targetLang;
@@ -463,6 +463,7 @@ ${sourceText}`;
     return handleModelResponse(res, model);
   };
 
+  const usageReported = new Set<string>();
   const handleModelResponse = async (res: Response, model: string): Promise<string> => {
 
     if (!res.ok) {
@@ -515,6 +516,7 @@ ${sourceText}`;
       usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number; thoughtsTokenCount?: number };
     };
     if (opts.onUsage && data.usageMetadata) {
+      usageReported.add(model);
       try {
         opts.onUsage({
           model,
@@ -569,6 +571,14 @@ ${sourceText}`;
       workingModel = model;
       return out;
     } catch (err) {
+      // A failed or cancelled attempt was still sent (and a cancelled one may be billed), so it is counted as a failed request.
+      if (!usageReported.has(model)) {
+        try {
+          opts.onUsage?.({ model, failed: true });
+        } catch (cbErr) {
+          debugIgnored('geminiDirect', cbErr);
+        }
+      }
       if (signal?.aborted) throw err; // the user cancelled: stop, don't fail over
       if (sig?.aborted) return null; // a sibling model won the race and aborted this one
       // A definite key problem (invalid/expired key, exhausted quota) is remembered so the caller
