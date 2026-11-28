@@ -16,16 +16,12 @@ export interface UsageRecord {
   /** Texts in the request (a batch counts once). */
   strings?: number;
   ms?: number;
-  /** The attempt failed or was cancelled: still counted as a request, with no tokens. */
-  failed?: boolean;
 }
 
 export interface UsageRow {
   providerType: string;
   model: string;
   requests: number;
-  /** Of `requests`, how many failed or were cancelled. */
-  failed: number;
   chars: number;
   inputTokens: number;
   outputTokens: number;
@@ -48,7 +44,6 @@ export interface UsageLast {
 
 export interface UsageTotals {
   requests: number;
-  failed: number;
   chars: number;
   inputTokens: number;
   outputTokens: number;
@@ -139,7 +134,6 @@ export const dailyUsageSink: UsageSink = {
         providerType: r.providerType,
         model,
         requests: 0,
-        failed: 0,
         chars: 0,
         inputTokens: 0,
         outputTokens: 0,
@@ -147,7 +141,6 @@ export const dailyUsageSink: UsageSink = {
         hasTokens: false,
       } as UsageRow);
     row.requests += 1;
-    if (r.failed) row.failed = (row.failed || 0) + 1;
     row.chars += r.chars || 0;
     if (r.inputTokens != null || r.outputTokens != null) {
       row.hasTokens = true;
@@ -160,7 +153,7 @@ export const dailyUsageSink: UsageSink = {
       r.inputTokens != null || r.outputTokens != null
         ? (r.inputTokens || 0) + (r.outputTokens || 0) + (r.thinkingTokens || 0)
         : null;
-    if (!r.failed) s.last = {
+    s.last = {
       at: Date.now(),
       providerType: r.providerType,
       model,
@@ -174,10 +167,9 @@ export const dailyUsageSink: UsageSink = {
     emit();
   },
   totals() {
-    const t: UsageTotals = { requests: 0, failed: 0, chars: 0, inputTokens: 0, outputTokens: 0, thinkingTokens: 0 };
+    const t: UsageTotals = { requests: 0, chars: 0, inputTokens: 0, outputTokens: 0, thinkingTokens: 0 };
     for (const row of Object.values(readStored().rows)) {
       t.requests += row.requests;
-      t.failed += row.failed || 0;
       t.chars += row.chars;
       t.inputTokens += row.inputTokens;
       t.outputTokens += row.outputTokens;

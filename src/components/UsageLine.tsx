@@ -19,17 +19,23 @@ export const UsageLine: React.FC = () => {
   const thousand = t('usage_thousand');
   const inOut = (i: number, o: number, compact: boolean) => {
     const f = (n: number) => (compact ? compactCount(n, thousand) : formatCount(n));
-    return `${t('usage_in_short', f(i))} · ${t('usage_out_short', f(o))}`;
+    return [t('usage_in_short', f(i)), t('usage_out_short', f(o)), t('usage_total_short', f(i + o))];
   };
+  const parts = (items: string[]) =>
+    items.map((x, k) => (
+      <bdi key={k} className={k > 0 ? 'ms-2' : ''}>
+        {x}
+      </bdi>
+    ));
   const hasTokensToday = totals.inputTokens + totals.outputTokens + totals.thinkingTokens > 0;
   const todayAmount = hasTokensToday
     ? inOut(totals.inputTokens, totals.outputTokens + totals.thinkingTokens, true)
-    : t('usage_chars_n', compactCount(totals.chars, thousand));
-  const lastAmount = !last
-    ? ''
+    : [t('usage_chars_n', compactCount(totals.chars, thousand))];
+  const lastAmount: string[] = !last
+    ? []
     : last.inputTokens != null && last.outputTokens != null
       ? inOut(last.inputTokens, last.outputTokens, false)
-      : t('usage_chars_n', formatCount(last.chars));
+      : [t('usage_chars_n', formatCount(last.chars))];
   const lastSeconds = last?.ms != null ? ` · ${(last.ms / 1000).toFixed(1)} ${t('usage_seconds')}` : '';
 
   const strong = 'font-semibold text-slate-700 dark:text-slate-200';
@@ -40,17 +46,17 @@ export const UsageLine: React.FC = () => {
     >
       {totals.requests > 0 && last && (
         <div className="whitespace-nowrap">
-          <span data-i18n>{t('usage_last')}</span> <bdi className={strong}>{lastAmount}</bdi>
+          <span data-i18n>{t('usage_last')}</span> <span className={strong}>{parts(lastAmount)}</span>
           <bdi>{lastSeconds}</bdi>
         </div>
       )}
-      <div className="flex items-center gap-4">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-0.5">
         <span className="whitespace-nowrap">
           {totals.requests === 0 ? (
             <span data-i18n>{t('usage_empty')}</span>
           ) : (
             <>
-              <span data-i18n>{t('usage_today')}</span> <bdi className={strong}>{todayAmount}</bdi>
+              <span data-i18n>{t('usage_today')}</span> <span className={strong}>{parts(todayAmount)}</span>
             </>
           )}
         </span>
