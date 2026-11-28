@@ -1,5 +1,5 @@
 import React from 'react';
-import { BarChart3 } from 'lucide-react';
+import { Clock } from 'lucide-react';
 import { useT } from '../i18n/i18n';
 import { formatCount, openUsagePanel, useDailyUsage, useShowUsageLine } from '../utils/usageMeter';
 
@@ -22,12 +22,6 @@ export const UsageLine: React.FC = () => {
     const f = (n: number) => (compact ? compactCount(n, thousand) : formatCount(n));
     return [t('usage_in_short', f(i)), t('usage_out_short', f(o)), t('usage_total_short', f(i + o))];
   };
-  const parts = (items: string[]) =>
-    items.map((x, k) => (
-      <bdi key={k} className={k > 0 ? 'ms-5' : ''}>
-        {x}
-      </bdi>
-    ));
   const hasTokensToday = totals.inputTokens + totals.outputTokens + totals.thinkingTokens > 0;
   const todayAmount = hasTokensToday
     ? inOut(totals.inputTokens, totals.outputTokens + totals.thinkingTokens, true)
@@ -40,36 +34,52 @@ export const UsageLine: React.FC = () => {
   const lastSeconds = last?.ms != null ? ` · ${(last.ms / 1000).toFixed(1)} ${t('usage_seconds')}` : '';
 
   const strong = 'font-semibold text-slate-700 dark:text-slate-200';
+  const cells = (items: string[]) =>
+    items.length === 1 ? (
+      <bdi className={`${strong} whitespace-nowrap col-span-3`}>{items[0]}</bdi>
+    ) : (
+      items.map((x, k) => (
+        <bdi key={k} className={`${strong} whitespace-nowrap`}>
+          {x}
+        </bdi>
+      ))
+    );
   return (
     <div
       id="usage-meter-line"
-      className="relative pl-12 pr-3 sm:pr-4 pb-2 -mt-1 flex flex-col gap-0.5 text-[11px] text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-[#131720]"
+      className="relative pe-14 ps-3 sm:ps-4 pb-2 -mt-1 text-[11px] text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-[#131720]"
     >
-      {totals.requests > 0 && last && (
-        <div className="whitespace-nowrap">
-          <span data-i18n>{t('usage_last')}</span> <span className={strong}>{parts(lastAmount)}</span>
-          <bdi>{lastSeconds}</bdi>
-        </div>
-      )}
-      <div>
-        <span className="whitespace-nowrap">
-          {totals.requests === 0 ? (
-            <span data-i18n>{t('usage_empty')}</span>
-          ) : (
-            <>
-              <span data-i18n>{t('usage_today')}</span> <span className={strong}>{parts(todayAmount)}</span>
-            </>
-          )}
-        </span>
+      <div className="grid grid-cols-[auto_auto_auto_auto_auto] justify-start gap-x-5 gap-y-0.5">
+        {totals.requests > 0 && last && (
+          <>
+            <span data-i18n className="whitespace-nowrap">
+              {t('usage_last')}
+            </span>
+            {cells(lastAmount)}
+            <bdi className="whitespace-nowrap">{lastSeconds.replace(/^ · /, '')}</bdi>
+          </>
+        )}
+        {totals.requests === 0 ? (
+          <span data-i18n className="col-span-5">
+            {t('usage_empty')}
+          </span>
+        ) : (
+          <>
+            <span data-i18n className="whitespace-nowrap">
+              {t('usage_today')}
+            </span>
+            {cells(todayAmount)}
+          </>
+        )}
       </div>
       <button
         type="button"
         onClick={openUsagePanel}
         aria-label={t('usage_details')}
         title={t('usage_details')}
-        className="absolute left-2 top-0 bottom-1 my-auto w-8 h-8 flex items-center justify-center rounded-lg text-[#1EB996] hover:bg-slate-200/70 dark:hover:bg-[#202634] cursor-pointer"
+        className="absolute end-2 top-0 bottom-1 my-auto w-[34px] h-[34px] flex items-center justify-center rounded-[10px] text-[#1EB996] bg-[#1EB996]/15 ring-1 ring-inset ring-[#1EB996]/25 hover:bg-[#1EB996]/25 active:scale-95 transition cursor-pointer"
       >
-        <BarChart3 className="w-4 h-4" aria-hidden="true" />
+        <Clock className="w-[18px] h-[18px]" aria-hidden="true" />
       </button>
     </div>
   );
