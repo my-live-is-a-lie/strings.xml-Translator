@@ -31,7 +31,7 @@ export const UsageLine: React.FC = () => {
     : last.inputTokens != null && last.outputTokens != null
       ? inOut(last.inputTokens, last.outputTokens, false)
       : [t('usage_chars_n', formatCount(last.chars))];
-  const lastSeconds = last?.ms != null ? ` · ${(last.ms / 1000).toFixed(1)} ${t('usage_seconds')}` : '';
+  const lastSeconds = last?.ms != null ? `${last.ms >= 9950 ? Math.round(last.ms / 1000) : (last.ms / 1000).toFixed(1)}${t('usage_seconds')}` : '';
 
   const strong = 'font-semibold text-slate-700 dark:text-slate-200';
   const cells = (items: string[]) =>
@@ -47,9 +47,9 @@ export const UsageLine: React.FC = () => {
   return (
     <div
       id="usage-meter-line"
-      className="relative pe-[56px] min-[400px]:pe-[70px] ps-3 max-[340px]:ps-2 sm:ps-4 py-1.5 min-h-[46px] flex items-center text-[10.5px] max-[340px]:text-[10px] text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-[#131720]"
+      className="relative pe-[48px] ps-3 max-[340px]:ps-2 sm:ps-4 py-1.5 min-h-[40px] flex items-center text-[10px] max-[340px]:text-[9.5px] text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-[#131720]"
     >
-      <div className="grid min-w-0 grid-cols-[auto_auto_auto_auto] min-[400px]:grid-cols-[auto_auto_auto_auto_auto] justify-start gap-x-2 max-[340px]:gap-x-1.5 min-[400px]:gap-x-4 gap-y-0.5">
+      <div className="grid min-w-0 grid-cols-[auto_auto_auto_auto_auto] justify-start gap-x-2.5 max-[340px]:gap-x-1.5 gap-y-0.5">
         {totals.requests > 0 && last && (
           <>
             <span data-i18n className="whitespace-nowrap">
@@ -57,7 +57,7 @@ export const UsageLine: React.FC = () => {
               <span className="max-[340px]:hidden">{t('usage_last').slice(t('usage_last').split(' ')[0].length)}</span>
             </span>
             {cells(lastAmount)}
-            <bdi className="whitespace-nowrap hidden min-[400px]:inline">{lastSeconds.replace(/^ · /, '')}</bdi>
+            <bdi className="whitespace-nowrap">{lastSeconds}</bdi>
           </>
         )}
         {totals.requests === 0 ? (
@@ -78,9 +78,9 @@ export const UsageLine: React.FC = () => {
         onClick={openUsagePanel}
         aria-label={t('usage_details')}
         title={t('usage_details')}
-        className="absolute end-4 top-0 bottom-0 my-auto w-[34px] h-[34px] flex items-center justify-center rounded-[10px] text-[#1EB996] bg-[#1EB996]/15 ring-1 ring-inset ring-[#1EB996]/25 hover:bg-[#1EB996]/25 active:scale-95 transition cursor-pointer"
+        className="absolute end-3 top-0 bottom-0 my-auto w-7 h-7 flex items-center justify-center rounded-lg text-[#1EB996] bg-[#1EB996]/15 ring-1 ring-inset ring-[#1EB996]/25 hover:bg-[#1EB996]/25 active:scale-95 transition cursor-pointer"
       >
-        <Clock className="w-[18px] h-[18px]" aria-hidden="true" />
+        <Clock className="w-4 h-4" aria-hidden="true" />
       </button>
     </div>
   );
