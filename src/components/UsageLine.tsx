@@ -1,4 +1,5 @@
 import React from 'react';
+import { BarChart3 } from 'lucide-react';
 import { useT } from '../i18n/i18n';
 import { formatCount, openUsagePanel, useDailyUsage, useShowUsageLine } from '../utils/usageMeter';
 
@@ -23,7 +24,7 @@ export const UsageLine: React.FC = () => {
   };
   const parts = (items: string[]) =>
     items.map((x, k) => (
-      <bdi key={k} className={k > 0 ? 'ms-2' : ''}>
+      <bdi key={k} className={k > 0 ? 'ms-5' : ''}>
         {x}
       </bdi>
     ));
@@ -42,7 +43,7 @@ export const UsageLine: React.FC = () => {
   return (
     <div
       id="usage-meter-line"
-      className="px-3 sm:px-4 pb-2 -mt-1 flex flex-col gap-0.5 text-[11px] text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-[#131720]"
+      className="relative pl-12 pr-3 sm:pr-4 pb-2 -mt-1 flex flex-col gap-0.5 text-[11px] text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-[#131720]"
     >
       {totals.requests > 0 && last && (
         <div className="whitespace-nowrap">
@@ -50,7 +51,7 @@ export const UsageLine: React.FC = () => {
           <bdi>{lastSeconds}</bdi>
         </div>
       )}
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-0.5">
+      <div>
         <span className="whitespace-nowrap">
           {totals.requests === 0 ? (
             <span data-i18n>{t('usage_empty')}</span>
@@ -60,10 +61,16 @@ export const UsageLine: React.FC = () => {
             </>
           )}
         </span>
-        <button type="button" onClick={openUsagePanel} className="text-[#1EB996] hover:underline cursor-pointer whitespace-nowrap">
-          <span data-i18n>{t('usage_details')}</span>
-        </button>
       </div>
+      <button
+        type="button"
+        onClick={openUsagePanel}
+        aria-label={t('usage_details')}
+        title={t('usage_details')}
+        className="absolute left-2 top-0 bottom-1 my-auto w-8 h-8 flex items-center justify-center rounded-lg text-[#1EB996] hover:bg-slate-200/70 dark:hover:bg-[#202634] cursor-pointer"
+      >
+        <BarChart3 className="w-4 h-4" aria-hidden="true" />
+      </button>
     </div>
   );
 };
