@@ -22,6 +22,8 @@ export const USAGE_STRINGS: Record<string, { en: string; ar: string }> = {
   usage_requests_n: { en: '%1$s requests', ar: '%1$s طلبًا' },
   usage_request_one: { en: '1 request', ar: 'طلب واحد' },
   usage_failed_n: { en: '%1$s failed', ar: '%1$s فاشلة' },
+  usage_in_short: { en: '%1$s in', ar: '%1$s دخل' },
+  usage_out_short: { en: '%1$s out', ar: '%1$s خرج' },
   usage_tokens_n: { en: '%1$s tokens', ar: '%1$s توكن' },
   usage_chars_n: { en: '%1$s chars', ar: '%1$s حرفًا' },
   usage_empty: { en: 'No requests yet today', ar: 'لا طلبات اليوم بعد' },

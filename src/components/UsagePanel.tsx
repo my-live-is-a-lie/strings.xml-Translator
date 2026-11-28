@@ -80,12 +80,12 @@ export const UsagePanel: React.FC = () => {
             <table className="w-full text-xs">
               <thead>
                 <tr className="text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-[#2F384B]">
-                  <th data-i18n className="py-2 text-start font-medium">{t('usage_col_model')}</th>
-                  <th data-i18n className="py-2 text-end font-medium">{t('usage_requests')}</th>
-                  <th data-i18n className="py-2 text-end font-medium">{t('usage_col_in')}</th>
-                  <th data-i18n className="py-2 text-end font-medium">{t('usage_col_out')}</th>
-                  <th data-i18n className="py-2 text-end font-medium">{t('usage_col_think')}</th>
-                  <th data-i18n className="py-2 text-end font-medium">{t('usage_chars')}</th>
+                  <th data-i18n className="py-2 px-2 text-start font-medium">{t('usage_col_model')}</th>
+                  <th data-i18n className="py-2 px-2 text-end whitespace-nowrap font-medium">{t('usage_requests')}</th>
+                  <th data-i18n className="py-2 px-2 text-end whitespace-nowrap font-medium">{t('usage_col_in')}</th>
+                  <th data-i18n className="py-2 px-2 text-end whitespace-nowrap font-medium">{t('usage_col_out')}</th>
+                  <th data-i18n className="py-2 px-2 text-end whitespace-nowrap font-medium">{t('usage_col_think')}</th>
+                  <th data-i18n className="py-2 px-2 text-end whitespace-nowrap font-medium">{t('usage_chars')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -96,7 +96,7 @@ export const UsagePanel: React.FC = () => {
                       key={`${r.providerType}|${r.model}`}
                       className={`border-b border-slate-100 dark:border-[#232936] ${isCurrent ? 'bg-emerald-500/5' : ''}`}
                     >
-                      <td className="py-2 text-start">
+                      <td className="py-2 px-2 text-start">
                         <bdi className="text-slate-800 dark:text-slate-100">
                           {NAMES[r.providerType] ?? r.providerType}
                           {r.model ? ` · ${r.model}` : ''}
@@ -107,14 +107,14 @@ export const UsagePanel: React.FC = () => {
                           </span>
                         )}
                       </td>
-                      <td className="py-2 text-end">
+                      <td className="py-2 px-2 text-end whitespace-nowrap">
                         <bdi>{formatCount(r.requests)}</bdi>
                         {r.failed > 0 && <bdi className="block text-[10px] text-amber-500">{t('usage_failed_n', formatCount(r.failed))}</bdi>}
                       </td>
-                      <td className="py-2 text-end"><bdi>{r.hasTokens ? formatCount(r.inputTokens) : dash}</bdi></td>
-                      <td className="py-2 text-end"><bdi>{r.hasTokens ? formatCount(r.outputTokens) : dash}</bdi></td>
-                      <td className="py-2 text-end"><bdi>{r.hasTokens ? formatCount(r.thinkingTokens) : dash}</bdi></td>
-                      <td className="py-2 text-end"><bdi>{formatCount(r.chars)}</bdi></td>
+                      <td className="py-2 px-2 text-end whitespace-nowrap"><bdi>{r.hasTokens ? formatCount(r.inputTokens) : dash}</bdi></td>
+                      <td className="py-2 px-2 text-end whitespace-nowrap"><bdi>{r.hasTokens ? formatCount(r.outputTokens) : dash}</bdi></td>
+                      <td className="py-2 px-2 text-end whitespace-nowrap"><bdi>{r.hasTokens ? formatCount(r.thinkingTokens) : dash}</bdi></td>
+                      <td className="py-2 px-2 text-end whitespace-nowrap"><bdi>{formatCount(r.chars)}</bdi></td>
                     </tr>
                   );
                 })}

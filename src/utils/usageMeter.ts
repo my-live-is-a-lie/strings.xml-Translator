@@ -40,6 +40,9 @@ export interface UsageLast {
   model: string;
   chars: number;
   tokens: number | null;
+  /** Input and output (output includes thinking) tokens; null when the provider reports none. */
+  inputTokens: number | null;
+  outputTokens: number | null;
   ms: number | null;
 }
 
@@ -163,6 +166,8 @@ export const dailyUsageSink: UsageSink = {
       model,
       chars: r.chars || 0,
       tokens,
+      inputTokens: tokens == null ? null : r.inputTokens || 0,
+      outputTokens: tokens == null ? null : (r.outputTokens || 0) + (r.thinkingTokens || 0),
       ms: r.ms ?? null,
     };
     write(s);
