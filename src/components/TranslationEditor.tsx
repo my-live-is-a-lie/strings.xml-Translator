@@ -6,6 +6,7 @@ import { createPortal } from 'react-dom';
 import { Copy, Check, Sparkles, RotateCcw, Undo2, Redo2, Clipboard, AlertCircle } from 'lucide-react';
 import { ResourceItem, SingleStringItem, PluralStringItem, ArrayStringItem } from '../types';
 import { EditorActionButtons } from './EditorActionButtons';
+import { UsageLine } from './UsageLine';
 import { EditorNavFooter } from './EditorNavFooter';
 import { DemoBanner } from './DemoBanner';
 import { LanguageSelectorModal } from './LanguageSelectorModal';
@@ -3040,6 +3041,7 @@ export const TranslationEditor: React.FC<TranslationEditorProps> = ({
             onSuggest={handleSuggest}
             onOpenLanguageModal={() => setShowLangModal(true)}
           />
+          <UsageLine />
           </>)}
         </div>
 

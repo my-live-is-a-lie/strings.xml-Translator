@@ -17,6 +17,7 @@ import {
   scheduleStoredWrite,
 } from './storage';
 import { geminiTranslateDirect } from './geminiDirect';
+import { recordUsage } from './usageMeter';
 import {
   clearProviderRuntimeErrorOnSuccess,
   recordModelRuntimeSuccess,
@@ -1321,6 +1322,7 @@ async function translateSingleSegmentUncached(
 
     // 1. Server first when reachable
     if (serverProvidersAvailable()) {
+      const serverStartedAt = Date.now();
       try {
         const pRes = await withRetry(() =>
           fetchWithTimeout(
@@ -1358,6 +1360,7 @@ async function translateSingleSegmentUncached(
           throw providerHttpError('server provider', pRes.status);
         }
         const pData = (await pRes.json()) as { translatedText?: string };
+        recordUsage({ providerType: activeProvider.type, chars: coreText.length, strings: 1, ms: Date.now() - serverStartedAt });
         if (pData && typeof pData.translatedText === 'string' && pData.translatedText.trim()) {
           const cleaned = stripMetadataLabels(pData.translatedText, coreText);
           if (cleaned && !isPollutedTranslation(cleaned)) {
@@ -1376,6 +1379,7 @@ async function translateSingleSegmentUncached(
     // 2. Direct client translation, native app only (CapacitorHttp bypasses CORS)
     if (!directProvidersAvailable()) return null;
     try {
+      const directStartedAt = Date.now();
       const directResult = await withRetry(() =>
         directCallProviderWithKey(
           activeProvider.type,
@@ -1390,6 +1394,7 @@ async function translateSingleSegmentUncached(
           activeProvider.type === 'deepl' ? sanitizeDeeplOptions(activeProvider.deeplOptions) : undefined
         )
       );
+      recordUsage({ providerType: activeProvider.type, chars: coreText.length, ...directResult?.usage, strings: 1, ms: Date.now() - directStartedAt });
       if (directResult && directResult.translatedText) {
         const cleaned = stripMetadataLabels(directResult.translatedText, coreText);
         if (cleaned && !isPollutedTranslation(cleaned)) {
@@ -1415,7 +1420,9 @@ async function translateSingleSegmentUncached(
     if (!userGeminiKey) return null;
 
     try {
+      const startedAt = Date.now();
       const translated = await geminiTranslateDirect({
+        onUsage: (u) => recordUsage({ providerType: 'gemini', ...u, chars: coreText.length, strings: 1, ms: Date.now() - startedAt }),
         apiKey: userGeminiKey,
         sourceText: coreText,
         targetLang: directLang,
@@ -1735,6 +1742,7 @@ export async function prewarmProviderBatch(
 
   for (let i = 0; i < pending.length; i += BATCH_SIZE) {
     const chunk = pending.slice(i, i + BATCH_SIZE);
+    const batchStartedAt = Date.now();
     try {
       const res = await fetchWithTimeout(
         `${API_BASE}/api/providers/translate-batch`,
@@ -1755,6 +1763,7 @@ export async function prewarmProviderBatch(
         60000
       );
       if (!res.ok) return; // Remaining strings use the per-string path, which reports errors individually
+      recordUsage({ providerType: provider.type, chars: chunk.join('').length, strings: chunk.length, ms: Date.now() - batchStartedAt });
       const data = (await res.json()) as { translations?: Array<string | null> };
       chunk.forEach((src, idx) => {
         const raw = data.translations?.[idx];

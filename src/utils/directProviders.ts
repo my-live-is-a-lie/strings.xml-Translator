@@ -32,6 +32,8 @@ export type DirectProviderType = (typeof DIRECT_PROVIDER_TYPES)[number];
 export interface DirectProviderResult {
   translatedText: string;
   detectedType: string;
+  /** Token counts when the provider reports them (OpenAI). */
+  usage?: { inputTokens?: number; outputTokens?: number };
 }
 
 export interface DirectProviderTestResult {
@@ -256,11 +258,15 @@ export async function directCallProviderWithKey(
     return stripMetadataWrappers(text, sourceText);
   };
 
+  let openAiUsage: DirectProviderResult['usage'];
   const tryOpenAI = async (): Promise<string> => {
     const langLabel = targetLocaleName ? `${targetLocaleName} (${targetLang})` : targetLang;
     const pluralContext = pluralQuantity ? ` (CLDR plural form: ${pluralQuantity})` : '';
 
-    const res = await nativeFetch<{ choices?: Array<{ message?: { content?: string } }> }>(
+    const res = await nativeFetch<{
+      choices?: Array<{ message?: { content?: string } }>;
+      usage?: { prompt_tokens?: number; completion_tokens?: number };
+    }>(
       'https://api.openai.com/v1/chat/completions',
       {
         method: 'POST',
@@ -279,6 +285,9 @@ export async function directCallProviderWithKey(
       }
     );
     if (!res.ok) throw providerHttpError('OpenAI API', res.status);
+    if (res.data?.usage) {
+      openAiUsage = { inputTokens: res.data.usage.prompt_tokens, outputTokens: res.data.usage.completion_tokens };
+    }
     const content = res.data?.choices?.[0]?.message?.content;
     if (!content) throw new Error('OpenAI API: استجابة فارغة / Empty response');
     const cleaned = stripMetadataWrappers(content, sourceText);
@@ -472,7 +481,8 @@ export async function directCallProviderWithKey(
 
   if ((DIRECT_PROVIDER_TYPES as readonly string[]).includes(providerType)) {
     const runner = runners[providerType as DirectProviderType];
-    return { translatedText: await runner.fn(), detectedType: runner.type };
+    const translatedText = await runner.fn();
+    return { translatedText, detectedType: runner.type, ...(runner.type === 'openai' && openAiUsage ? { usage: openAiUsage } : {}) };
   }
 
   // Auto-detect based on key pattern

@@ -390,6 +390,8 @@ export async function geminiTranslateDirect(opts: {
    * saved selection. Transient pinned failures never trigger this - the pick stands.
    */
   onModelFailover?: (model: string) => void;
+  /** Every reply Google sent (also one that failed the structure check), with its token counts. */
+  onUsage?: (u: { model: string; inputTokens?: number; outputTokens?: number; thinkingTokens?: number }) => void;
 }): Promise<string> {
   const { apiKey, sourceText, targetLang = 'ar', targetLocaleName, pluralQuantity, signal, sourceLang } = opts;
   const langLabel = targetLocaleName ? `${targetLocaleName} (${targetLang})` : targetLang;
@@ -455,13 +457,13 @@ ${sourceText}`;
           GEMINI_TIMEOUT_MS,
           sig
         );
-        return handleModelResponse(retry);
+        return handleModelResponse(retry, model);
       }
     }
-    return handleModelResponse(res);
+    return handleModelResponse(res, model);
   };
 
-  const handleModelResponse = async (res: Response): Promise<string> => {
+  const handleModelResponse = async (res: Response, model: string): Promise<string> => {
 
     if (!res.ok) {
       let message =
@@ -510,7 +512,20 @@ ${sourceText}`;
 
     const data = (await res.json()) as {
       candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+      usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number; thoughtsTokenCount?: number };
     };
+    if (opts.onUsage && data.usageMetadata) {
+      try {
+        opts.onUsage({
+          model,
+          inputTokens: data.usageMetadata.promptTokenCount ?? 0,
+          outputTokens: data.usageMetadata.candidatesTokenCount ?? 0,
+          thinkingTokens: data.usageMetadata.thoughtsTokenCount ?? 0,
+        });
+      } catch (err) {
+        debugIgnored('geminiDirect', err);
+      }
+    }
     const text = (data.candidates?.[0]?.content?.parts || [])
       .map((p) => p.text || '')
       .join('')
