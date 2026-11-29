@@ -1360,10 +1360,11 @@ async function translateSingleSegmentUncached(
           throw providerHttpError('server provider', pRes.status);
         }
         const pData = (await pRes.json()) as { translatedText?: string };
-        recordUsage({ providerType: activeProvider.type, chars: coreText.length, strings: 1, ms: Date.now() - serverStartedAt });
         if (pData && typeof pData.translatedText === 'string' && pData.translatedText.trim()) {
           const cleaned = stripMetadataLabels(pData.translatedText, coreText);
           if (cleaned && !isPollutedTranslation(cleaned)) {
+            // Counted only for a usable reply (not empty, not polluted)
+            recordUsage({ providerType: activeProvider.type, chars: coreText.length, strings: 1, ms: Date.now() - serverStartedAt });
             const restored = postProcess(restoreSegmentSyntax(cleaned, tokens, usesEscapedDoubleQuotes));
             if (!breaksIcuStructure(restored) && !changesLineBreaks(restored) && !isEchoReply(coreText, restored, baseLang)) {
               clearProviderRuntimeErrorOnSuccess(activeProvider.id);
@@ -1763,8 +1764,11 @@ export async function prewarmProviderBatch(
         60000
       );
       if (!res.ok) return; // Remaining strings use the per-string path, which reports errors individually
-      recordUsage({ providerType: provider.type, chars: chunk.join('').length, strings: chunk.length, ms: Date.now() - batchStartedAt });
       const data = (await res.json()) as { translations?: Array<string | null> };
+      // Counted only when the reply carries at least one non-empty translation
+      if (data.translations?.some((x) => typeof x === 'string' && x.trim())) {
+        recordUsage({ providerType: provider.type, chars: chunk.join('').length, strings: chunk.length, ms: Date.now() - batchStartedAt });
+      }
       chunk.forEach((src, idx) => {
         const raw = data.translations?.[idx];
         if (!raw) return;

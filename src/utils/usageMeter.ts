@@ -83,10 +83,27 @@ function readStored(): Stored {
     const raw = localStorage.getItem(KEY);
     if (raw) {
       const p = JSON.parse(raw) as Stored;
-      if (p && typeof p.date === 'string' && p.rows && typeof p.rows === 'object') {
+      if (p && typeof p.date === 'string' && p.rows && typeof p.rows === 'object' && !Array.isArray(p.rows)) {
         // A different local date means a new day: start from zero.
         if (p.date !== localDateKey()) return emptyDay();
-        return { date: p.date, rows: p.rows, last: p.last ?? null };
+        // Keep only well-formed rows; a damaged entry must never break rendering or recording.
+        const rows: Record<string, UsageRow> = {};
+        for (const [k, v] of Object.entries(p.rows)) {
+          if (!v || typeof v !== 'object') continue;
+          const n = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) && x >= 0 ? x : 0);
+          rows[k] = {
+            providerType: typeof v.providerType === 'string' ? v.providerType : k.split('|')[0],
+            model: typeof v.model === 'string' ? v.model : '',
+            requests: n(v.requests),
+            chars: n(v.chars),
+            inputTokens: n(v.inputTokens),
+            outputTokens: n(v.outputTokens),
+            thinkingTokens: n(v.thinkingTokens),
+            hasTokens: v.hasTokens === true,
+          };
+        }
+        const last = p.last && typeof p.last === 'object' ? p.last : null;
+        return { date: p.date, rows, last };
       }
     }
   } catch {
