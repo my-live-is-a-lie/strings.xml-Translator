@@ -1253,11 +1253,12 @@ async function translateSingleSegmentUncached(
     }
   }
 
-  // 1. Instant check in Android UI Glossary (exact or case-insensitive) when using built-in providers
+  // 1. Instant check in Android UI Glossary (exact or case-insensitive) for every provider, not
+  // only the built-in ones: these are fixed UI terms, so this costs no request and no tokens.
   const glossaryItem =
     ANDROID_LOCALIZATION_DICTIONARY[coreText] ||
     CASE_INSENSITIVE_GLOSSARY[coreText.toLowerCase()];
-  if (glossaryItem && activeProvider.isBuiltIn) {
+  if (glossaryItem) {
     const match = glossaryItem[directLang] || glossaryItem[baseLang];
     if (match) {
       return { text: wrapResult(match), source: 'glossary' };

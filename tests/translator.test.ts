@@ -5,6 +5,8 @@ import {
   clearTranslationCache,
   gtxLooksUnavailable,
   isRetryableError,
+  saveCustomProviders,
+  setActiveProviderId,
   suggestTranslation,
   withRetry,
 } from '../src/utils/translator';
@@ -345,5 +347,57 @@ describe('bulkTranslateItems isolates per-item failures', () => {
     const out = await bulkTranslateItems(items, 'ar', 'Arabic', (done, total) => progress.push([done, total]));
     expect(out.map((i) => (i as SingleStringItem).target)).toEqual(['مترجم', 'مترجم']);
     expect(progress[progress.length - 1]).toEqual([2, 2]);
+  });
+});
+
+describe('the offline glossary answers before any provider', () => {
+  // The glossary used to run only for the built-in engines, so a paid provider paid for a request
+  // (and fell back to the free engines when that request failed) even for a fixed Android UI term.
+  const usePaidGemini = () => {
+    saveCustomProviders([{ id: 'gemini-glossary', name: 'Gemini', type: 'gemini', apiKey: 'k' }]);
+    setActiveProviderId('gemini-glossary');
+  };
+  const forbiddenFetch = () =>
+    vi.fn(async () => {
+      throw new Error('no provider may be called for a glossary term');
+    });
+
+  afterEach(() => {
+    setActiveProviderId('google');
+  });
+
+  it('a paid provider is never called for a glossary term', async () => {
+    usePaidGemini();
+    const fetchMock = forbiddenFetch();
+    vi.stubGlobal('fetch', fetchMock);
+    const res = await suggestTranslation('Cancel', 'ar');
+    expect(res.text).toBe('إلغاء');
+    expect(res.source).toBe('glossary');
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('matches the glossary case-insensitively for a paid provider too', async () => {
+    usePaidGemini();
+    const fetchMock = forbiddenFetch();
+    vi.stubGlobal('fetch', fetchMock);
+    const res = await suggestTranslation('save changes', 'ar');
+    expect(res.text).toBe('حفظ التغييرات');
+    expect(res.source).toBe('glossary');
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('a term outside the glossary still reaches the paid provider', async () => {
+    usePaidGemini();
+    const fetchMock = vi.fn(
+      async () =>
+        new Response(
+          JSON.stringify({ candidates: [{ content: { parts: [{ text: 'نص مترجم' }] } }] }),
+          { status: 200 }
+        )
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    const res = await suggestTranslation('The quiet river bends past the old mill', 'ar');
+    expect(res.text).toBe('نص مترجم');
+    expect(fetchMock).toHaveBeenCalled();
   });
 });
