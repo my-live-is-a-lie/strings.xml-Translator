@@ -43,8 +43,8 @@ const GEMINI_BATCH_BUDGET_MS = 120000;
 
 export const GEMINI_BATCH_MAX_TEXTS = BATCH_MAX_TEXTS;
 export const GEMINI_BATCH_MAX_CHARS = BATCH_MAX_CHARS;
-/** Default short model list for batches: the alias plus one pinned fallback, not the whole discovery list. */
-export const GEMINI_BATCH_DEFAULT_MODELS = GEMINI_MODEL_CANDIDATES.slice(0, 2);
+/** Default model list for batches: the same names as a single string, never the whole discovery list. */
+export const GEMINI_BATCH_DEFAULT_MODELS = GEMINI_MODEL_CANDIDATES;
 
 export interface GeminiBatchOptions {
   apiKey: string;

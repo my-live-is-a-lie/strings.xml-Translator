@@ -557,15 +557,25 @@ describe('geminiTranslateDirect hedge delay', () => {
       hedgeDelayMs,
     });
 
-  it('hedges at 4 s by default: a second model starts while the first is slow', async () => {
+  it('hedges at the delay it is given: a second model starts while the first is slow', async () => {
     vi.useFakeTimers();
     const urls = slowFirstModel();
-    const p = run();
+    const p = run(4000);
     await vi.advanceTimersByTimeAsync(3900);
     expect(urls).toHaveLength(1);
     await vi.advanceTimersByTimeAsync(200);
     expect(urls).toHaveLength(2);
     expect(await p).toBe('B');
+  });
+
+  it('does not hedge by default: a model that is still working is never paid for twice', async () => {
+    vi.useFakeTimers();
+    const urls = slowFirstModel();
+    const p = run();
+    await vi.advanceTimersByTimeAsync(8100);
+    expect(urls).toHaveLength(1);
+    expect(await p).toBe('A');
+    expect(urls).toHaveLength(1);
   });
 
   it('with hedging off, a slow first model is the only one called', async () => {
@@ -611,14 +621,12 @@ describe('geminiTranslateDirect hedge delay', () => {
     expect(urls).toHaveLength(2);
   });
 
-  it.each([Infinity, NaN, -5])('falls back to the 4 s default for %s instead of starting every model at once', async (bad) => {
+  it.each([Infinity, NaN, -5])('treats %s as no hedging instead of starting every model at once', async (bad) => {
     vi.useFakeTimers();
     const urls = slowFirstModel();
     const p = run(bad);
-    await vi.advanceTimersByTimeAsync(3900);
+    await vi.advanceTimersByTimeAsync(8100);
     expect(urls).toHaveLength(1);
-    await vi.advanceTimersByTimeAsync(200);
-    expect(urls).toHaveLength(2);
-    expect(await p).toBe('B');
+    expect(await p).toBe('A');
   });
 });

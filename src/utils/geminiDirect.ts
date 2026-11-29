@@ -3,7 +3,8 @@ import { debugIgnored } from './debug';
 // The key goes from this browser to Google only; it never passes through this app's server.
 import type { ProviderTestResult } from './translator';
 import { sourceLangName } from '../shared/sourceLang';
-import { SYSTEM_INSTRUCTION, fetchWithTimeout } from '../shared/translateCore';
+import { SHORT_INSTRUCTION, SYSTEM_INSTRUCTION, fetchWithTimeout } from '../shared/translateCore';
+import { acceptBatchText, isBatchSafe } from './batchCore';
 import { validatePlaceholders } from './placeholderCheck';
 import {
   classifyGeminiKeyProblem,
@@ -20,7 +21,15 @@ const API_ROOT = 'https://generativelanguage.googleapis.com/v1beta';
 // Google retires models for new keys from time to time ("no longer available to new users"), so no single
 // name is trusted: the alias that always points at the current Flash model goes first, then pinned names,
 // and as a last resort the list of models the key can actually use is asked for.
-export const GEMINI_MODEL_CANDIDATES = ['gemini-flash-latest', 'gemini-3.8-flash', 'gemini-2.5-flash'];
+// Checked against a real free-tier key on Nov 29, 2026: the two Flash names exist but have no free quota,
+// the Flash-Lite pair answers, and gemini-2.5-flash is closed to new keys (keys that still have it get it
+// from the list of usable models below).
+export const GEMINI_MODEL_CANDIDATES = [
+  'gemini-flash-latest',
+  'gemini-3.8-flash',
+  'gemini-flash-lite-latest',
+  'gemini-3.1-flash-lite',
+];
 // High-demand spikes make a healthy model answer in 20s+ sometimes; the per-attempt timeout must
 // outlast that or every candidate times out one after another and verification always fails.
 const GEMINI_TIMEOUT_MS = 30000;
@@ -55,6 +64,14 @@ class GeminiStructureError extends Error {
 }
 
 /** Every candidate model is gone or retired for this key: the key answered, no model is usable. */
+/** The model answered 200 with no text. */
+export class GeminiEmptyReplyError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'GeminiEmptyReplyError';
+  }
+}
+
 export class GeminiNoModelError extends Error {
   constructor(message: string) {
     super(message);
@@ -394,9 +411,9 @@ export async function geminiTranslateDirect(opts: {
   /** Every reply Google sent (also one that failed the structure check), with its token counts. */
   onUsage?: (u: { model: string; inputTokens?: number; outputTokens?: number; thinkingTokens?: number }) => void;
   /**
-   * Delay before each further candidate model joins the race. Unset keeps the 4 s default.
-   * null turns hedging off: the next model starts only after the previous one definitely failed.
-   * Batches use null, since a slow batch must not be sent (and billed) to a second model.
+   * Delay before each further candidate model joins the race. Unset (or null) means no hedging: the next
+   * model starts only after the previous one failed or timed out, so a model that is still working is
+   * never paid for twice. Key verification passes a number to race models for speed.
    * A finite number >= 0 is used as is; NaN, Infinity or a negative number fall back to the default.
    * Batch callers should also pass a short candidateModels list: without it, a run where every
    * model fails goes on to try every discovered model one after another (up to 30 s each).
@@ -415,7 +432,19 @@ Return ONLY the translated text without any metadata labels (never output "[تر
 Source string:
 ${sourceText}`;
 
-  const callModel = async (model: string, sig?: AbortSignal): Promise<string> => {
+  // A plain string gets the short instructions and prompt; anything else (syntax, ICU, a plural form) always
+  // gets the full ones. A short-profile reply that fails any check is asked again, once, with the full profile.
+  const plain = !pluralQuantity && isBatchSafe(sourceText);
+  const shortPrompt = `Translate this Android UI string from ${sourceLangName(sourceLang)} to ${langLabel}. Return ONLY the translation.\n\n${sourceText}`;
+  type Profile = 'short' | 'full';
+  const bodyFor = (profile: Profile, generationConfig: Record<string, unknown>) =>
+    JSON.stringify({
+      systemInstruction: { parts: [{ text: profile === 'short' ? SHORT_INSTRUCTION : SYSTEM_INSTRUCTION }] },
+      contents: [{ role: 'user', parts: [{ text: profile === 'short' ? shortPrompt : prompt }] }],
+      generationConfig,
+    });
+
+  const callModel = async (model: string, sig: AbortSignal | undefined, profile: Profile): Promise<string> => {
     const generationConfig: Record<string, unknown> = { temperature: 0.1 };
     const thinking = geminiThinkingConfig(opts.thinkingLevel);
     if (thinking) generationConfig.thinkingConfig = thinking;
@@ -427,11 +456,7 @@ ${sourceText}`;
           'Content-Type': 'application/json',
           'x-goog-api-key': apiKey.trim(),
         },
-        body: JSON.stringify({
-          systemInstruction: { parts: [{ text: SYSTEM_INSTRUCTION }] },
-          contents: [{ role: 'user', parts: [{ text: prompt }] }],
-          generationConfig,
-        }),
+        body: bodyFor(profile, generationConfig),
       },
       GEMINI_TIMEOUT_MS,
       sig
@@ -458,22 +483,18 @@ ${sourceText}`;
               'Content-Type': 'application/json',
               'x-goog-api-key': apiKey.trim(),
             },
-            body: JSON.stringify({
-              systemInstruction: { parts: [{ text: SYSTEM_INSTRUCTION }] },
-              contents: [{ role: 'user', parts: [{ text: prompt }] }],
-              generationConfig,
-            }),
+            body: bodyFor(profile, generationConfig),
           },
           GEMINI_TIMEOUT_MS,
           sig
         );
-        return handleModelResponse(retry, model);
+        return handleModelResponse(retry, model, profile);
       }
     }
-    return handleModelResponse(res, model);
+    return handleModelResponse(res, model, profile);
   };
 
-  const handleModelResponse = async (res: Response, model: string): Promise<string> => {
+  const handleModelResponse = async (res: Response, model: string, profile: Profile): Promise<string> => {
 
     if (!res.ok) {
       let message =
@@ -540,7 +561,11 @@ ${sourceText}`;
       .map((p) => p.text || '')
       .join('')
       .trim();
-    if (!text) throw new Error('Gemini: استجابة فارغة / Empty translation response');
+    if (!text) throw new GeminiEmptyReplyError('Gemini: استجابة فارغة / Empty translation response');
+    // The same acceptance check the batch uses: clean, plain, placeholders intact.
+    if (profile === 'short' && acceptBatchText(sourceText, text, targetLang) === null) {
+      throw new GeminiStructureError('Gemini: ردّ غير مقبول / The short-profile reply failed the check');
+    }
 
     // A single missing/extra brace, a translated clause keyword or a dropped `#` makes the
     // whole string unparseable at runtime (`String.format` throws). The prompt asks for the
@@ -571,7 +596,15 @@ ${sourceText}`;
     if (tried.has(model)) return null;
     tried.add(model);
     try {
-      const out = await callModel(model, sig);
+      let out: string;
+      try {
+        out = await callModel(model, sig, plain ? 'short' : 'full');
+      } catch (shortErr) {
+        // Only a problem with the REPLY (empty, damaged, rejected) is worth the full profile; an HTTP error is
+        // about the model or the key, so it goes on to the normal handling below.
+        if (!plain || !(shortErr instanceof GeminiStructureError || shortErr instanceof GeminiEmptyReplyError)) throw shortErr;
+        out = await callModel(model, sig, 'full');
+      }
       workingModel = model;
       return out;
     } catch (err) {
@@ -617,11 +650,9 @@ ${sourceText}`;
   // (bad key) rejects immediately, and a model that fails fast brings the next one in early.
   // Resolves null when every model failed, leaving the recorded errors for the caller.
   const hedgeDelayMs =
-    opts.hedgeDelayMs === null
-      ? null
-      : typeof opts.hedgeDelayMs === 'number' && Number.isFinite(opts.hedgeDelayMs) && opts.hedgeDelayMs >= 0
-        ? opts.hedgeDelayMs
-        : HEDGE_DELAY_MS;
+    typeof opts.hedgeDelayMs === 'number' && Number.isFinite(opts.hedgeDelayMs) && opts.hedgeDelayMs >= 0
+      ? opts.hedgeDelayMs
+      : null;
   const raceModels = (models: Array<string | null | undefined>): Promise<string | null> => {
     const fresh = models.filter((m): m is string => typeof m === 'string' && m.length > 0 && !tried.has(m));
     if (!fresh.length) return Promise.resolve(null);
@@ -734,6 +765,7 @@ export async function testGeminiKeyDirect(apiKey: string, signal?: AbortSignal):
       targetLocaleName: 'Arabic',
       candidateModels,
       signal,
+      hedgeDelayMs: HEDGE_DELAY_MS, // verification races models for speed; a suggestion never does
     });
     return {
       success: true,

@@ -46,10 +46,11 @@ describe('gemini model fallback', () => {
       'fetch',
       vi.fn(async (_url: string, init?: RequestInit) => {
         body = String(init?.body ?? '');
-        return ok('مرحبا');
+        return ok('مرحبا %1$s');
       })
     );
-    expect(await geminiTranslateDirect({ apiKey: 'k', sourceText: 'Hello' })).toBe('مرحبا');
+    // A string with a format token always gets the full instructions (a plain one gets the short ones).
+    expect(await geminiTranslateDirect({ apiKey: 'k', sourceText: 'Hello %1$s' })).toBe('مرحبا %1$s');
     const parsed = JSON.parse(body) as {
       systemInstruction: { parts: Array<{ text: string }> };
       contents: Array<{ parts: Array<{ text: string }> }>;
@@ -134,7 +135,7 @@ describe('hedged model race', () => {
       })
     );
     const start = Date.now();
-    const text = await geminiTranslateDirect({ apiKey: 'k', sourceText: 'Hello' });
+    const text = await geminiTranslateDirect({ apiKey: 'k', sourceText: 'Hello', hedgeDelayMs: 4000 });
     const elapsed = Date.now() - start;
     expect(text).toBe('مرحبا');
     // hedged: answered by the second candidate after the 4s stagger, not after the 30s timeout

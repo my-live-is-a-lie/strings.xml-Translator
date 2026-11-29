@@ -21,6 +21,14 @@ Follow these strict rules for every translation:
 4. Use natural, concise mobile UI terminology appropriate for Android applications (for example, translate "Install" to "تثبيت" in Arabic).
 5. Preserve leading or trailing whitespace and outer quotes only if they exist in the source string.`;
 
+/**
+ * The short instructions for a PLAIN string (no format tokens, markup, quotes, line breaks, ICU or plural
+ * form). The full SYSTEM_INSTRUCTION is mostly rules about syntax such a string does not have, and it is
+ * sent with every request. Anything that fails the reply check on this profile is asked again with the
+ * full one, so a plain string never ends up worse than before.
+ */
+export const SHORT_INSTRUCTION = `You translate Android app UI strings. Return ONLY the translated text: no labels, notes, quotes, brackets or code fences. Use natural, concise mobile UI wording (for example, "Install" becomes "تثبيت" in Arabic). Keep leading or trailing whitespace only if the source has it.`;
+
 /** fetch() with a hard timeout so a slow provider can never freeze a translation.
  *  An optional caller signal (e.g. a Cancel button) is combined with the timeout. */
 export function fetchWithTimeout(
