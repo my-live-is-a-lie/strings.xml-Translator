@@ -273,7 +273,7 @@ export function onOpenUsagePanel(cb: () => void): () => void {
   return () => window.removeEventListener(OPEN_EVENT, cb);
 }
 
-/** 9,800 -> "9.8k" style is language dependent; callers use these helpers for the shared digits. */
+/** Whole number with thousands separators (Latin digits in both languages). */
 export function formatCount(n: number): string {
   return Math.round(n).toLocaleString('en-US');
 }
