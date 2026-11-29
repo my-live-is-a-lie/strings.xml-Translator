@@ -392,6 +392,12 @@ export async function geminiTranslateDirect(opts: {
   onModelFailover?: (model: string) => void;
   /** Every reply Google sent (also one that failed the structure check), with its token counts. */
   onUsage?: (u: { model: string; inputTokens?: number; outputTokens?: number; thinkingTokens?: number }) => void;
+  /**
+   * Delay before each further candidate model joins the race. Unset keeps the 4 s default.
+   * null turns hedging off: the next model starts only after the previous one definitely failed.
+   * Batches use null, since a slow batch must not be sent (and billed) to a second model.
+   */
+  hedgeDelayMs?: number | null;
 }): Promise<string> {
   const { apiKey, sourceText, targetLang = 'ar', targetLocaleName, pluralQuantity, signal, sourceLang } = opts;
   const langLabel = targetLocaleName ? `${targetLocaleName} (${targetLang})` : targetLang;
@@ -610,6 +616,7 @@ ${sourceText}`;
   // Hedged race over untried models: first success wins and aborts the rest, a fatal error
   // (bad key) rejects immediately, and a model that fails fast brings the next one in early.
   // Resolves null when every model failed, leaving the recorded errors for the caller.
+  const hedgeDelayMs = opts.hedgeDelayMs === undefined ? HEDGE_DELAY_MS : opts.hedgeDelayMs;
   const raceModels = (models: Array<string | null | undefined>): Promise<string | null> => {
     const fresh = models.filter((m): m is string => typeof m === 'string' && m.length > 0 && !tried.has(m));
     if (!fresh.length) return Promise.resolve(null);
@@ -646,8 +653,10 @@ ${sourceText}`;
       };
       signal?.addEventListener('abort', onAbort);
       launchNext();
-      for (let i = 1; i < fresh.length; i++) {
-        timers.push(setTimeout(launchNext, i * HEDGE_DELAY_MS));
+      if (hedgeDelayMs !== null) {
+        for (let i = 1; i < fresh.length; i++) {
+          timers.push(setTimeout(launchNext, i * hedgeDelayMs));
+        }
       }
     });
   };

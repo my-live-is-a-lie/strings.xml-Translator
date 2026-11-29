@@ -526,3 +526,72 @@ describe('geminiTranslateDirect failover reporting scope', () => {
     expect(calls).toEqual([['gemini-user-picked', 'model-quota']]);
   });
 });
+
+describe('geminiTranslateDirect hedge delay', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  const reply = (text: string) =>
+    new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text }] } }] }), { status: 200 });
+  const slow = (ms: number, text: string) =>
+    new Promise<Response>((resolve) => setTimeout(() => resolve(reply(text)), ms));
+  const slowFirstModel = () => {
+    const urls: string[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string) => {
+        urls.push(url);
+        return url.includes('model-a') ? slow(8000, 'A') : Promise.resolve(reply('B'));
+      })
+    );
+    return urls;
+  };
+  const run = (hedgeDelayMs?: number | null) =>
+    geminiTranslateDirect({
+      apiKey: 'k',
+      sourceText: 'Hello',
+      model: 'model-a',
+      candidateModels: ['model-b'],
+      hedgeDelayMs,
+    });
+
+  it('hedges at 4 s by default: a second model starts while the first is slow', async () => {
+    vi.useFakeTimers();
+    const urls = slowFirstModel();
+    const p = run();
+    await vi.advanceTimersByTimeAsync(3900);
+    expect(urls).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(200);
+    expect(urls).toHaveLength(2);
+    expect(await p).toBe('B');
+  });
+
+  it('with hedging off, a slow first model is the only one called', async () => {
+    vi.useFakeTimers();
+    const urls = slowFirstModel();
+    const p = run(null);
+    await vi.advanceTimersByTimeAsync(8100);
+    expect(urls).toHaveLength(1);
+    expect(urls[0]).toContain('model-a');
+    expect(await p).toBe('A');
+    expect(urls).toHaveLength(1);
+  });
+
+  it('with hedging off, a definite failure still moves on to the next model at once', async () => {
+    vi.useFakeTimers();
+    const urls: string[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => {
+        urls.push(url);
+        return url.includes('model-a') ? err(404, 'models/model-a is not found') : reply('B');
+      })
+    );
+    const p = run(null);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(await p).toBe('B');
+    expect(urls).toHaveLength(2);
+  });
+});
