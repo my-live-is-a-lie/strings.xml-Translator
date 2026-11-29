@@ -53,6 +53,8 @@ const arr: ArrayStringItem = {
 
 type Props = {
   item: ResourceItem;
+  /** The editor's draft copy of the string; defaults to `item` (they differ once the user types). */
+  draft?: ResourceItem;
   autoTranslate?: boolean;
   plurals?: PluralStringItem['items'];
 };
@@ -64,10 +66,10 @@ let api: Api;
 let writes: Array<[ResourceItem, { undoDeletesText?: boolean } | undefined]>;
 let updateDraftItem: (i: ResourceItem, o?: { undoDeletesText?: boolean }) => void;
 
-function Harness({ item, autoTranslate = false, plurals = [] }: Props) {
+function Harness({ item, draft, autoTranslate = false, plurals = [] }: Props) {
   const result = useSuggest({
     item,
-    draftItem: item,
+    draftItem: draft ?? item,
     targetLang: 'ar',
     targetLocaleName: 'Arabic',
     normalizedPluralItems: plurals,
@@ -219,7 +221,8 @@ describe('useSuggest: auto translate', () => {
     expect(writes[0][0]).toMatchObject({ target: 'مرحبا', status: 'translated' });
     expect(writes[0][1]).toEqual({ undoDeletesText: true });
     const calls = mockSuggest.mock.calls.length;
-    await render({ item, autoTranslate: true });
+    // A new object for the same string re-runs the effect; only the once-per-string guard stops a second request.
+    await render({ item: { ...item }, autoTranslate: true });
     await flush();
     expect(mockSuggest.mock.calls.length).toBe(calls);
   });
@@ -255,5 +258,207 @@ describe('useSuggest: auto translate', () => {
     await render({ item: str('s1'), autoTranslate: true });
     await flush();
     expect(writes).toHaveLength(0);
+  });
+});
+
+// A plural block whose Arabic target needs the categories the source lacks (zero, two, few, many).
+// The body is unusual on purpose, so the built-in Arabic glossary cannot answer for it.
+const ICU_SOURCE = '{count, plural, one {# widget} other {# widgets}}';
+const ICU_MAIN_REPLY = '{count, plural, one {# ودجت} other {# ودجتات}}';
+const isCombinedMessage = (text: string) => text.startsWith('{n, plural');
+
+describe('useSuggest: ICU plural categories', () => {
+  it('asks once for the added categories: the prefetch and the fill share the reply', async () => {
+    let releaseMain!: (v: ReturnType<typeof ok>) => void;
+    mockSuggest.mockImplementation(async (text: string) => {
+      if (isCombinedMessage(text)) return ok(text.replace(/# widgets/g, '# ودجتات'));
+      return new Promise((r) => (releaseMain = r));
+    });
+    await render({ item: str('s1', ICU_SOURCE) });
+    let run!: Promise<void>;
+    act(() => {
+      run = api.handleSuggest();
+    });
+    await flush(); // the prefetch has asked for the added categories while the main request is open
+    await act(async () => {
+      releaseMain(ok(ICU_MAIN_REPLY));
+      await run;
+    });
+    const combined = mockSuggest.mock.calls.filter(([text]) => isCombinedMessage(text as string));
+    expect(combined).toHaveLength(1);
+    const written = writes[0][0] as SingleStringItem;
+    expect(written.target).toContain('zero {# ودجتات}');
+    expect(written.target).toContain('many {# ودجتات}');
+    expect(written.status).toBe('translated');
+    expect(api.icuUnfilled).toEqual([]);
+  });
+
+  it('lists the categories no engine answered for, and still fills the main text', async () => {
+    mockSuggest.mockImplementation(async (text: string) =>
+      isCombinedMessage(text) || text === '# widgets' ? heuristic(text) : ok(ICU_MAIN_REPLY)
+    );
+    await render({ item: str('s1', ICU_SOURCE) });
+    await act(async () => api.handleSuggest());
+    expect(writes).toHaveLength(1);
+    expect((writes[0][0] as SingleStringItem).target).toContain('one {# ودجت}');
+    expect([...api.icuUnfilled].sort()).toEqual(['few', 'many', 'two', 'zero']);
+    expect(api.noSuggestion).toBe(false);
+  });
+});
+
+describe('useSuggest: which copy of the string each path reads', () => {
+  const stored = { ...str('s1', 'Stored source'), target: '' };
+  const edited = { ...str('s1', 'Edited source'), target: 'typed by hand' };
+
+  it('manual Suggest reads the draft copy and writes onto it', async () => {
+    mockSuggest.mockResolvedValue(ok('نتيجة'));
+    await render({ item: stored, draft: edited });
+    await act(async () => api.handleSuggest());
+    expect(mockSuggest.mock.calls[0][0]).toBe('Edited source');
+    expect(writes[0][0]).toMatchObject({ source: 'Edited source', target: 'نتيجة' });
+  });
+
+  it('Auto Translate reads the stored item, not the draft', async () => {
+    mockSuggest.mockResolvedValue(ok('نتيجة'));
+    await render({ item: stored, draft: edited, autoTranslate: true });
+    await flush();
+    expect(mockSuggest.mock.calls[0][0]).toBe('Stored source');
+    expect(writes[0][0]).toMatchObject({ source: 'Stored source', target: 'نتيجة' });
+  });
+});
+
+describe('useSuggest: partial results and failures', () => {
+  it('plural: a rejected quantity is reported while the others still fill', async () => {
+    mockSuggest.mockImplementation(async (text: string) => (text === 'one item' ? rejected(text) : ok(`AR:${text}`)));
+    await render({ item: plural, plurals: plural.items });
+    await act(async () => api.handleSuggest());
+    const written = writes[0][0] as PluralStringItem;
+    expect(written.items.map((i) => i.target)).toEqual(['', 'AR:many items']);
+    expect(written.status).toBe('translated');
+    expect(api.icuRejected).toBe(true);
+    expect(api.noSuggestion).toBe(false);
+  });
+
+  it('array: a rejected element is reported while the others still fill', async () => {
+    mockSuggest.mockImplementation(async (text: string) => (text === 'Red' ? rejected(text) : ok(`AR:${text}`)));
+    await render({ item: arr });
+    await act(async () => api.handleSuggest());
+    const written = writes[0][0] as ArrayStringItem;
+    expect(written.items.map((i) => i.target)).toEqual(['', 'AR:Blue']);
+    expect(api.icuRejected).toBe(true);
+    expect(api.noSuggestion).toBe(false);
+  });
+
+  it('plural with nothing fillable keeps the status and says so', async () => {
+    mockSuggest.mockResolvedValue(heuristic('x'));
+    await render({ item: plural, plurals: plural.items });
+    await act(async () => api.handleSuggest());
+    expect((writes[0][0] as PluralStringItem).status).toBe('untranslated');
+    expect(api.noSuggestion).toBe(true);
+  });
+
+  it('a request that throws is logged, writes nothing and stops the spinner', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    mockSuggest.mockRejectedValue(new Error('network down'));
+    await render({ item: str('s1') });
+    await act(async () => api.handleSuggest());
+    expect(writes).toHaveLength(0);
+    expect(api.isSuggesting).toBe(false);
+    expect(log).toHaveBeenCalledWith('Translation error:', expect.any(Error));
+    log.mockRestore();
+  });
+});
+
+describe('useSuggest: auto translate, other shapes', () => {
+  it('does not run for a string marked not translatable', async () => {
+    await render({ item: { ...str('s1'), translatable: false }, autoTranslate: true });
+    await flush();
+    expect(mockSuggest).not.toHaveBeenCalled();
+  });
+
+  it('fills a plural, every quantity the target language uses', async () => {
+    mockSuggest.mockImplementation(async (text: string) => ok(`AR:${text}`));
+    await render({ item: plural, autoTranslate: true });
+    await flush();
+    const written = writes[0][0] as PluralStringItem;
+    expect(written.items.length).toBeGreaterThan(0);
+    expect(written.items.every((i) => i.target.startsWith('AR:'))).toBe(true);
+    expect(written.status).toBe('translated');
+    expect(writes[0][1]).toEqual({ undoDeletesText: true });
+  });
+
+  it('fills an array', async () => {
+    mockSuggest.mockImplementation(async (text: string) => ok(`AR:${text}`));
+    await render({ item: arr, autoTranslate: true });
+    await flush();
+    expect((writes[0][0] as ArrayStringItem).items.map((i) => i.target)).toEqual(['AR:Red', 'AR:Blue']);
+  });
+
+  it('writes nothing for a reply that is only whitespace', async () => {
+    mockSuggest.mockResolvedValue(ok('   '));
+    await render({ item: str('s1'), autoTranslate: true });
+    await flush();
+    expect(writes).toHaveLength(0);
+  });
+});
+
+describe('useSuggest: the spinner follows the run that owns it', () => {
+  const pending = () => {
+    let release!: (v: ReturnType<typeof ok>) => void;
+    const p = new Promise<ReturnType<typeof ok>>((r) => (release = r));
+    return { p, release: (v: ReturnType<typeof ok>) => release(v) };
+  };
+
+  it('moving from an in-flight auto run to a translated string stops the spinner', async () => {
+    const first = pending();
+    mockSuggest.mockImplementationOnce(() => first.p);
+    await render({ item: str('s1'), autoTranslate: true });
+    expect(api.isSuggesting).toBe(true);
+    await render({ item: { ...str('s2'), status: 'translated' }, autoTranslate: true });
+    expect(api.isSuggesting).toBe(false);
+    await act(async () => first.release(ok('late')));
+    expect(writes).toHaveLength(0);
+    expect(api.isSuggesting).toBe(false);
+  });
+
+  it('turning Auto Translate off while a run is in flight stops the spinner', async () => {
+    const first = pending();
+    mockSuggest.mockImplementationOnce(() => first.p);
+    const item = str('s1');
+    await render({ item, autoTranslate: true });
+    expect(api.isSuggesting).toBe(true);
+    await render({ item, autoTranslate: false });
+    expect(api.isSuggesting).toBe(false);
+    await act(async () => first.release(ok('late')));
+    expect(writes).toHaveLength(0);
+  });
+
+  it('cancelling the auto run does not hide a manual Suggest that is still running', async () => {
+    const auto = pending();
+    const manual = pending();
+    mockSuggest.mockImplementationOnce(() => auto.p).mockImplementationOnce(() => manual.p);
+    const item = str('s1');
+    await render({ item, autoTranslate: true });
+    let run!: Promise<void>;
+    act(() => {
+      run = api.handleSuggest();
+    });
+    await render({ item, autoTranslate: false }); // cancels the auto run only
+    expect(api.isSuggesting).toBe(true);
+    await act(async () => {
+      manual.release(ok('manual'));
+      await run;
+    });
+    expect(writes.map((w) => (w[0] as SingleStringItem).target)).toEqual(['manual']);
+    expect(api.isSuggesting).toBe(false);
+  });
+
+  it('a finished auto run leaves the spinner off when the string later changes', async () => {
+    mockSuggest.mockResolvedValue(ok('x'));
+    await render({ item: str('s1'), autoTranslate: true });
+    await flush();
+    expect(api.isSuggesting).toBe(false);
+    await render({ item: { ...str('s2'), status: 'translated' }, autoTranslate: true });
+    expect(api.isSuggesting).toBe(false);
   });
 });

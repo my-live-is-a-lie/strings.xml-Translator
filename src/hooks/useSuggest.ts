@@ -196,6 +196,8 @@ export function useSuggest({
 
     let cancelled = false;
     let completed = false;
+    // Set once the run has finished; a run that was cancelled before then still owes the spinner a reset.
+    let settled = false;
     const autoAbort = new AbortController();
     autoTranslatedItemKeyRef.current = itemKey;
 
@@ -298,6 +300,7 @@ export function useSuggest({
       } catch (err) {
         if (!cancelled) console.error('Auto-translation error:', err);
       } finally {
+        settled = true;
         if (!cancelled) {
           setIsSuggesting(false);
         }
@@ -309,6 +312,10 @@ export function useSuggest({
     return () => {
       cancelled = true;
       autoAbort.abort();
+      // The cancelled run's own `finally` skips the spinner, and the effect that replaces it may not
+      // start a run (a translated string, Auto Translate switched off): stop the spinner here, unless a
+      // manual Suggest is still running and owns it. A replacement run sets it again in the same commit.
+      if (!settled && !suggestAbortRef.current) setIsSuggesting(false);
       if (!completed && autoTranslatedItemKeyRef.current === itemKey) {
         autoTranslatedItemKeyRef.current = null;
       }
