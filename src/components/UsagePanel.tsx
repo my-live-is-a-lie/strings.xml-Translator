@@ -3,7 +3,6 @@ import { X } from 'lucide-react';
 import { useDialog } from '../utils/useDialog';
 import { useT } from '../i18n/i18n';
 import { dailyUsageSink, formatCount, onOpenUsagePanel, useDailyUsage } from '../utils/usageMeter';
-import { getActiveProvider } from '../utils/translator';
 
 const NAMES: Record<string, string> = {
   gemini: 'Gemini',
@@ -16,7 +15,10 @@ const NAMES: Record<string, string> = {
   libretranslate: 'LibreTranslate',
 };
 
-/** Today's usage per provider/model. Opens from the "Details" links. */
+const CELL = 'py-2.5 px-0.5 text-center text-[10px] max-[340px]:text-[9.5px] font-normal tabular-nums text-slate-800 dark:text-slate-200 border-t border-s border-slate-200/70 dark:border-[#232a38]';
+const HEAD = 'py-2.5 px-0.5 text-center text-[10px] font-normal text-slate-500 dark:text-[#8b95a7] bg-slate-50 dark:bg-[#171C27] border-s border-slate-200/70 dark:border-[#232a38]';
+
+/** Today's usage: a summary strip plus one table row per model. Opens from the "Details" links. */
 export const UsagePanel: React.FC = () => {
   const { t } = useT();
   const [open, setOpen] = useState(false);
@@ -26,18 +28,19 @@ export const UsagePanel: React.FC = () => {
   useEffect(() => onOpenUsagePanel(() => setOpen(true)), []);
   if (!open) return null;
 
-  const active = getActiveProvider();
   const outTotal = totals.outputTokens + totals.thinkingTokens;
-  const cards: Array<[string, number]> = [
-    [t('usage_requests'), totals.requests],
-    [t('usage_in_tokens'), totals.inputTokens],
-    [t('usage_out_tokens'), outTotal],
-    [t('usage_chars'), totals.chars],
+  const summary: Array<[string, string, boolean]> = [
+    [t('usage_col_in'), formatCount(totals.inputTokens), false],
+    [t('usage_col_out'), formatCount(outTotal), false],
+    [t('usage_col_total'), formatCount(totals.inputTokens + outTotal), true],
+    [t('usage_col_req'), formatCount(totals.requests), false],
+    [t('usage_col_chars'), formatCount(totals.chars), false],
   ];
   const dash = '—';
+  const charOnly = Array.from(new Set(rows.filter((r) => !r.hasTokens).map((r) => NAMES[r.providerType] ?? r.providerType)));
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4" onClick={close}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4 max-[340px]:p-2" onClick={close}>
       <div
         ref={dialogRef}
         role="dialog"
@@ -45,30 +48,30 @@ export const UsagePanel: React.FC = () => {
         aria-labelledby="usage-title"
         tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-3xl bg-white dark:bg-[#1E1F20] border border-slate-200/80 dark:border-slate-800/80 m3-elevation-3 p-5 sm:p-6 outline-none"
+        className="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-3xl bg-white dark:bg-[#1E1F20] border border-slate-200/80 dark:border-slate-800/80 m3-elevation-3 px-3.5 max-[340px]:px-2.5 py-4 sm:p-6 outline-none"
       >
-        <div className="flex items-start justify-between gap-3 pb-4">
-          <div>
-            <h2 data-i18n id="usage-title" className="text-lg font-semibold text-slate-900 dark:text-white">
+        <div className="flex items-start justify-between gap-3 px-1 pb-3.5">
+          <div className="flex items-baseline gap-2 flex-wrap">
+            <h2 data-i18n id="usage-title" className="text-[15px] font-semibold text-slate-900 dark:text-white">
               {t('usage_title')}
             </h2>
-            <p data-i18n className="text-xs text-slate-500 dark:text-slate-400">{t('usage_today_device')}</p>
+            <p data-i18n className="text-[11px] text-slate-500 dark:text-[#8b95a7]">{t('usage_today_only')}</p>
           </div>
           <button
             type="button"
             onClick={close}
             aria-label={t('close')}
-            className="p-1.5 rounded-full text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+            className="p-1.5 -m-1.5 rounded-full text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
           >
             <X className="w-5 h-5" aria-hidden="true" />
           </button>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pb-4">
-          {cards.map(([label, value]) => (
-            <div key={label} className="rounded-2xl border border-slate-200 dark:border-[#2F384B] bg-slate-50 dark:bg-[#171C27] px-3 py-2.5">
-              <div data-i18n className="text-[11px] text-slate-500 dark:text-slate-400">{label}</div>
-              <bdi className="text-xl font-bold text-slate-900 dark:text-white">{formatCount(value)}</bdi>
+        <div className="grid grid-cols-5 mb-3.5 overflow-hidden rounded-xl border border-slate-200 dark:border-[#2a3141] bg-slate-50 dark:bg-[#171C27]">
+          {summary.map(([label, value, accent], i) => (
+            <div key={label} className={`px-0.5 py-2.5 text-center ${i > 0 ? 'border-s border-slate-200/70 dark:border-[#232a38]' : ''}`}>
+              <div data-i18n className="text-[10px] text-slate-500 dark:text-[#8b95a7]">{label}</div>
+              <bdi className={`mt-1 block text-[11px] font-semibold tabular-nums ${accent ? 'text-[#1EB996]' : 'text-slate-900 dark:text-slate-100'}`}>{value}</bdi>
             </div>
           ))}
         </div>
@@ -76,42 +79,37 @@ export const UsagePanel: React.FC = () => {
         {rows.length === 0 ? (
           <p data-i18n className="py-6 text-center text-sm text-slate-500 dark:text-slate-400">{t('usage_empty')}</p>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-xs">
+          <div className="overflow-hidden rounded-xl border border-slate-200 dark:border-[#2a3141]">
+            <table className="w-full table-fixed">
               <thead>
-                <tr className="text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-[#2F384B]">
-                  <th data-i18n className="py-2 px-2 text-start font-medium">{t('usage_col_model')}</th>
-                  <th data-i18n className="py-2 px-2 text-end whitespace-nowrap font-medium">{t('usage_requests')}</th>
-                  <th data-i18n className="py-2 px-2 text-end whitespace-nowrap font-medium">{t('usage_col_in')}</th>
-                  <th data-i18n className="py-2 px-2 text-end whitespace-nowrap font-medium">{t('usage_col_out')}</th>
-                  <th data-i18n className="py-2 px-2 text-end whitespace-nowrap font-medium">{t('usage_col_think')}</th>
-                  <th data-i18n className="py-2 px-2 text-end whitespace-nowrap font-medium">{t('usage_chars')}</th>
+                <tr>
+                  <th data-i18n className={`${HEAD} w-[94px] max-[340px]:w-[68px] sm:w-[28%] !text-start !px-2.5 border-s-0`}>{t('usage_col_model')}</th>
+                  <th data-i18n className={HEAD}>{t('usage_col_in')}</th>
+                  <th data-i18n className={HEAD}>{t('usage_col_out')}</th>
+                  <th data-i18n className={HEAD}>{t('usage_col_total')}</th>
+                  <th data-i18n className={HEAD}>{t('usage_col_req')}</th>
+                  <th data-i18n className={HEAD}>{t('usage_col_chars')}</th>
                 </tr>
               </thead>
               <tbody>
                 {rows.map((r) => {
-                  const isCurrent = r.providerType === active.type && (!r.model || r.model === active.model);
+                  const provider = NAMES[r.providerType] ?? r.providerType;
+                  const out = r.outputTokens + r.thinkingTokens;
                   return (
-                    <tr
-                      key={`${r.providerType}|${r.model}`}
-                      className={`border-b border-slate-100 dark:border-[#232936] ${isCurrent ? 'bg-emerald-500/5' : ''}`}
-                    >
-                      <td className="py-2 px-2 text-start">
-                        <bdi className="text-slate-800 dark:text-slate-100">
-                          {NAMES[r.providerType] ?? r.providerType}
-                          {r.model ? ` · ${r.model}` : ''}
+                    <tr key={`${r.providerType}|${r.model}`}>
+                      <td className={`${CELL} !text-start !px-2.5 border-s-0`}>
+                        <bdi className="block truncate text-[10.5px] leading-snug text-slate-900 dark:text-slate-100" title={r.model || provider}>
+                          {r.model || provider}
                         </bdi>
-                        {isCurrent && (
-                          <span data-i18n className="ms-2 px-1.5 py-0.5 rounded bg-[#1EB996]/20 text-[#1EB996] text-[10px]">
-                            {t('usage_current')}
-                          </span>
+                        {r.model && (
+                          <bdi className="block truncate text-[9px] leading-snug text-slate-500 dark:text-[#8b95a7]">{provider}</bdi>
                         )}
                       </td>
-                      <td className="py-2 px-2 text-end whitespace-nowrap"><bdi>{formatCount(r.requests)}</bdi></td>
-                      <td className="py-2 px-2 text-end whitespace-nowrap"><bdi>{r.hasTokens ? formatCount(r.inputTokens) : dash}</bdi></td>
-                      <td className="py-2 px-2 text-end whitespace-nowrap"><bdi>{r.hasTokens ? formatCount(r.outputTokens) : dash}</bdi></td>
-                      <td className="py-2 px-2 text-end whitespace-nowrap"><bdi>{r.hasTokens ? formatCount(r.thinkingTokens) : dash}</bdi></td>
-                      <td className="py-2 px-2 text-end whitespace-nowrap"><bdi>{formatCount(r.chars)}</bdi></td>
+                      <td className={CELL}><bdi>{r.hasTokens ? formatCount(r.inputTokens) : dash}</bdi></td>
+                      <td className={CELL}><bdi>{r.hasTokens ? formatCount(out) : dash}</bdi></td>
+                      <td className={CELL}><bdi>{r.hasTokens ? formatCount(r.inputTokens + out) : dash}</bdi></td>
+                      <td className={CELL}><bdi>{formatCount(r.requests)}</bdi></td>
+                      <td className={CELL}><bdi>{formatCount(r.chars)}</bdi></td>
                     </tr>
                   );
                 })}
@@ -120,15 +118,19 @@ export const UsagePanel: React.FC = () => {
           </div>
         )}
 
-        <div className="flex items-center justify-between gap-3 pt-4">
+        <div className="flex items-center justify-between gap-3 px-1 pt-3.5">
+          {charOnly.length > 0 ? (
+            <span data-i18n className="text-[11px] text-slate-500 dark:text-[#8b95a7]">{t('usage_chars_only_note', charOnly.join(', '))}</span>
+          ) : (
+            <span />
+          )}
           <button
             type="button"
             onClick={() => dailyUsageSink.reset()}
-            className="px-3 py-1.5 rounded-xl border border-slate-300 dark:border-[#2F384B] text-xs text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#202634] cursor-pointer"
+            className="shrink-0 text-[11px] text-[#1EB996] hover:underline cursor-pointer"
           >
             <span data-i18n>{t('usage_reset')}</span>
           </button>
-          <span data-i18n className="text-[11px] text-slate-500 dark:text-slate-400">{t('usage_resets_midnight')}</span>
         </div>
       </div>
     </div>
