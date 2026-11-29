@@ -9,9 +9,11 @@ import { hasMultilineIcuBlock, validatePlaceholders } from './placeholderCheck';
 import { API_BASE, SuggestionResult, TranslationEngine, activeSourceLang, getActiveProvider, logFallback, serverProvidersAvailable, stripMetadataLabels } from './translatorCore';
 import { cacheKeyFor, cacheSegmentResult, cachedSegmentLookup } from './translatorCache';
 import { isEchoReply, normalizeEngineReply, translateSingleSegment } from './translatorEngines';
-export * from './translatorCore';
-export * from './translatorCache';
-export * from './translatorEngines';
+// Public surface of the translation engine. The implementation lives in translatorCore, translatorCache and translatorEngines.
+export { LARA_INSTRUCTION_MAX_WORDS, addCustomProvider, getActiveProviderId, getActiveSourceLang, getAllTranslationProviders, getAutoTranslateEnabled, getCustomProviders, isRetryableError, migrateCustomProviderKeys, parseLaraInstructions, removeCustomProvider, saveCustomProviders, setActiveProviderId, setActiveSourceLang, setAutoTranslateEnabled, testProviderApiKey, updateCustomProvider, withRetry, withTranslationProvider } from './translatorCore';
+export type { ProviderEngineType, ProviderTestResult, TranslationProviderConfig } from './translatorCore';
+export { cacheKeyFor, clearTranslationCache } from './translatorCache';
+export { GTX_STATUS_EVENT, engineLabel, gtxLooksUnavailable, isEchoReply, normalizeEngineReply } from './translatorEngines';
 
 /**
  * True when a suggestion was thrown away because it would have damaged an ICU block.

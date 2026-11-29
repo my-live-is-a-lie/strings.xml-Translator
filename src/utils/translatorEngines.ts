@@ -1,3 +1,4 @@
+// Translation engine chain: free engines and provider calls for one segment, with reply normalization.
 import { sanitizeDeeplOptions } from '../shared/deeplOptions';
 import { noTranslationNeeded } from './noTranslationNeeded';
 import { countLineBreaks } from './newlines';
