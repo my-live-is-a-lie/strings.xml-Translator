@@ -446,10 +446,10 @@ describe('an engine echo is not a translation', () => {
     expect(out.translationEngine).toBeUndefined();
   });
 
-  it('does not treat a number-only segment as an echo', async () => {
+  it('returns a number-only segment unchanged without asking an engine', async () => {
     replyWith('100%', '100%');
     const res = await suggestTranslation('100%', 'ar');
-    expect(res.source).toBe('google');
+    expect(res.source).toBe('glossary');
     expect(res.text).toBe('100%');
   });
 

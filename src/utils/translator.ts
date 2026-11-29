@@ -1,4 +1,5 @@
 import { sanitizeDeeplOptions, type DeeplOptions } from '../shared/deeplOptions';
+import { noTranslationNeeded } from './noTranslationNeeded';
 import { debugIgnored } from './debug';
 import { countLineBreaks, toStoredText } from './newlines';
 // Robust translation engine for Android strings with offline glossary, format token protection, and machine translation
@@ -1056,6 +1057,9 @@ async function translateSingleSegment(
   pluralQuantity?: 'zero' | 'one' | 'two' | 'few' | 'many' | 'other',
   signal?: AbortSignal
 ): Promise<SuggestionResult> {
+  // Nothing a translator could change (digits, symbols, a lone placeholder, an email or URL):
+  // return it as is, before the cache and before any request.
+  if (noTranslationNeeded(segment)) return { text: segment, source: 'glossary' };
   const key = cacheKeyFor(segment, directLang, pluralQuantity);
   const cached = cachedSegmentLookup(key);
   if (cached) return cached;
@@ -1614,14 +1618,6 @@ async function translateSingleSegmentUncached(
     return { text: wrapResult(winner.text), source: winner.engine };
   }
 
-  // Fallback check in glossary if custom provider failed offline
-  if (glossaryItem) {
-    const match = glossaryItem[directLang] || glossaryItem[baseLang];
-    if (match) {
-      return { text: wrapResult(match), source: 'glossary' };
-    }
-  }
-
   // 3b. Phase 3: translate an ICU block piece by piece. The machine-translation
   // engines translate the block's keywords, so a whole-block reply is always
   // rejected by the structural check above; translating the surrounding text and
@@ -1739,6 +1735,7 @@ export async function prewarmProviderBatch(
   const pending: string[] = [];
   for (const src of new Set(sources)) {
     if (typeof src !== 'string' || !src || src.length > 5000 || src.trim() !== src || BATCH_UNSAFE.test(src)) continue;
+    if (noTranslationNeeded(src)) continue;
     if (cachedSegmentLookup(cacheKeyFor(src, directLang, undefined))) continue;
     pending.push(src);
   }
