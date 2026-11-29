@@ -847,10 +847,12 @@ function hashString(value: string): string {
 export function cacheKeyFor(segment: string, directLang: string, pluralQuantity: string | undefined): string {
   const provider = getActiveProvider();
   const deeplOpts = provider.type === 'deepl' ? sanitizeDeeplOptions(provider.deeplOptions) : undefined;
-  // DeepL options only join the signature when set, so every other key stays as it was
+  // DeepL options and a non-English source language only join the signature when set, so every other key stays as it was
   const providerSignature =
     `${provider.id}:${provider.type}:${hashString(provider.apiKey || '')}:${provider.folderId || ''}` +
-    (deeplOpts ? `:${JSON.stringify(deeplOpts)}` : '');
+    (deeplOpts ? `:${JSON.stringify(deeplOpts)}` : '') +
+    // The source language joins the signature only when it is not English, so every existing English key stays valid
+    (activeSourceLang !== 'en' ? `:src=${activeSourceLang}` : '');
   return [providerSignature, directLang, pluralQuantity || '', segment].join('\u0001');
 }
 
