@@ -11,6 +11,7 @@ import {
   stripMetadataWrappers,
 } from '../shared/translateCore';
 import { abortable, nativeFetch } from './nativeHttp';
+import { recordUsage } from './usageMeter';
 import { validatePlaceholders } from './placeholderCheck';
 import { geminiTranslateDirect } from './geminiDirect';
 import { classifyLaraError, ProviderKeyError, type LaraKeyProblem } from '../shared/providerErrors';
@@ -260,7 +261,11 @@ export async function directCallProviderWithKey(
     const langLabel = targetLocaleName ? `${targetLocaleName} (${targetLang})` : targetLang;
     const pluralContext = pluralQuantity ? ` (CLDR plural form: ${pluralQuantity})` : '';
 
-    const res = await nativeFetch<{ choices?: Array<{ message?: { content?: string } }> }>(
+    const startedAt = Date.now();
+    const res = await nativeFetch<{
+      choices?: Array<{ message?: { content?: string } }>;
+      usage?: { prompt_tokens?: number; completion_tokens?: number };
+    }>(
       'https://api.openai.com/v1/chat/completions',
       {
         method: 'POST',
@@ -279,6 +284,16 @@ export async function directCallProviderWithKey(
       }
     );
     if (!res.ok) throw providerHttpError('OpenAI API', res.status);
+    // Tokens are billed for every reply that arrives, even one rejected below, so they are counted here.
+    if (res.data?.usage) {
+      recordUsage({
+        providerType: 'openai',
+        chars: sourceText.length,
+        inputTokens: res.data.usage.prompt_tokens,
+        outputTokens: res.data.usage.completion_tokens,
+        ms: Date.now() - startedAt,
+      });
+    }
     const content = res.data?.choices?.[0]?.message?.content;
     if (!content) throw new Error('OpenAI API: استجابة فارغة / Empty response');
     const cleaned = stripMetadataWrappers(content, sourceText);
@@ -472,7 +487,8 @@ export async function directCallProviderWithKey(
 
   if ((DIRECT_PROVIDER_TYPES as readonly string[]).includes(providerType)) {
     const runner = runners[providerType as DirectProviderType];
-    return { translatedText: await runner.fn(), detectedType: runner.type };
+    const translatedText = await runner.fn();
+    return { translatedText, detectedType: runner.type };
   }
 
   // Auto-detect based on key pattern

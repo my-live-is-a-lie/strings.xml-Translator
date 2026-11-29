@@ -9,6 +9,7 @@ import { TranslationEditor } from './components/TranslationEditor';
 import { TableView } from './components/TableView';
 import { ImportModal } from './components/ImportModal';
 import { useGlobalShortcuts } from './hooks/useGlobalShortcuts';
+import { UsagePanel } from './components/UsagePanel';
 import { ShortcutsModal } from './components/ShortcutsModal';
 import { UpdateSourceModal } from './components/UpdateSourceModal';
 import { MultiLanguageModal } from './components/MultiLanguageModal';
@@ -1193,6 +1194,7 @@ currentItem ? (
         onApply={handleApplySourceUpdate}
         appLang={appLang}
       />
+      <UsagePanel />
       <ShortcutsModal isOpen={isShortcutsOpen} onClose={closeShortcuts} appLang={appLang} />
       <ImportModal
         isOpen={isImportOpen}

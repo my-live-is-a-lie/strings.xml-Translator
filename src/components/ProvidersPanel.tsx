@@ -5,6 +5,7 @@ import React, {
 } from 'react';
 import {
   ChevronDown,
+  ChevronRight,
   Cpu,
   KeyRound,
   Plus,
@@ -23,6 +24,7 @@ import { ActiveProviderControls } from './providers/ActiveProviderControls';
 import { ProviderListItem } from './providers/ProviderListItem';
 import { DeleteProviderDialog } from './providers/DeleteProviderDialog';
 import { useT, tg } from '../i18n/i18n';
+import { openUsagePanel, setShowUsageLine, useShowUsageLine } from '../utils/usageMeter';
 import { getProviderRuntimeErrorsSnapshot, subscribeModelLists } from '../utils/providerModels';
 
 export function getProviderDisplayName(prov: TranslationProviderConfig | undefined, isAr: boolean): string {
@@ -45,6 +47,9 @@ export const ProvidersPanel: React.FC<ProvidersPanelProps> = ({ isAr, onChanged,
   const { t } = useT();
   // Translation Providers state inside the sidebar
   const [providersPanelOpen, setProvidersPanelOpen] = useState(false);
+  // The icon opens the usage settings; only one of the two panels is open at a time
+  const [usagePanelOpen, setUsagePanelOpen] = useState(false);
+  const showUsageLine = useShowUsageLine();
   const [providersList, setProvidersList] = useState<TranslationProviderConfig[]>(() =>
     getAllTranslationProviders()
   );
@@ -103,16 +108,39 @@ export const ProvidersPanel: React.FC<ProvidersPanelProps> = ({ isAr, onChanged,
   return (
     <>
         <div className="flex flex-col shrink-0 rounded-2xl border border-slate-200/90 dark:border-[#2F384B] bg-slate-50/70 dark:bg-[#1B212E] transition-all">
-          <button
-            id="drawer-translate-providers-btn"
-            type="button"
-            onClick={() => setProvidersPanelOpen((prev) => !prev)}
-            className={`w-full flex items-center justify-between gap-2 px-4 py-3 ${
-              providersPanelOpen ? 'rounded-t-2xl' : 'rounded-2xl'
-            } bg-slate-100/90 hover:bg-slate-200/70 dark:bg-[#202634] dark:hover:bg-[#2A3244] text-slate-800 dark:text-slate-100 text-sm font-medium transition cursor-pointer text-left`}
+          <div
+            className={`w-full flex items-center gap-1 pe-4 ps-2 ${
+              providersPanelOpen || usagePanelOpen ? 'rounded-t-2xl' : 'rounded-2xl'
+            } bg-slate-100/90 hover:bg-slate-200/70 dark:bg-[#202634] dark:hover:bg-[#2A3244] transition text-slate-800 dark:text-slate-100`}
           >
-            <div className="flex items-center gap-2.5 flex-1 min-w-0 overflow-hidden">
-              <Cpu className="w-4 h-4 text-[#1EB996] shrink-0" />
+            <button
+              id="drawer-usage-icon-btn"
+              type="button"
+              aria-expanded={usagePanelOpen}
+              aria-label={t('usage_icon_title')}
+              title={t('usage_icon_title')}
+              onClick={() => {
+                setUsagePanelOpen((prev) => !prev);
+                setProvidersPanelOpen(false);
+              }}
+              className={`w-11 h-11 shrink-0 flex items-center justify-center rounded-xl border transition cursor-pointer ${
+                usagePanelOpen
+                  ? 'border-[#1EB996]/60 bg-[#1EB996]/10'
+                  : 'border-transparent hover:border-slate-300 dark:hover:border-[#3A455A] hover:bg-slate-200/70 dark:hover:bg-[#2A3244]'
+              }`}
+            >
+              <Cpu className="w-4 h-4 text-[#1EB996]" />
+            </button>
+            <button
+              id="drawer-translate-providers-btn"
+              type="button"
+              aria-expanded={providersPanelOpen}
+              onClick={() => {
+                setProvidersPanelOpen((prev) => !prev);
+                setUsagePanelOpen(false);
+              }}
+              className="flex-1 min-w-0 flex items-center justify-between gap-2 py-3 text-sm font-medium transition cursor-pointer text-start"
+            >
               <div className="flex flex-col flex-1 min-w-0 overflow-hidden">
                 <span data-i18n className="w-full text-xs sm:text-sm font-semibold truncate">
                   {t('translate_providers')}
@@ -121,13 +149,50 @@ export const ProvidersPanel: React.FC<ProvidersPanelProps> = ({ isAr, onChanged,
                   {providerLabel(activeProviderObj)}
                 </span>
               </div>
+              <ChevronDown
+                className={`w-4 h-4 text-slate-400 transition-transform duration-200 shrink-0 ${
+                  providersPanelOpen ? 'rotate-180' : ''
+                }`}
+              />
+            </button>
+          </div>
+
+          {usagePanelOpen && (
+            <div className="p-3 flex flex-col gap-2 border-t border-slate-200/80 dark:border-[#2A3244]">
+              <button
+                id="usage-show-line-toggle"
+                type="button"
+                role="switch"
+                aria-checked={showUsageLine}
+                onClick={() => setShowUsageLine(!showUsageLine)}
+                className="flex items-center justify-between gap-3 cursor-pointer select-none text-start"
+              >
+                <span className="flex flex-col min-w-0">
+                  <span data-i18n className="text-sm leading-5 text-slate-800 dark:text-slate-100">{t('usage_show_line')}</span>
+                  <span data-i18n className="text-[11px] leading-4 text-slate-500 dark:text-slate-400">{t('usage_show_line_hint')}</span>
+                </span>
+                <span
+                  className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full p-0.5 transition-colors duration-200 ${
+                    showUsageLine ? 'bg-[#1EB996]' : 'bg-slate-300 dark:bg-[#343E52]'
+                  }`}
+                >
+                  <span
+                    className={`inline-block h-5 w-5 rounded-full bg-white shadow-sm transition-transform duration-200 ${
+                      showUsageLine ? 'translate-x-5 rtl:-translate-x-5' : 'translate-x-0'
+                    }`}
+                  />
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={openUsagePanel}
+                className="mt-0.5 flex items-center justify-between gap-2 border-t border-slate-200/80 dark:border-[#2A3244] pt-2.5 text-xs text-[#1EB996] cursor-pointer text-start"
+              >
+                <span data-i18n>{t('usage_view_today')}</span>
+                <ChevronRight className="w-4 h-4 shrink-0 rtl:rotate-180" aria-hidden="true" />
+              </button>
             </div>
-            <ChevronDown
-              className={`w-4 h-4 text-slate-400 transition-transform duration-200 shrink-0 ${
-                providersPanelOpen ? 'rotate-180' : ''
-              }`}
-            />
-          </button>
+          )}
 
           {providersPanelOpen && (
             <div className="p-3 flex flex-col gap-3 border-t border-slate-200/80 dark:border-[#2A3244]">
