@@ -68,7 +68,7 @@ export const UsageLine: React.FC = () => {
               <span className="max-[340px]:hidden">{t('usage_last').slice(t('usage_last').split(' ')[0].length)}</span>
             </span>
             {cells(lastAmount)}
-            <bdi className="whitespace-nowrap">{withNum(lastSeconds)}</bdi>
+            <bdi className="whitespace-nowrap font-semibold text-slate-900 dark:text-white">{lastSeconds}</bdi>
           </>
         )}
         {totals.requests === 0 ? (
