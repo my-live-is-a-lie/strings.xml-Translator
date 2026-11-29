@@ -5,7 +5,7 @@ export const USAGE_STRINGS: Record<string, { en: string; ar: string }> = {
   usage_details: { en: 'Details', ar: 'التفاصيل' },
   usage_icon_title: { en: 'API usage', ar: 'استهلاك الـAPI' },
   usage_title: { en: 'API usage', ar: 'استهلاك الـAPI' },
-  usage_today_only: { en: 'Today only', ar: 'اليوم فقط' },
+  usage_today_only: { en: 'Today', ar: 'اليوم' },
   usage_col_model: { en: 'Model', ar: 'الموديل' },
   usage_col_in: { en: 'Input', ar: 'الدخل' },
   usage_col_out: { en: 'Output', ar: 'الخرج' },
