@@ -55,6 +55,15 @@ test('batch translation hint: only when switched on, gone after 15 s, not on reo
   await toggle.click();
   await toggle.click();
   await expect(hint).toBeVisible();
+  await page.clock.fastForward(10_000);
+  await toggle.click(); // off and on again restarts the 15 s
+  await toggle.click();
+  await page.clock.fastForward(14_000);
+  await expect(hint).toBeVisible();
+  await page.clock.fastForward(1_500);
+  await expect(hint).toHaveCount(0);
+  await toggle.click();
+  await toggle.click();
   await toggle.click(); // switching off hides it at once
   await expect(hint).toHaveCount(0);
   await toggle.click();

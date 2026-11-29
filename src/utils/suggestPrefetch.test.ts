@@ -30,11 +30,13 @@ function stubGemini(opts: { fail?: boolean } = {}) {
     'fetch',
     vi.fn(async (_url: unknown, init: RequestInit) => {
       const body = JSON.parse(String(init.body));
-      const prompt = JSON.stringify(body);
-      const ids = [...prompt.matchAll(/\\"id\\":(\d+),\\"text\\":\\"([^"\\]+)\\"/g)];
-      calls.push(ids.map((m) => m[2]));
+      // The batch prompt lists the strings as a JSON array of {id, text}; read that array.
+      const promptText: string = body.contents[0].parts[0].text;
+      const list: Array<{ id: number; text: string }> = JSON.parse(/\[\s*\{\s*"id"[\s\S]*\}\s*\]/.exec(promptText)![0]);
+      const ids = list.map((x) => [x.id, x.text] as const);
+      calls.push(ids.map((m) => m[1]));
       if (opts.fail) return new Response(JSON.stringify({ error: { message: 'boom' } }), { status: 500 });
-      const out = ids.map((m) => ({ id: Number(m[1]), text: `ar-${m[2]}` }));
+      const out = ids.map((m) => ({ id: m[0], text: `ar-${m[1]}` }));
       return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify(out) }] } }] }), { status: 200 });
     })
   );
@@ -135,6 +137,13 @@ describe('prefetchUpcoming', () => {
     const up = words(12);
     await Promise.all([prefetchUpcoming(up, 'ar', 'Arabic'), prefetchUpcoming(words(12, 100), 'ar', 'Arabic')]);
     expect(calls.length).toBe(1);
+  });
+  it('a new target language is a fresh start', async () => {
+    stubGemini();
+    const up = words(12);
+    await prefetchUpcoming(up, 'ar', 'Arabic');
+    await prefetchUpcoming(up, 'fr', 'French');
+    expect(calls.length).toBe(2);
   });
   it('a new provider key is a fresh start', async () => {
     stubGemini();

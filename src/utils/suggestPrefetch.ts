@@ -10,8 +10,8 @@ import { getActiveProvider } from './translatorCore';
 import { glossaryMatch } from './translatorEngines';
 import { prewarmProviderBatch } from './translator';
 
-// Strings already sent by a prefetch (keyed like the cache, so a new key, provider, language or project is
-// a new start). A string that came back unusable is not paid for again on every press.
+// Strings already sent by a prefetch (keyed like the cache: provider, key, folder, target language and source language,
+// so a change of any of them is a new start). A string that came back unusable is not paid for again on every press.
 const attempted = new Set<string>();
 let inFlight = false;
 
