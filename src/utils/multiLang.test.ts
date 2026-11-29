@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
-import { parseAndroidXml } from '../src/utils/xmlParser';
-import { itemsForLanguage, needsTranslation, safeFileBase, exportZipName, suggestedProjectName, valuesDirFor, xmlForLanguage } from '../src/utils/multiLang';
-import type { SingleStringItem, TranslationProject } from '../src/types';
+import { parseAndroidXml } from './xmlParser';
+import { itemsForLanguage, needsTranslation, safeFileBase, exportZipName, suggestedProjectName, valuesDirFor, xmlForLanguage } from './multiLang';
+import type { SingleStringItem, TranslationProject } from '../types';
 
 const raw = '<resources>\n    <string name="a">Hello</string>\n    <string name="b">Bye</string>\n</resources>';
 const parsed = parseAndroidXml(raw);

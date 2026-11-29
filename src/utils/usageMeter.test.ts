@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { compactCount, dailyUsageSink, localDateKey, recordUsage } from '../src/utils/usageMeter';
+import { compactCount, dailyUsageSink, localDateKey, recordUsage } from './usageMeter';
 
 const KEY = 'app_usage_meter_daily_v1';
 

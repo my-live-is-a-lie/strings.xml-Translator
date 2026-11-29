@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
-import { parseAndroidXml } from '../src/utils/xmlParser';
+import { parseAndroidXml } from './xmlParser';
 import {
   BLOCKING_ISSUES,
   applyTranslations,
@@ -9,7 +9,7 @@ import {
   checkReply,
   parseReply,
   splitParts,
-} from '../src/utils/externalAi';
+} from './externalAi';
 
 const items = parseAndroidXml(
   '<resources><string name="a">Hello %s</string><string name="b">Save</string><plurals name="p"><item quantity="one">%d file</item><item quantity="other">%d files</item></plurals></resources>'

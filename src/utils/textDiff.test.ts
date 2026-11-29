@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { diffWords } from '../src/utils/textDiff';
+import { diffWords } from './textDiff';
 
 describe('diffWords', () => {
   it('marks removed words in the old text and added words in the new text', () => {

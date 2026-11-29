@@ -8,9 +8,9 @@ import {
   isRetryableError,
   suggestTranslation,
   suggestionRejectedForIcu,
-} from '../src/utils/translator';
-import type { ArrayStringItem, PluralStringItem, ResourceItem, SingleStringItem } from '../src/types';
-import { getLineBreakIssues, hasMultilineIcuBlock, validatePlaceholders } from '../src/utils/placeholderCheck';
+} from './translator';
+import type { ArrayStringItem, PluralStringItem, ResourceItem, SingleStringItem } from '../types';
+import { getLineBreakIssues, hasMultilineIcuBlock, validatePlaceholders } from './placeholderCheck';
 
 /**
  * End-to-end ICU behaviour of the translation pipeline.
@@ -132,7 +132,7 @@ describe('a structurally damaged reply is not retried', () => {
         );
       })
     );
-    const { geminiTranslateDirect } = await import('../src/utils/geminiDirect');
+    const { geminiTranslateDirect } = await import('./geminiDirect');
     await expect(
       geminiTranslateDirect({
         apiKey: 'k',

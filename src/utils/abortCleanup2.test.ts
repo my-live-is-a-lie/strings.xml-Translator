@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { clearTranslationCache, setActiveProviderId, suggestTranslation } from '../src/utils/translator';
-import { fetchWithTimeout } from '../src/shared/translateCore';
+import { clearTranslationCache, setActiveProviderId, suggestTranslation } from './translator';
+import { fetchWithTimeout } from '../shared/translateCore';
 
 const gtx = (q: string, text: string) =>
   new Response(JSON.stringify([[[text, q, null, null, 1]], null, 'en']), { status: 200 });

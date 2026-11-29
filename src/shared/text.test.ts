@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { normalizeForComparison, stripMetadataWrappers, googleGtxLanguage } from '../src/shared/translateCore';
+import { normalizeForComparison, stripMetadataWrappers, googleGtxLanguage } from './translateCore';
 
 describe('stripMetadataWrappers', () => {
   it('removes a translation label the model added', () => {

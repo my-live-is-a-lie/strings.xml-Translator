@@ -8,8 +8,8 @@ import {
   setActiveProviderId,
   setActiveSourceLang,
   suggestTranslation,
-} from '../src/utils/translator';
-import { dailyUsageSink } from '../src/utils/usageMeter';
+} from './translator';
+import { dailyUsageSink } from './usageMeter';
 
 const words = (n: number) => Array.from({ length: n }, (_, i) => `Sentence number ${i} here`);
 const reply = (translations: Array<string | null>) => new Response(JSON.stringify({ translations }), { status: 200 });

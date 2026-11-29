@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { abortable } from '../src/utils/nativeHttp';
+import { abortable } from './nativeHttp';
 
 describe('abortable (native request abort)', () => {
   it('rejects with AbortError when the signal aborts first', async () => {

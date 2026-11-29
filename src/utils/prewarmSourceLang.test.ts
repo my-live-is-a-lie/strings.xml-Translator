@@ -7,7 +7,7 @@ import {
   setActiveProviderId,
   setActiveSourceLang,
   suggestTranslation,
-} from '../src/utils/translator';
+} from './translator';
 
 describe('prewarmProviderBatch and the source language', () => {
   beforeEach(() => {

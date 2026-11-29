@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { testProviderApiKey } from '../src/utils/translator';
+import { testProviderApiKey } from './translator';
 
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status });
 

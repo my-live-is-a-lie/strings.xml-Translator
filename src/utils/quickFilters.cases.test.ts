@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
-import { applyQuickFilters, applyQuickSnapshot, quickFilterCounts } from '../src/utils/quickFilters';
-import type { ResourceItem } from '../src/types';
+import { applyQuickFilters, applyQuickSnapshot, quickFilterCounts } from './quickFilters';
+import type { ResourceItem } from '../types';
 
 const mk = (name: string, status: string, src?: 'ai' | 'manual') =>
   ({ id: name, name, type: 'string', source: name, target: status === 'untranslated' ? '' : 'x', status, translationSource: src }) as unknown as ResourceItem;

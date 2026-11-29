@@ -7,7 +7,7 @@ import {
   setActiveProviderId,
   setActiveSourceLang,
   suggestTranslation,
-} from '../src/utils/translator';
+} from './translator';
 
 describe('server batch prewarm and the glossary', () => {
   beforeEach(() => {

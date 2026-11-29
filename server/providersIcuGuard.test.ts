@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { callProviderWithKey } from '../server/providers';
+import { callProviderWithKey } from './providers';
 
 // The AI providers (OpenAI, YandexGPT) now run every reply through the same ICU structure
 // check the QA path uses. A reply that drops a brace, a clause or the `#` would throw at

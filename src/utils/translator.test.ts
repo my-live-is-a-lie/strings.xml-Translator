@@ -9,9 +9,9 @@ import {
   setActiveProviderId,
   suggestTranslation,
   withRetry,
-} from '../src/utils/translator';
-import { ANDROID_LOCALIZATION_DICTIONARY } from '../src/utils/glossary';
-import type { PluralStringItem, ResourceItem, SingleStringItem } from '../src/types';
+} from './translator';
+import { ANDROID_LOCALIZATION_DICTIONARY } from './glossary';
+import type { PluralStringItem, ResourceItem, SingleStringItem } from '../types';
 
 const gtxOk = (text: string) =>
   new Response(JSON.stringify([[[text, 'src', null, null, 1]], null, 'en']), { status: 200 });

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { canStartAnother, runBatchGroups } from '../src/utils/batchCore';
+import { canStartAnother, runBatchGroups } from './batchCore';
 
 const groups = [['a'], ['b'], ['c']];
 

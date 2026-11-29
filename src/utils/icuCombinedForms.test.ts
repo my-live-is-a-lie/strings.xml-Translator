@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { clearTranslationCache, suggestTranslation } from '../src/utils/translator';
-import { fillAddedIcuClauses } from '../src/utils/icuSuggest';
+import { clearTranslationCache, suggestTranslation } from './translator';
+import { fillAddedIcuClauses } from './icuSuggest';
 
 /**
  * The combined request for the categories a language adds to a plural. With a machine-translation

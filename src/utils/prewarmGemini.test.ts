@@ -7,9 +7,9 @@ import {
   setActiveProviderId,
   setActiveSourceLang,
   suggestTranslation,
-} from '../src/utils/translator';
-import { getProviderRuntimeErrorsSnapshot, clearProviderRuntimeError } from '../src/utils/providerModels';
-import { dailyUsageSink } from '../src/utils/usageMeter';
+} from './translator';
+import { getProviderRuntimeErrorsSnapshot, clearProviderRuntimeError } from './providerModels';
+import { dailyUsageSink } from './usageMeter';
 
 const geminiReply = (items: Array<{ id: number; text: string }>, usage = true) =>
   new Response(

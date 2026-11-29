@@ -6,9 +6,9 @@ import {
   sourceLangLabel,
   sourceLangName,
   SOURCE_LANGUAGES,
-} from '../src/shared/sourceLang';
-import { collectSourceValues, detectSourceLanguage, usableDetectionText } from '../src/utils/sourceLanguage';
-import type { ResourceItem } from '../src/types';
+} from '../shared/sourceLang';
+import { collectSourceValues, detectSourceLanguage, usableDetectionText } from './sourceLanguage';
+import type { ResourceItem } from '../types';
 
 const str = (name: string, source: string): ResourceItem =>
   ({ id: name, name, type: 'string', source, target: '', status: 'untranslated' }) as unknown as ResourceItem;

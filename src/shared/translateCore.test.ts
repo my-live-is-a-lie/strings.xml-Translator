@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { SYSTEM_INSTRUCTION } from '../src/shared/translateCore';
-import { extractPlaceholders } from '../src/utils/placeholderCheck';
+import { SYSTEM_INSTRUCTION } from './translateCore';
+import { extractPlaceholders } from '../utils/placeholderCheck';
 
 /**
  * The instruction is a prompt, so most of these tests pin its content (a rule that

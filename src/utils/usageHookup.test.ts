@@ -10,7 +10,7 @@ afterEach(() => {
 
 describe('usage hook-up', () => {
   it('Gemini reports token counts for each reply', async () => {
-    const { geminiTranslateDirect } = await import('../src/utils/geminiDirect');
+    const { geminiTranslateDirect } = await import('./geminiDirect');
     vi.stubGlobal(
       'fetch',
       vi.fn(
@@ -32,8 +32,8 @@ describe('usage hook-up', () => {
   });
 
   const mockOpenAi = (content: string) =>
-    vi.doMock('../src/utils/nativeHttp', async (orig) => ({
-      ...(await orig<typeof import('../src/utils/nativeHttp')>()),
+    vi.doMock('./nativeHttp', async (orig) => ({
+      ...(await orig<typeof import('./nativeHttp')>()),
       nativeFetch: vi.fn(async () => ({
         ok: true,
         status: 200,
@@ -43,8 +43,8 @@ describe('usage hook-up', () => {
 
   it('OpenAI counts the tokens of a usable reply once', async () => {
     mockOpenAi('مرحبا');
-    const { directCallProviderWithKey } = await import('../src/utils/directProviders');
-    const { dailyUsageSink } = await import('../src/utils/usageMeter');
+    const { directCallProviderWithKey } = await import('./directProviders');
+    const { dailyUsageSink } = await import('./usageMeter');
     const res = await directCallProviderWithKey('openai', 'sk-test', 'Hello', 'ar');
     expect(res.translatedText).toBeTruthy();
     expect(dailyUsageSink.totals()).toMatchObject({ requests: 1, inputTokens: 55, outputTokens: 6, chars: 5 });
@@ -52,8 +52,8 @@ describe('usage hook-up', () => {
 
   it('OpenAI still counts the tokens of a reply that is rejected afterwards', async () => {
     mockOpenAi('مرحبا'); // drops the %1$s placeholder, so the structure check rejects it
-    const { directCallProviderWithKey } = await import('../src/utils/directProviders');
-    const { dailyUsageSink } = await import('../src/utils/usageMeter');
+    const { directCallProviderWithKey } = await import('./directProviders');
+    const { dailyUsageSink } = await import('./usageMeter');
     await expect(directCallProviderWithKey('openai', 'sk-test', 'Hello %1$s', 'ar')).rejects.toThrow();
     expect(dailyUsageSink.totals()).toMatchObject({ requests: 1, inputTokens: 55, outputTokens: 6 });
   });

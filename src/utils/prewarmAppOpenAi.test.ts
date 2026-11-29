@@ -17,12 +17,12 @@ const okReply = (body: unknown) => {
 
 async function setup(nativeFetch: (url: string, o: { data: unknown }) => Promise<unknown>) {
   vi.resetModules();
-  vi.doMock('../src/utils/nativeHttp', async (orig) => ({
-    ...(await orig<typeof import('../src/utils/nativeHttp')>()),
+  vi.doMock('./nativeHttp', async (orig) => ({
+    ...(await orig<typeof import('./nativeHttp')>()),
     nativeFetch: vi.fn(nativeFetch),
   }));
-  const t = await import('../src/utils/translator');
-  const u = await import('../src/utils/usageMeter');
+  const t = await import('./translator');
+  const u = await import('./usageMeter');
   // Set after the imports: loading the Capacitor package replaces window.Capacitor.
   (window as unknown as { Capacitor: unknown }).Capacitor = { isNativePlatform: () => true };
   t.clearTranslationCache();
@@ -30,7 +30,7 @@ async function setup(nativeFetch: (url: string, o: { data: unknown }) => Promise
   t.setActiveSourceLang('en');
   t.saveCustomProviders([{ id: 'oa-1', name: 'OpenAI', type: 'openai', apiKey: 'sk-test' }]);
   t.setActiveProviderId('oa-1');
-  return { t, u, nf: (await import('../src/utils/nativeHttp')).nativeFetch as unknown as ReturnType<typeof vi.fn> };
+  return { t, u, nf: (await import('./nativeHttp')).nativeFetch as unknown as ReturnType<typeof vi.fn> };
 }
 
 describe('prewarmProviderBatch: OpenAI straight from the app', () => {

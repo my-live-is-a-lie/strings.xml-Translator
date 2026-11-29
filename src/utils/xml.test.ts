@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
-import { parseAndroidXml } from '../src/utils/xmlParser';
-import { validatePlaceholders } from '../src/utils/placeholderCheck';
-import { hasItemsChanged } from '../src/utils/filesStorage';
-import type { ResourceItem } from '../src/types';
+import { parseAndroidXml } from './xmlParser';
+import { validatePlaceholders } from './placeholderCheck';
+import { hasItemsChanged } from './filesStorage';
+import type { ResourceItem } from '../types';
 
 const SAMPLE = `<?xml version="1.0" encoding="utf-8"?>
 <resources>
