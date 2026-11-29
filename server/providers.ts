@@ -1,5 +1,7 @@
 // Server-side calls to third-party translation APIs using the key the user supplied for a single request.
 // Keys are never logged or stored here.
+import { runBatchGroups } from '../src/utils/batchCore';
+import { OPENAI_BATCH_TIMEOUT_MS, openAiTranslateBatch as openAiTranslateBatchShared } from '../src/utils/openAiBatch';
 import { AccessKey, AuthToken, Translator as LaraTranslator } from '@translated/lara';
 import { parseSafeBaseUrl, safeJsonPost } from './safeHttp';
 import {
@@ -7,16 +9,13 @@ import {
   fetchGoogleGtxRaw,
   fetchWithTimeout,
   normalizeForComparison,
+  openAiSingleRequestBody,
   providerHttpError,
   stripMetadataWrappers,
 } from '../src/shared/translateCore';
 import { validatePlaceholders } from '../src/utils/placeholderCheck';
 import {
-  BatchFormatError,
-  acceptBatchText,
-  buildBatchPrompt,
   isBatchSafe,
-  parseBatchReply,
   splitIntoBatches,
 } from '../src/utils/batchCore';
 import { classifyLaraError, ProviderKeyError, type LaraKeyProblem } from '../src/shared/providerErrors';
@@ -236,22 +235,10 @@ export async function callProviderWithKey(
   };
 
   const tryOpenAI = async (): Promise<string> => {
-    const langLabel = targetLocaleName ? `${targetLocaleName} (${targetLang})` : targetLang;
-    const pluralContext = pluralQuantity ? ` (CLDR plural form: ${pluralQuantity})` : '';
     const res = await fetchWithTimeout('https://api.openai.com/v1/chat/completions', {
       method: 'POST',
       headers: { Authorization: `Bearer ${trimmedKey}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        model: 'gpt-4o-mini',
-        temperature: 0.1,
-        messages: [
-          { role: 'system', content: SYSTEM_INSTRUCTION },
-          {
-            role: 'user',
-            content: `Translate the following Android strings.xml value from ${sourceLangName(src)} to ${langLabel}${pluralContext}. Return ONLY the translated text:\n${sourceText}`,
-          },
-        ],
-      }),
+      body: JSON.stringify(openAiSingleRequestBody(sourceText, sourceLangName(src), targetLang, targetLocaleName, pluralQuantity)),
     });
     if (!res.ok) throw providerHttpError('OpenAI', res.status);
     const data = (await res.json()) as { choices?: Array<{ message?: { content?: string } }> };
@@ -468,71 +455,8 @@ export function outputMatchesReference(providerOutput: string, reference: string
   return candidates.has(normProvider);
 }
 
-// Each request is cut off after 25 s.
-const OPENAI_BATCH_TIMEOUT_MS = 25000;
 // The browser gives up on a batch call after 60 s (translator.ts), so no group starts that could end later than this.
 const BATCH_CALL_BUDGET_MS = 55000;
-const OPENAI_BATCH_SCHEMA = {
-  name: 'translations',
-  strict: true,
-  schema: {
-    type: 'object',
-    properties: {
-      translations: {
-        type: 'array',
-        items: {
-          type: 'object',
-          properties: { id: { type: 'integer' }, text: { type: 'string' } },
-          required: ['id', 'text'],
-          additionalProperties: false,
-        },
-      },
-    },
-    required: ['translations'],
-    additionalProperties: false,
-  },
-};
-
-/**
- * Translates plain strings with ONE OpenAI request. A text the reply has no clean entry for comes back
- * null, so the caller handles just that one. An HTTP error (bad key, rate limit, outage) throws; a reply
- * that is not the expected list gives nulls for the whole request.
- */
-async function openAiTranslateBatch(
-  apiKey: string,
-  texts: string[],
-  targetLang: string,
-  sourceLang: string
-): Promise<Array<string | null>> {
-  const res = await fetchWithTimeout(
-    'https://api.openai.com/v1/chat/completions',
-    {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        model: 'gpt-4o-mini',
-        temperature: 0.1,
-        response_format: { type: 'json_schema', json_schema: OPENAI_BATCH_SCHEMA },
-        messages: [
-          { role: 'system', content: SYSTEM_INSTRUCTION },
-          { role: 'user', content: buildBatchPrompt(texts, targetLang, undefined, sourceLang, 'translations') },
-        ],
-      }),
-    },
-    OPENAI_BATCH_TIMEOUT_MS
-  );
-  if (!res.ok) throw providerHttpError('OpenAI', res.status);
-  const data = (await res.json()) as { choices?: Array<{ message?: { content?: string } }> };
-  const content = data.choices?.[0]?.message?.content;
-  if (!content || !content.trim()) return texts.map(() => null);
-  try {
-    const raw = parseBatchReply(content, texts.length);
-    return texts.map((src, i) => acceptBatchText(src, raw[i], targetLang));
-  } catch (err) {
-    if (err instanceof BatchFormatError) return texts.map(() => null);
-    throw err;
-  }
-}
 
 /**
  * Translates several English texts in as few requests as the provider allows.
@@ -650,26 +574,34 @@ export async function translateBatch(
     const safe = texts.map((_, i) => i).filter((i) => isBatchSafe(texts[i]));
     if (safe.length >= 2) {
       const groups = splitIntoBatches(safe.map((i) => texts[i]));
-      const startedAt = Date.now();
       let at = 0;
-      let answered = 0;
-      for (const group of groups) {
-        // A group may only start if it can still finish inside the browser's wait for this whole call.
-        if (answered > 0 && Date.now() - startedAt + OPENAI_BATCH_TIMEOUT_MS > BATCH_CALL_BUDGET_MS) break;
-        const idxs = safe.slice(at, at + group.length);
-        at += group.length;
-        let out: Array<string | null>;
-        try {
-          out = await openAiTranslateBatch(trimmedKey, group, targetLang, src);
-        } catch (err) {
-          if (answered === 0) throw err;
-          break;
-        }
-        answered++;
-        idxs.forEach((idx, k) => {
-          results[idx] = out[k];
-        });
-      }
+      await runBatchGroups({
+        groups,
+        timeoutMs: OPENAI_BATCH_TIMEOUT_MS,
+        budgetMs: BATCH_CALL_BUDGET_MS,
+        send: (group) =>
+          openAiTranslateBatchShared(
+            async (body) => {
+              const res = await fetchWithTimeout(
+                'https://api.openai.com/v1/chat/completions',
+                { method: 'POST', headers: { Authorization: `Bearer ${trimmedKey}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body) },
+                OPENAI_BATCH_TIMEOUT_MS
+              );
+              return { ok: res.ok, status: res.status, data: res.ok ? await res.json() : null };
+            },
+            group,
+            targetLang,
+            src,
+            'OpenAI'
+          ),
+        onAnswer: (group, out) => {
+          const idxs = safe.slice(at, at + group.length);
+          at += group.length;
+          idxs.forEach((idx, k) => {
+            results[idx] = out.translations[k];
+          });
+        },
+      });
       // Every plain string is settled here, answered or null: none goes one by one after a stop.
       const done = new Set(safe);
       remaining = remaining.filter((i) => !done.has(i));
