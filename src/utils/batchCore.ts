@@ -129,3 +129,49 @@ Input:
 ${items}`;
 }
 
+
+/** True when another request may still start: it could end (after `timeoutMs`) inside `budgetMs` of `startedAt`. */
+export function canStartAnother(startedAt: number, timeoutMs: number, budgetMs: number, now = Date.now()): boolean {
+  return now - startedAt + timeoutMs <= budgetMs;
+}
+
+export interface RunBatchGroupsOptions<R> {
+  groups: readonly string[][];
+  /** Sends one group. Throws when the request failed. */
+  send: (group: string[], index: number) => Promise<R>;
+  /** Called for each answered group, in order. Return false to stop (for example when the project changed meanwhile). */
+  onAnswer: (group: string[], result: R, index: number) => boolean | void;
+  /** Called for every failed group, first or later, before the stop rule applies (logging, key problems). */
+  onFailure?: (err: unknown) => void;
+  /** Checked before each group: true stops without sending it. */
+  shouldStop?: () => boolean;
+  /** Per-request time limit and the total a call may use. No group starts that could end after the budget. */
+  timeoutMs?: number;
+  budgetMs?: number;
+}
+
+/**
+ * The one rule for sending groups, used by every batch (browser Gemini and OpenAI, the server's OpenAI,
+ * and the bulk requests to the translation server). Groups go one at a time, in order. The first failed
+ * group stops the rest and keeps the groups that already answered; if nothing answered yet the error is
+ * thrown so the caller can show it. The strings left over are the caller's to handle (the per-string path).
+ */
+export async function runBatchGroups<R>(opts: RunBatchGroupsOptions<R>): Promise<void> {
+  const startedAt = Date.now();
+  let answered = 0;
+  for (let i = 0; i < opts.groups.length; i++) {
+    if (opts.shouldStop?.()) return;
+    if (answered > 0 && opts.timeoutMs && opts.budgetMs && !canStartAnother(startedAt, opts.timeoutMs, opts.budgetMs)) return;
+    const group = opts.groups[i];
+    let result: R;
+    try {
+      result = await opts.send(group, i);
+    } catch (err) {
+      opts.onFailure?.(err);
+      if (answered === 0) throw err;
+      return;
+    }
+    answered++;
+    if (opts.onAnswer(group, result, i) === false) return;
+  }
+}

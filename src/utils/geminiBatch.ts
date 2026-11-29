@@ -15,6 +15,7 @@ import {
   BatchFormatError,
   acceptBatchText,
   buildBatchPrompt,
+  canStartAnother,
   isBatchSafe,
   parseBatchReply,
   selectBatchable,
@@ -26,6 +27,7 @@ import {
   GeminiHttpError,
   isModelQuotaMessage,
   isModelUnavailableMessage,
+  isTransientProviderError,
   parseModelQuotaKind,
 } from '../shared/providerErrors';
 import { GEMINI_MODEL_CANDIDATES, GeminiNoModelError, geminiThinkingConfig } from './geminiDirect';
@@ -36,6 +38,8 @@ export const GeminiBatchFormatError = BatchFormatError;
 
 const API_ROOT = 'https://generativelanguage.googleapis.com/v1beta';
 const BATCH_TIMEOUT_MS = 60000;
+// All models of one batch together: a model only starts if it can end inside this (two slow models at most).
+const GEMINI_BATCH_BUDGET_MS = 120000;
 
 export const GEMINI_BATCH_MAX_TEXTS = BATCH_MAX_TEXTS;
 export const GEMINI_BATCH_MAX_CHARS = BATCH_MAX_CHARS;
@@ -170,12 +174,6 @@ async function callModel(model: string, opts: GeminiBatchOptions): Promise<Array
   return parseBatchReply(text, opts.texts.length);
 }
 
-function isTransient(err: unknown): boolean {
-  if (err instanceof GeminiHttpError) return err.status >= 500 || err.status === 429;
-  if (err instanceof TypeError) return true; // network failure
-  return err instanceof DOMException && err.name === 'TimeoutError';
-}
-
 /**
  * Translates one batch. Models are tried in order, one at a time. A model that is gone, over its own
  * quota, overloaded, timed out, or that answers with a broken reply moves on to the next; a key problem
@@ -193,8 +191,11 @@ export async function geminiTranslateBatch(opts: GeminiBatchOptions): Promise<Ge
   let keyProblem: GeminiHttpError | null = null;
   let modelQuota: GeminiHttpError | null = null;
   let lastError: unknown = null;
+  const startedAt = Date.now();
   for (const model of models) {
     if (opts.signal?.aborted) throw new DOMException('Aborted', 'AbortError');
+    // A later model only starts if it can still finish inside the call's total time.
+    if (lastError && !canStartAnother(startedAt, BATCH_TIMEOUT_MS, GEMINI_BATCH_BUDGET_MS)) break;
     try {
       const raw = await callModel(model, opts);
       const translations = opts.texts.map((src, i) => acceptBatchText(src, raw[i], opts.targetLang));
@@ -208,10 +209,10 @@ export async function geminiTranslateBatch(opts: GeminiBatchOptions): Promise<Ge
         }
         if (err.modelQuota && !modelQuota) modelQuota = err;
         lastError = err;
-        if (err.modelUnavailable || isTransient(err)) continue; // a model quota is a 429, so it is transient here
+        if (err.modelUnavailable || isTransientProviderError(err)) continue; // a model quota is a 429, so it is transient here
         throw err;
       }
-      if (err instanceof GeminiBatchFormatError || isTransient(err)) {
+      if (err instanceof GeminiBatchFormatError || isTransientProviderError(err)) {
         lastError = err;
         continue;
       }

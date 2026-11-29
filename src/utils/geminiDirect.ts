@@ -10,6 +10,7 @@ import {
   GeminiHttpError,
   isModelQuotaMessage,
   isModelUnavailableMessage,
+  isTransientProviderError,
   parseModelQuotaKind,
   type GeminiKeyProblem,
   type ModelQuotaKind,
@@ -558,11 +559,7 @@ ${sourceText}`;
   // A flaky model (overloaded 503, rate limit, timeout, network hiccup) must fail over to the
   // next candidate, not kill the whole call: during demand spikes the first alias can hang while
   // the next pinned model answers fine. The last such error is surfaced only if every model fails.
-  const isTransientError = (err: unknown): boolean => {
-    if (err instanceof GeminiHttpError) return err.status >= 500 || err.status === 429;
-    if (err instanceof TypeError) return true; // network failure
-    return err instanceof DOMException && (err.name === 'TimeoutError' || err.name === 'AbortError');
-  };
+  const isTransientError = isTransientProviderError;
 
   const tried = new Set<string>();
   let pinnedDefiniteFailed = false;

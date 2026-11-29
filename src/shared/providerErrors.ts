@@ -145,3 +145,14 @@ export class GeminiHttpError extends Error {
     super(message);
   }
 }
+
+/**
+ * True for a failure that says nothing about the key or the request itself, so the next model or a later
+ * try may work: an overloaded or rate-limited provider, a network failure, a timeout. Callers that can be
+ * cancelled by the user check their own signal first, because a cancel also looks like an AbortError.
+ */
+export function isTransientProviderError(err: unknown): boolean {
+  if (err instanceof GeminiHttpError) return err.status >= 500 || err.status === 429;
+  if (err instanceof TypeError) return true; // network failure
+  return typeof DOMException !== 'undefined' && err instanceof DOMException && (err.name === 'TimeoutError' || err.name === 'AbortError');
+}

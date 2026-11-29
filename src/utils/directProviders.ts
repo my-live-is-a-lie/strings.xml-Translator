@@ -7,6 +7,7 @@ import {
   SYSTEM_INSTRUCTION,
   fetchGoogleGtxRaw,
   normalizeForComparison,
+  openAiSingleRequestBody,
   providerHttpError,
   stripMetadataWrappers,
 } from '../shared/translateCore';
@@ -258,31 +259,15 @@ export async function directCallProviderWithKey(
   };
 
   const tryOpenAI = async (): Promise<string> => {
-    const langLabel = targetLocaleName ? `${targetLocaleName} (${targetLang})` : targetLang;
-    const pluralContext = pluralQuantity ? ` (CLDR plural form: ${pluralQuantity})` : '';
-
     const startedAt = Date.now();
     const res = await nativeFetch<{
       choices?: Array<{ message?: { content?: string } }>;
       usage?: { prompt_tokens?: number; completion_tokens?: number };
-    }>(
-      'https://api.openai.com/v1/chat/completions',
-      {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${trimmedKey}`, 'Content-Type': 'application/json' },
-        data: {
-          model: 'gpt-4o-mini',
-          temperature: 0.1,
-          messages: [
-            { role: 'system', content: SYSTEM_INSTRUCTION },
-            {
-              role: 'user',
-              content: `Translate the following Android strings.xml value from ${sourceLangName(src)} to ${langLabel}${pluralContext}. Return ONLY the translated text:\n${sourceText}`,
-            },
-          ],
-        },
-      }
-    );
+    }>('https://api.openai.com/v1/chat/completions', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${trimmedKey}`, 'Content-Type': 'application/json' },
+      data: openAiSingleRequestBody(sourceText, sourceLangName(src), targetLang, targetLocaleName, pluralQuantity),
+    });
     if (!res.ok) throw providerHttpError('OpenAI API', res.status);
     // Tokens are billed for every reply that arrives, even one rejected below, so they are counted here.
     if (res.data?.usage) {
