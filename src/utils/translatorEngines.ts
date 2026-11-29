@@ -152,6 +152,16 @@ function restoreQuotedPlaceholders(source: string, reply: string): string {
   return out;
 }
 
+/**
+ * The fixed Android UI term for a segment (exact or case-insensitive), or undefined. Shared by the
+ * single-string path and the batch prewarm, so a glossary term is never sent to a paid provider and a
+ * cached batch reply never takes its place.
+ */
+export function glossaryMatch(coreText: string, directLang: string, baseLang: string): string | undefined {
+  const item = ANDROID_LOCALIZATION_DICTIONARY[coreText] || CASE_INSENSITIVE_GLOSSARY[coreText.toLowerCase()];
+  return item ? item[directLang] || item[baseLang] || undefined : undefined;
+}
+
 export async function translateSingleSegment(
   segment: string,
   baseLang: string,
@@ -362,14 +372,9 @@ async function translateSingleSegmentUncached(
 
   // 1. Instant check in Android UI Glossary (exact or case-insensitive) for every provider, not
   // only the built-in ones: these are fixed UI terms, so this costs no request and no tokens.
-  const glossaryItem =
-    ANDROID_LOCALIZATION_DICTIONARY[coreText] ||
-    CASE_INSENSITIVE_GLOSSARY[coreText.toLowerCase()];
-  if (glossaryItem) {
-    const match = glossaryItem[directLang] || glossaryItem[baseLang];
-    if (match) {
-      return { text: wrapResult(match), source: 'glossary' };
-    }
+  const glossaryText = glossaryMatch(coreText, directLang, baseLang);
+  if (glossaryText) {
+    return { text: wrapResult(glossaryText), source: 'glossary' };
   }
 
   const { cleanText, tokens, usesEscapedDoubleQuotes } = protectSegmentSyntax(coreText);
