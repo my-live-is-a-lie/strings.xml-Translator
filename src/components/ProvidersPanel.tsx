@@ -111,7 +111,7 @@ export const ProvidersPanel: React.FC<ProvidersPanelProps> = ({ isAr, onChanged,
           <div
             className={`w-full flex items-center gap-1 pe-4 ps-2 ${
               providersPanelOpen || usagePanelOpen ? 'rounded-t-2xl' : 'rounded-2xl'
-            } bg-slate-100/90 dark:bg-[#202634] text-slate-800 dark:text-slate-100`}
+            } bg-slate-100/90 hover:bg-slate-200/70 dark:bg-[#202634] dark:hover:bg-[#2A3244] transition text-slate-800 dark:text-slate-100`}
           >
             <button
               id="drawer-usage-icon-btn"
@@ -139,7 +139,7 @@ export const ProvidersPanel: React.FC<ProvidersPanelProps> = ({ isAr, onChanged,
                 setProvidersPanelOpen((prev) => !prev);
                 setUsagePanelOpen(false);
               }}
-              className="flex-1 min-w-0 flex items-center justify-between gap-2 px-2 py-3 ms-1 -me-3 pe-3 rounded-xl text-sm font-medium transition cursor-pointer text-start hover:bg-slate-200/70 dark:hover:bg-[#2A3244]"
+              className="flex-1 min-w-0 flex items-center justify-between gap-2 py-3 text-sm font-medium transition cursor-pointer text-start"
             >
               <div className="flex flex-col flex-1 min-w-0 overflow-hidden">
                 <span data-i18n className="w-full text-xs sm:text-sm font-semibold truncate">
