@@ -141,7 +141,8 @@ describe('a structurally damaged reply is not retried', () => {
       })
     ).rejects.toThrow(/ICU/);
     // With the old behaviour each model was tried up to 3 times (withRetry).
-    expect(geminiCalls).toBeLessThanOrEqual(4);
+    // 4 default models plus the list of usable models is the most a failing call may use.
+    expect(geminiCalls).toBeLessThanOrEqual(5);
   });
 });
 

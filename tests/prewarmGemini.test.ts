@@ -176,8 +176,8 @@ describe('prewarmProviderBatch with a Gemini provider', () => {
     const fetchMock = vi.fn(async () => new Response(JSON.stringify({ error: { message: 'overloaded' } }), { status: 503 }));
     vi.stubGlobal('fetch', fetchMock);
     await prewarmProviderBatch(words(60), 'ar');
-    // Only the first batch was tried, on the short model list (2 models), not 3 batches x models.
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+    // Only the first batch was tried, on the default model list (4 models), not 3 batches x models.
+    expect(fetchMock).toHaveBeenCalledTimes(4);
   });
 
   it('shows a key problem on the provider card and stops at once', async () => {
