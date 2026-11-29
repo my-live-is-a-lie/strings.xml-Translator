@@ -8,14 +8,14 @@ const RESOURCE_REF = /^@(?:string|plurals|array)\/[A-Za-z0-9_]+$/;
 
 /** Removes placeholders, format tokens, HTML tags, entities and escapes, leaving what a person would read. */
 function stripSyntax(text: string): string {
-  let out = text;
+  // A \uXXXX escape is a real character: decode it first so a letter written that way still counts.
+  let out = text.replace(/\\u([0-9a-fA-F]{4})/g, (_m, hex: string) => String.fromCharCode(parseInt(hex, 16)));
   // Nested braces are removed from the inside out.
   for (let i = 0; i < 8 && /\{[^{}]*\}/.test(out); i++) out = out.replace(/\{[^{}]*\}/g, ' ');
   return out
     .replace(/%(?:\d+\$)?[+# 0,-]*\d*(?:\.\d+)?[a-zA-Z%]/g, ' ')
     .replace(/<\/?[a-zA-Z][^>]*>/g, ' ')
     .replace(/&(?:#\d+|#x[0-9a-fA-F]+|[a-zA-Z][a-zA-Z0-9]*);/g, ' ')
-    .replace(/\\u[0-9a-fA-F]{4}/g, ' ')
     .replace(/\\[nrt'"@?\\]/g, ' ');
 }
 

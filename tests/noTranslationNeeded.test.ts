@@ -18,6 +18,7 @@ describe('noTranslationNeeded', () => {
     '&amp;',
     '\\n',
     '…',
+    '\\u2026',
     '— —',
     '(1)',
     '3.14 × 2',
@@ -40,6 +41,8 @@ describe('noTranslationNeeded', () => {
     '{count, plural, one {1} other {2}}',
     '{n, select, a {1} other {2}}',
     'é',
+    '\\u00e9\\u00e9',
+    '\\u0645',
   ])('keeps %j', (s) => expect(noTranslationNeeded(s)).toBe(false));
 });
 
@@ -73,7 +76,7 @@ describe('prewarmProviderBatch skip', () => {
       return new Response(JSON.stringify({ translations: texts.map((t) => `ترجمة ${t}`) }), { status: 200 });
     });
     vi.stubGlobal('fetch', fetchMock);
-    await prewarmProviderBatch(['100%', 'someone@example.com', '12:30', 'Hello there friend'], 'ar');
+    await prewarmProviderBatch(['100%', 'someone@example.com', '12:30', 'https://example.com/a', '2024', 'Hello there friend'], 'ar');
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const body = JSON.parse(String(fetchMock.mock.calls[0][1]?.body));
     expect(body.texts).toEqual(['Hello there friend']);
@@ -82,7 +85,7 @@ describe('prewarmProviderBatch skip', () => {
   it('makes no request when every string is skipped', async () => {
     const fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);
-    await prewarmProviderBatch(['100%', 'someone@example.com', '12:30'], 'ar');
+    await prewarmProviderBatch(['12:30', 'https://example.com/a', '2024'], 'ar');
     expect(fetchMock).not.toHaveBeenCalled();
   });
 });
