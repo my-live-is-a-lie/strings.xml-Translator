@@ -28,9 +28,9 @@ A focused editor for Android localization — with machine translation and built
 
 <table align="center">
   <tr>
-    <td width="33%"><img src="docs/screenshots/editor.jpg" alt="Translation editor" width="100%" /></td>
-    <td width="33%"><img src="docs/screenshots/strings-list.jpg" alt="Strings list with QA checks" width="100%" /></td>
-    <td width="33%"><img src="docs/screenshots/table.jpg" alt="Table view" width="100%" /></td>
+    <td width="33%"><img src="docs/img/editor-full.jpg" alt="Translation editor" width="100%" /></td>
+    <td width="33%"><img src="docs/img/strings-list.jpg" alt="Strings list with QA checks" width="100%" /></td>
+    <td width="33%"><img src="docs/img/table.jpg" alt="Table view" width="100%" /></td>
   </tr>
 </table>
 
@@ -69,14 +69,14 @@ It was built for translators who work from a phone as comfortably as from a desk
 
 <table>
   <tr>
-    <td align="center" width="33%"><img src="docs/screenshots/settings.jpg" width="100%" /><br /><sub><b>Settings & export</b></sub></td>
-    <td align="center" width="33%"><img src="docs/screenshots/providers.jpg" width="100%" /><br /><sub><b>Translation providers</b></sub></td>
-    <td align="center" width="33%"><img src="docs/screenshots/target-language.jpg" width="100%" /><br /><sub><b>Target language</b></sub></td>
+    <td align="center" width="33%"><img src="docs/img/settings-full.jpg" width="100%" /><br /><sub><b>Settings & export</b></sub></td>
+    <td align="center" width="33%"><img src="docs/img/providers-full.jpg" width="100%" /><br /><sub><b>Translation providers</b></sub></td>
+    <td align="center" width="33%"><img src="docs/img/target-language.jpg" width="100%" /><br /><sub><b>Target language</b></sub></td>
   </tr>
   <tr>
-    <td align="center" width="33%"><img src="docs/screenshots/multi-language-zip.jpg" width="100%" /><br /><sub><b>Multi-language ZIP</b></sub></td>
-    <td align="center" width="33%"><img src="docs/screenshots/projects.jpg" width="100%" /><br /><sub><b>Projects</b></sub></td>
-    <td align="center" width="33%"><img src="docs/screenshots/strings-list.jpg" width="100%" /><br /><sub><b>Strings list & QA</b></sub></td>
+    <td align="center" width="33%"><img src="docs/img/multi-language-zip.jpg" width="100%" /><br /><sub><b>Multi-language ZIP</b></sub></td>
+    <td align="center" width="33%"><img src="docs/img/projects.jpg" width="100%" /><br /><sub><b>Projects</b></sub></td>
+    <td align="center" width="33%"><img src="docs/img/strings-list.jpg" width="100%" /><br /><sub><b>Strings list & QA</b></sub></td>
   </tr>
 </table>
 

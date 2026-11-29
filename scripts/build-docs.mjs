@@ -107,8 +107,8 @@ const gallery = [
   { t: 'Powerful filters', d: 'Combine status and AI / manual origin to review what matters.', img: 'img/filters.jpg', alt: 'Quick filter pills under the Strings List and Filters buttons', href: '#filters', fit: 'contain' },
   { t: 'Strings list', d: 'Collapsed one-line rows that expand on tap.', img: 'img/row-expanded.jpg', alt: 'An expanded strings-list row showing the full key, source and translation', href: '#strings-list-drawer' },
   { t: 'Table view', d: 'Every string as an editable row, even in huge files.', img: 'img/table-view.jpg', alt: 'Table view with every string as an editable row', href: '#table-view' },
-  { t: 'Multi-language ZIP', d: 'Translate several languages in one run and export a ZIP.', img: 'screenshots/multi-language-zip.jpg', alt: 'Multi-language ZIP screen to translate several languages in one run', href: '#multi-language-zip' },
-  { t: 'Projects', d: 'Switch files without losing work; everything stays on your device.', img: 'screenshots/projects.jpg', alt: 'Projects list with progress and last-modified time', href: '#10-projects-and-saved-work' },
+  { t: 'Multi-language ZIP', d: 'Translate several languages in one run and export a ZIP.', img: 'img/multi-language-zip.jpg', alt: 'Multi-language ZIP screen to translate several languages in one run', href: '#multi-language-zip' },
+  { t: 'Projects', d: 'Switch files without losing work; everything stays on your device.', img: 'img/projects.jpg', alt: 'Projects list with progress and last-modified time', href: '#10-projects-and-saved-work' },
   { t: 'Clean export', d: 'A production-ready strings.xml that keeps your file structure.', img: 'img/export.jpg', alt: 'Export dialog showing how many strings are translated', href: '#11-exporting' },
   { t: 'Your own UI language', d: 'Download, translate and upload the app text to add a language.', img: 'img/add-language.jpg', alt: 'Adding your own interface language: download the text file, translate it, upload it', href: '#13-interface-languages-and-themes' },
 ];
@@ -195,11 +195,11 @@ ${nav}
         <a class="btn" href="${REPO}" target="_blank" rel="noopener">Source code</a>
       </div>
       <div class="shots">
-        <img src="screenshots/editor.jpg" alt="Translation editor" data-zoom />
-        <img src="screenshots/strings-list.jpg" alt="Strings list with QA checks" data-zoom />
-        <img src="screenshots/table.jpg" alt="Table view" data-zoom />
-        <img src="screenshots/providers.jpg" alt="Translation providers" data-zoom />
-        <img src="screenshots/multi-language-zip.jpg" alt="Multi-language ZIP" data-zoom />
+        <img src="img/editor-full.jpg" alt="Translation editor" data-zoom />
+        <img src="img/strings-list.jpg" alt="Strings list with QA checks" data-zoom />
+        <img src="img/table.jpg" alt="Table view" data-zoom />
+        <img src="img/providers-full.jpg" alt="Translation providers" data-zoom />
+        <img src="img/multi-language-zip.jpg" alt="Multi-language ZIP" data-zoom />
       </div>
     </section>
     <div class="gal-h"><h2>Features at a glance</h2><span>Tap a card to jump to its section</span></div>

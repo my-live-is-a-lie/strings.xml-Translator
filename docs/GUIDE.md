@@ -46,7 +46,7 @@ It is a native Android app, and all of your work is stored on your own device.
 
 Imported files are saved automatically as soon as you edit them, so you can close the app and continue later.
 
-![Choosing the target language](screenshots/target-language.jpg "Step 2 — pick one of 30+ Android locales or type a custom code.")
+![Choosing the target language](img/target-language.jpg "Step 2 — pick one of 30+ Android locales or type a custom code.")
 
 ## 3. Finding your way around
 
@@ -244,7 +244,7 @@ The app checks every answer and reports how many came back, how many have **prob
 
 **Multi-language ZIP** translates the untranslated strings into several languages in one go and builds a ZIP with one `values-xx` folder each. Choose the languages, pick the provider, then **Start translating**, and either **Save to project** or **Download ZIP**.
 
-![Multi-language ZIP](screenshots/multi-language-zip.jpg "Translate several languages in one run and download a ready-to-use ZIP.")
+![Multi-language ZIP](img/multi-language-zip.jpg "Translate several languages in one run and download a ready-to-use ZIP.")
 
 ## 8. Organising your work
 
@@ -296,7 +296,7 @@ Open **Files** to see your projects with their progress and last-modified time.
 - **Rename** with the pencil, **reset** with the circular arrow, or **delete** with the trash can.
 - Everything is saved automatically on your device.
 
-![Projects](screenshots/projects.jpg "Your projects with progress and last-modified time.")
+![Projects](img/projects.jpg "Your projects with progress and last-modified time.")
 
 ## 11. Exporting
 
