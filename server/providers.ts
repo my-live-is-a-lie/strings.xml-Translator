@@ -11,6 +11,14 @@ import {
   stripMetadataWrappers,
 } from '../src/shared/translateCore';
 import { validatePlaceholders } from '../src/utils/placeholderCheck';
+import {
+  BatchFormatError,
+  acceptBatchText,
+  buildBatchPrompt,
+  isBatchSafe,
+  parseBatchReply,
+  splitIntoBatches,
+} from '../src/utils/batchCore';
 import { classifyLaraError, ProviderKeyError, type LaraKeyProblem } from '../src/shared/providerErrors';
 import { deeplRequestFields, type DeeplOptions } from '../src/shared/deeplOptions';
 import { normalizeSourceLang, sourceLangName, deeplSourceCode, laraSourceCode } from '../src/shared/sourceLang';
@@ -460,9 +468,75 @@ export function outputMatchesReference(providerOutput: string, reference: string
   return candidates.has(normProvider);
 }
 
+// Each request is cut off after 25 s.
+const OPENAI_BATCH_TIMEOUT_MS = 25000;
+// The browser gives up on a batch call after 60 s (translator.ts), so no group starts that could end later than this.
+const BATCH_CALL_BUDGET_MS = 55000;
+const OPENAI_BATCH_SCHEMA = {
+  name: 'translations',
+  strict: true,
+  schema: {
+    type: 'object',
+    properties: {
+      translations: {
+        type: 'array',
+        items: {
+          type: 'object',
+          properties: { id: { type: 'integer' }, text: { type: 'string' } },
+          required: ['id', 'text'],
+          additionalProperties: false,
+        },
+      },
+    },
+    required: ['translations'],
+    additionalProperties: false,
+  },
+};
+
+/**
+ * Translates plain strings with ONE OpenAI request. A text the reply has no clean entry for comes back
+ * null, so the caller handles just that one. An HTTP error (bad key, rate limit, outage) throws; a reply
+ * that is not the expected list gives nulls for the whole request.
+ */
+async function openAiTranslateBatch(
+  apiKey: string,
+  texts: string[],
+  targetLang: string,
+  sourceLang: string
+): Promise<Array<string | null>> {
+  const res = await fetchWithTimeout(
+    'https://api.openai.com/v1/chat/completions',
+    {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: 'gpt-4o-mini',
+        temperature: 0.1,
+        response_format: { type: 'json_schema', json_schema: OPENAI_BATCH_SCHEMA },
+        messages: [
+          { role: 'system', content: SYSTEM_INSTRUCTION },
+          { role: 'user', content: buildBatchPrompt(texts, targetLang, undefined, sourceLang, 'translations') },
+        ],
+      }),
+    },
+    OPENAI_BATCH_TIMEOUT_MS
+  );
+  if (!res.ok) throw providerHttpError('OpenAI', res.status);
+  const data = (await res.json()) as { choices?: Array<{ message?: { content?: string } }> };
+  const content = data.choices?.[0]?.message?.content;
+  if (!content || !content.trim()) return texts.map(() => null);
+  try {
+    const raw = parseBatchReply(content, texts.length);
+    return texts.map((src, i) => acceptBatchText(src, raw[i], targetLang));
+  } catch (err) {
+    if (err instanceof BatchFormatError) return texts.map(() => null);
+    throw err;
+  }
+}
+
 /**
  * Translates several English texts in as few requests as the provider allows.
- * Yandex, DeepL, Microsoft and Google Cloud accept arrays; other providers are called once per text.
+ * Yandex, DeepL, Microsoft and Google Cloud accept arrays, and OpenAI gets one request per group of plain strings; other providers are called once per text.
  * Returns one entry per input (null where that text could not be translated).
  */
 export async function translateBatch(
@@ -563,12 +637,50 @@ export async function translateBatch(
     return texts.map((_, i) => data.data?.translations?.[i]?.translatedText ?? null);
   }
 
-  // Providers without batch endpoints (or Yandex keys that need the fallback): per-text calls, 4 at a time
   const results: Array<string | null> = new Array(texts.length).fill(null);
+  // Indexes that still need a one-by-one call.
+  let remaining = texts.map((_, i) => i);
+
+  // OpenAI has no batch endpoint, but a chat request can carry a whole list: plain strings go 25 at a time
+  // (or 5,000 characters) in one request each. Anything else, or a call with only one plain string in all,
+  // keeps the one-by-one path. The same rule as the browser's Gemini batch: the first failed group stops
+  // the rest, the groups that already answered are kept, and the strings left over come back null (the app
+  // handles them on its per-string path). With nothing answered yet the error is thrown so the app shows it.
+  if (providerType === 'openai') {
+    const safe = texts.map((_, i) => i).filter((i) => isBatchSafe(texts[i]));
+    if (safe.length >= 2) {
+      const groups = splitIntoBatches(safe.map((i) => texts[i]));
+      const startedAt = Date.now();
+      let at = 0;
+      let answered = 0;
+      for (const group of groups) {
+        // A group may only start if it can still finish inside the browser's wait for this whole call.
+        if (answered > 0 && Date.now() - startedAt + OPENAI_BATCH_TIMEOUT_MS > BATCH_CALL_BUDGET_MS) break;
+        const idxs = safe.slice(at, at + group.length);
+        at += group.length;
+        let out: Array<string | null>;
+        try {
+          out = await openAiTranslateBatch(trimmedKey, group, targetLang, src);
+        } catch (err) {
+          if (answered === 0) throw err;
+          break;
+        }
+        answered++;
+        idxs.forEach((idx, k) => {
+          results[idx] = out[k];
+        });
+      }
+      // Every plain string is settled here, answered or null: none goes one by one after a stop.
+      const done = new Set(safe);
+      remaining = remaining.filter((i) => !done.has(i));
+    }
+  }
+
+  // Providers without batch endpoints (or Yandex keys that need the fallback): per-text calls, 4 at a time
   let next = 0;
   const worker = async () => {
-    while (next < texts.length) {
-      const idx = next++;
+    while (next < remaining.length) {
+      const idx = remaining[next++];
       try {
         results[idx] = (await callProviderWithKey(providerType, apiKey, texts[idx], targetLang, undefined, undefined, folderId, undefined, src, deeplOptions))
           .translatedText;
@@ -577,6 +689,6 @@ export async function translateBatch(
       }
     }
   };
-  await Promise.all(Array.from({ length: Math.min(4, texts.length) }, worker));
+  await Promise.all(Array.from({ length: Math.min(4, remaining.length) }, worker));
   return results;
 }
