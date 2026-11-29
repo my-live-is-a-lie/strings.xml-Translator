@@ -8,7 +8,10 @@ import { fetchWithTimeout } from '../shared/translateCore';
 import { hasMultilineIcuBlock, validatePlaceholders } from './placeholderCheck';
 import { API_BASE, SuggestionResult, TranslationEngine, activeSourceLang, getActiveProvider, logFallback, serverProvidersAvailable, stripMetadataLabels } from './translatorCore';
 import { cacheKeyFor, cacheSegmentResult, cachedSegmentLookup } from './translatorCache';
-import { isEchoReply, normalizeEngineReply, translateSingleSegment } from './translatorEngines';
+import { glossaryMatch, isEchoReply, normalizeEngineReply, translateSingleSegment } from './translatorEngines';
+import { GEMINI_BATCH_MAX_CHARS, GEMINI_BATCH_MAX_TEXTS, geminiTranslateBatch, selectBatchable, splitIntoBatches } from './geminiBatch';
+import { GeminiHttpError } from '../shared/providerErrors';
+import { clearProviderRuntimeErrorOnSuccess, recordModelRuntimeSuccess, reportProviderKeyProblem } from './providerModels';
 // Public surface of the translation engine. The implementation lives in translatorCore, translatorCache and translatorEngines.
 export { LARA_INSTRUCTION_MAX_WORDS, addCustomProvider, getActiveProviderId, getActiveSourceLang, getAllTranslationProviders, getAutoTranslateEnabled, getCustomProviders, isRetryableError, migrateCustomProviderKeys, parseLaraInstructions, removeCustomProvider, saveCustomProviders, setActiveProviderId, setActiveSourceLang, setAutoTranslateEnabled, testProviderApiKey, updateCustomProvider, withRetry, withTranslationProvider } from './translatorCore';
 export type { ProviderEngineType, ProviderTestResult, TranslationProviderConfig } from './translatorCore';
@@ -125,12 +128,72 @@ export async function suggestTranslation(
 }
 
 // ---------- Batch prewarm for API-key providers ----------
-// Plain strings (no format tokens, markup, quotes or line breaks) are sent in batches of up to 50, so a
+// Plain strings (no format tokens, markup, quotes or line breaks) are sent in batches (50 per server request, 25 per Gemini request), so a
 // large file costs a few requests instead of one per string. Results go into the same cache the per-string
 // path reads, so nothing else changes. Anything not batch-safe keeps the normal path.
 const BATCH_SIZE = 50;
 const BATCH_UNSAFE = /[%\\<>@[\]{}"\n\r]/;
 const POLLUTED_BATCH_RESULT = /ترجمة المصطلح|INVALID TARGET|MYMEMORY|[[]/;
+
+/**
+ * Gemini is called straight from the browser, so its batches need no server. Plain strings go 25 at a
+ * time (or 5,000 characters), one model at a time. A string the batch could not translate cleanly, a
+ * glossary term, an echo or anything not plain is left to the normal per-string path, which fills the
+ * same cache. The first failed request stops the batches: the rest use the per-string path, which
+ * reports errors on its own.
+ */
+async function prewarmGeminiBatch(
+  sources: string[],
+  targetLang: string,
+  targetLocaleName: string | undefined,
+  provider: ReturnType<typeof getActiveProvider>
+): Promise<void> {
+  const apiKey = provider.apiKey;
+  if (!apiKey) return;
+  const directLang = targetLang.toLowerCase();
+  const baseLang = directLang.split('-')[0];
+  const sourceLang = activeSourceLang;
+  const pending = selectBatchable(sources).filter(
+    (src) => !glossaryMatch(src, directLang, baseLang) && !cachedSegmentLookup(cacheKeyFor(src, directLang, undefined, sourceLang))
+  );
+  // One string is not worth a batch: the per-string path does it with the same single request.
+  if (pending.length < 2) return;
+
+  for (const chunk of splitIntoBatches(pending, GEMINI_BATCH_MAX_TEXTS, GEMINI_BATCH_MAX_CHARS)) {
+    if (getActiveProvider().id !== provider.id || activeSourceLang !== sourceLang) return; // results would be cached under the wrong key
+    const startedAt = Date.now();
+    let result;
+    try {
+      result = await geminiTranslateBatch({
+        apiKey,
+        texts: chunk,
+        targetLang: directLang,
+        targetLocaleName,
+        sourceLang,
+        model: provider.model,
+        thinkingLevel: provider.thinkingLevel,
+        onUsage: (u) => recordUsage({ providerType: 'gemini', ...u, chars: chunk.join('').length, ms: Date.now() - startedAt }),
+      });
+    } catch (err) {
+      logFallback('gemini batch', err);
+      // A definite key problem stays on the provider card, as in the per-string path.
+      if (err instanceof GeminiHttpError && err.keyProblem) reportProviderKeyProblem(provider.id, err.keyProblem);
+      return;
+    }
+    // The key is built from the active provider, so another provider's reply must not be cached under it.
+    // The source language is part of the key explicitly, so a reply for the project it was asked for is kept.
+    if (getActiveProvider().id !== provider.id) return;
+    recordModelRuntimeSuccess(provider.id, 'gemini', apiKey, result.model);
+    clearProviderRuntimeErrorOnSuccess(provider.id);
+    chunk.forEach((src, idx) => {
+      const raw = result.translations[idx];
+      if (!raw) return;
+      const cleaned = normalizeEngineReply(src, raw);
+      if (!cleaned || isEchoReply(src, cleaned, baseLang)) return;
+      cacheSegmentResult(cacheKeyFor(src, directLang, undefined, sourceLang), { text: cleaned, source: provider.type });
+    });
+  }
+}
 
 export async function prewarmProviderBatch(
   sources: string[],
@@ -138,7 +201,9 @@ export async function prewarmProviderBatch(
   targetLocaleName?: string
 ): Promise<void> {
   const provider = getActiveProvider();
-  if (provider.isBuiltIn || provider.type === 'gemini' || !provider.apiKey || !serverProvidersAvailable()) return;
+  if (provider.isBuiltIn || !provider.apiKey) return;
+  if (provider.type === 'gemini') return prewarmGeminiBatch(sources, targetLang, targetLocaleName, provider);
+  if (!serverProvidersAvailable()) return;
 
   const directLang = targetLang.toLowerCase();
   const sourceLang = activeSourceLang;

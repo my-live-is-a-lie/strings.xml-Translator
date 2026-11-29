@@ -1,5 +1,5 @@
 // Translates many plain strings in ONE Gemini request, straight from the browser with the user's key.
-// Not wired into the app yet: prewarmProviderBatch will call geminiTranslateBatch in a later change.
+// prewarmProviderBatch (translator.ts) calls geminiTranslateBatch for the Gemini provider.
 //
 // Rules this file keeps:
 // - Only plain strings go in a batch (no format tokens, markup, quotes, brackets or line breaks).
