@@ -58,9 +58,9 @@ export const UsageLine: React.FC = () => {
   return (
     <div
       id="usage-meter-line"
-      className="relative pe-[48px] ps-3 max-[340px]:ps-2 sm:ps-4 py-1.5 min-h-[40px] flex items-center text-[10px] max-[340px]:text-[9.5px] text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-[#131720]"
+      className="relative pe-[48px] ps-3 max-[340px]:ps-1.5 sm:ps-4 py-1.5 min-h-[40px] flex items-center text-[10px] max-[340px]:text-[9px] text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-[#131720]"
     >
-      <div className="grid min-w-0 grid-cols-[auto_auto_auto_auto_auto] justify-start gap-x-2.5 max-[340px]:gap-x-1.5 gap-y-0.5">
+      <div className="grid min-w-0 grid-cols-[auto_auto_auto_auto_auto] justify-start gap-x-2.5 max-[340px]:gap-x-1 gap-y-0.5">
         {totals.requests > 0 && last && (
           <>
             <span data-i18n className="whitespace-nowrap">
