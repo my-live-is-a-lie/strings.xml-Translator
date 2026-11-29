@@ -1,4 +1,4 @@
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { X } from 'lucide-react';
 import { useDialog } from '../utils/useDialog';
 import { useT } from '../i18n/i18n';
@@ -18,27 +18,13 @@ const NAMES: Record<string, string> = {
 const CELL = 'py-2.5 px-0.5 text-center text-[10px] max-[340px]:text-[9.5px] font-normal tabular-nums text-slate-800 dark:text-slate-200 border-t border-s border-slate-200/70 dark:border-[#232a38]';
 const HEAD = 'py-2.5 px-0.5 text-center text-[10px] font-normal text-slate-500 dark:text-[#8b95a7] bg-slate-50 dark:bg-[#171C27] border-s border-slate-200/70 dark:border-[#232a38]';
 
-/** Model name as the row title. The full name is kept; only when it would be cut, "gemini-" is dropped (the provider shows underneath). */
-const ModelTitle: React.FC<{ model: string; provider: string; stripPrefix: boolean }> = ({ model, provider, stripPrefix }) => {
-  const box = useRef<HTMLElement>(null);
-  const full = useRef<HTMLSpanElement>(null);
-  const [short, setShort] = useState(false);
+/** Model name as the row title: full name; long names get a smaller font and wrap onto more lines. */
+const ModelTitle: React.FC<{ model: string; provider: string }> = ({ model, provider }) => {
   const name = model || provider;
-  useLayoutEffect(() => {
-    const check = () => {
-      if (box.current && full.current) setShort(full.current.offsetWidth > box.current.clientWidth);
-    };
-    check();
-    if (typeof ResizeObserver === 'undefined' || !box.current) return;
-    const ro = new ResizeObserver(check);
-    ro.observe(box.current);
-    return () => ro.disconnect();
-  }, [name]);
-  const shown = short && stripPrefix ? name.replace(/^gemini-/i, '') : name;
+  const long = name.length > 14;
   return (
-    <bdi ref={box} className="relative block truncate text-[10.5px] leading-snug text-slate-900 dark:text-slate-100" title={name}>
-      {shown}
-      <span ref={full} aria-hidden="true" className="invisible absolute top-0 start-0 whitespace-nowrap pointer-events-none">{name}</span>
+    <bdi className={`block break-words ${long ? 'text-[9px] leading-[1.15]' : 'text-[10.5px] leading-snug'} text-slate-900 dark:text-slate-100`} title={name}>
+      {name}
     </bdi>
   );
 };
@@ -123,7 +109,7 @@ export const UsagePanel: React.FC = () => {
                   return (
                     <tr key={`${r.providerType}|${r.model}`}>
                       <td className={`${CELL} !text-start !px-2.5 border-s-0`}>
-                        <ModelTitle model={r.model} provider={provider} stripPrefix={r.providerType === 'gemini'} />
+                        <ModelTitle model={r.model} provider={provider} />
                         {r.model && (
                           <bdi className="block truncate text-[9px] leading-snug text-slate-500 dark:text-[#8b95a7]">{provider}</bdi>
                         )}
