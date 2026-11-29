@@ -468,13 +468,10 @@ export function outputMatchesReference(providerOutput: string, reference: string
   return candidates.has(normProvider);
 }
 
-/**
- * Translates several English texts in as few requests as the provider allows.
- * Yandex, DeepL, Microsoft and Google Cloud accept arrays; other providers are called once per text.
- * Returns one entry per input (null where that text could not be translated).
- */
-// Two requests per 50-string call must finish inside the browser's 60 s wait for it.
+// Each request is cut off after 25 s.
 const OPENAI_BATCH_TIMEOUT_MS = 25000;
+// The browser gives up on a batch call after 60 s (translator.ts), so no group starts that could end later than this.
+const BATCH_CALL_BUDGET_MS = 55000;
 const OPENAI_BATCH_SCHEMA = {
   name: 'translations',
   strict: true,
@@ -537,6 +534,11 @@ async function openAiTranslateBatch(
   }
 }
 
+/**
+ * Translates several English texts in as few requests as the provider allows.
+ * Yandex, DeepL, Microsoft and Google Cloud accept arrays, and OpenAI gets one request per group of plain strings; other providers are called once per text.
+ * Returns one entry per input (null where that text could not be translated).
+ */
 export async function translateBatch(
   providerType: string,
   apiKey: string,
@@ -640,22 +642,36 @@ export async function translateBatch(
   let remaining = texts.map((_, i) => i);
 
   // OpenAI has no batch endpoint, but a chat request can carry a whole list: plain strings go 25 at a time
-  // (or 5,000 characters) in one request each. Anything else, or a lone string, keeps the one-by-one path.
+  // (or 5,000 characters) in one request each. Anything else, or a call with only one plain string in all,
+  // keeps the one-by-one path. The same rule as the browser's Gemini batch: the first failed group stops
+  // the rest, the groups that already answered are kept, and the strings left over come back null (the app
+  // handles them on its per-string path). With nothing answered yet the error is thrown so the app shows it.
   if (providerType === 'openai') {
     const safe = texts.map((_, i) => i).filter((i) => isBatchSafe(texts[i]));
     if (safe.length >= 2) {
-      const done = new Set<number>();
       const groups = splitIntoBatches(safe.map((i) => texts[i]));
+      const startedAt = Date.now();
       let at = 0;
+      let answered = 0;
       for (const group of groups) {
+        // A group may only start if it can still finish inside the browser's wait for this whole call.
+        if (answered > 0 && Date.now() - startedAt + OPENAI_BATCH_TIMEOUT_MS > BATCH_CALL_BUDGET_MS) break;
         const idxs = safe.slice(at, at + group.length);
         at += group.length;
-        const out = await openAiTranslateBatch(trimmedKey, group, targetLang, src);
+        let out: Array<string | null>;
+        try {
+          out = await openAiTranslateBatch(trimmedKey, group, targetLang, src);
+        } catch (err) {
+          if (answered === 0) throw err;
+          break;
+        }
+        answered++;
         idxs.forEach((idx, k) => {
           results[idx] = out[k];
-          done.add(idx);
         });
       }
+      // Every plain string is settled here, answered or null: none goes one by one after a stop.
+      const done = new Set(safe);
       remaining = remaining.filter((i) => !done.has(i));
     }
   }

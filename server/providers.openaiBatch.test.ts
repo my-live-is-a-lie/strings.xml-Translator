@@ -8,8 +8,11 @@ const bodies = (fn: ReturnType<typeof vi.fn>) =>
   fn.mock.calls.map((c) => JSON.parse(String(((c as unknown as [string, { body: string }])[1]).body)) as Body);
 
 /** Answers a batch request with `ترجمة <text>` for each item in its prompt, and a plain reply to a single-string request. */
-function stubOpenAI(opts: { drop?: number[]; reply?: (content: string) => string; status?: number } = {}) {
+function stubOpenAI(opts: { drop?: number[]; reply?: (content: string) => string; status?: number; failOnCall?: number; failStatus?: number } = {}) {
+  let call = 0;
   const fn = vi.fn(async (_url: string, init?: RequestInit) => {
+    call++;
+    if (opts.failOnCall === call) return new Response('{}', { status: opts.failStatus ?? 429 });
     if (opts.status) return new Response('{}', { status: opts.status });
     const body = JSON.parse(String(init?.body)) as Body;
     const user = body.messages[1].content;
@@ -88,6 +91,43 @@ describe('translateBatch for OpenAI sends one request per batch', () => {
     const fn = stubOpenAI({ status: 401 });
     await expect(translateBatch('openai', 'sk-bad', ['One', 'Two', 'Three'], 'ar')).rejects.toThrow(/OpenAI/);
     expect(fn).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the groups that answered when a later group fails, and sends nothing one by one after it', async () => {
+    const fn = stubOpenAI({ failOnCall: 2 });
+    const texts = Array.from({ length: 60 }, (_, i) => `Sentence number ${i} here`);
+    const out = await translateBatch('openai', 'sk-x', texts, 'ar');
+    expect(fn).toHaveBeenCalledTimes(2); // group 1 answered, group 2 failed, group 3 never sent, no per-string calls
+    expect(out.slice(0, 25)).toEqual(texts.slice(0, 25).map((t) => `ترجمة ${t}`));
+    expect(out.slice(25)).toEqual(new Array(35).fill(null));
+  });
+
+  it('stops before a group that could outlast the browser wait', async () => {
+    vi.useFakeTimers();
+    try {
+      let now = 0;
+      vi.setSystemTime(now);
+      const fn = stubOpenAI();
+      const inner = fn.getMockImplementation()!;
+      fn.mockImplementation(async (u: string, i?: RequestInit) => {
+        now += 31000; // each request is slow
+        vi.setSystemTime(now);
+        return inner(u, i);
+      });
+      const texts = Array.from({ length: 60 }, (_, i) => `Sentence number ${i} here`);
+      const out = await translateBatch('openai', 'sk-x', texts, 'ar');
+      expect(fn).toHaveBeenCalledTimes(1); // 31 s used, a 25 s group could end at 56 s > 55 s
+      expect(out.slice(0, 25).every((t) => typeof t === 'string')).toBe(true);
+      expect(out.slice(25).every((t) => t === null)).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('lets a second group start when the first was quick', async () => {
+    const fn = stubOpenAI();
+    await translateBatch('openai', 'sk-x', Array.from({ length: 30 }, (_, i) => `Sentence number ${i} here`), 'ar');
+    expect(fn).toHaveBeenCalledTimes(2);
   });
 
   it('puts the source language in the prompt', async () => {
