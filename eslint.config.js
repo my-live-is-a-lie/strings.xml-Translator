@@ -28,7 +28,7 @@ export default tseslint.config(
   // the file is under 1500 lines.
   {
     files: ['src/components/TranslationEditor.tsx'],
-    rules: { 'max-lines': ['warn', { max: 3100 }] },
+    rules: { 'max-lines': ['warn', { max: 2820 }] },
   },
   {
     files: ['src/utils/placeholderCheck.ts'],
