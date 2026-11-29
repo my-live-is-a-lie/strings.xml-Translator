@@ -35,3 +35,31 @@ test('batch translation settings: default on, 10, dropdown lists 5..25, survives
   await expect(page.locator('#prefetch-count')).toHaveValue('25');
   expect(errors).toEqual([]);
 });
+
+test('batch translation hint: only when switched on, gone after 15 s, not on reopening', async ({ page }) => {
+  await page.clock.install();
+  await openAppWithProvider(page);
+  await openDrawer(page);
+  await page.click('#drawer-usage-icon-btn');
+  const hint = page.locator('#prefetch-hint');
+  const toggle = page.locator('#prefetch-toggle');
+  await expect(hint).toHaveCount(0); // opening the panel shows nothing
+  await toggle.click(); // off
+  await expect(hint).toHaveCount(0);
+  await toggle.click(); // on
+  await expect(hint).toBeVisible();
+  await page.clock.fastForward(14_000);
+  await expect(hint).toBeVisible();
+  await page.clock.fastForward(1_500);
+  await expect(hint).toHaveCount(0);
+  await toggle.click();
+  await toggle.click();
+  await expect(hint).toBeVisible();
+  await toggle.click(); // switching off hides it at once
+  await expect(hint).toHaveCount(0);
+  await toggle.click();
+  await expect(hint).toBeVisible();
+  await page.click('#drawer-usage-icon-btn'); // close and reopen: gone
+  await page.click('#drawer-usage-icon-btn');
+  await expect(hint).toHaveCount(0);
+});

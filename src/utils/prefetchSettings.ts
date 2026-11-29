@@ -4,6 +4,8 @@ import { useSyncExternalStore } from 'react';
 
 export const PREFETCH_MIN = 5;
 export const PREFETCH_MAX = 25;
+/** How long the explanation under the switch stays visible after it is turned on. */
+export const PREFETCH_HINT_MS = 15_000;
 export const PREFETCH_DEFAULT = 10;
 const ENABLED_KEY = 'app_prefetch_enabled_v1';
 const COUNT_KEY = 'app_prefetch_count_v1';

@@ -3,6 +3,10 @@ export const USAGE_STRINGS: Record<string, { en: string; ar: string }> = {
   usage_show_line: { en: 'Show usage line', ar: 'إظهار سطر الاستهلاك' },
   usage_show_line_hint: { en: 'Small line under the editor buttons', ar: 'سطر صغير تحت أزرار المحرر' },
   prefetch_toggle: { en: 'Batch translation', ar: 'الترجمة الجماعية' },
+  prefetch_hint: {
+    en: 'When you press Suggest, the next keys are translated with it in one request instead of one key per request, to save your translation provider credit.',
+    ar: 'عند الضغط علي زر الاقتراح تُترجم معه المفاتيح التالية في طلب واحد بدلا من ترجمة مفتاح واحد في كل طلب، لتوفير الرصيد الخاص بمزودي الترجمة.',
+  },
   prefetch_count: { en: 'Strings per request', ar: 'عدد النصوص في الطلب' },
   usage_view_today: { en: "View today's usage", ar: 'عرض استهلاك اليوم' },
   usage_details: { en: 'Details', ar: 'التفاصيل' },

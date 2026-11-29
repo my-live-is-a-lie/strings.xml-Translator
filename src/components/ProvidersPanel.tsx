@@ -24,7 +24,7 @@ import { ActiveProviderControls } from './providers/ActiveProviderControls';
 import { ProviderListItem } from './providers/ProviderListItem';
 import { DeleteProviderDialog } from './providers/DeleteProviderDialog';
 import { useT, tg } from '../i18n/i18n';
-import { PREFETCH_MAX, PREFETCH_MIN, setPrefetchCount, setPrefetchEnabled, usePrefetchCount, usePrefetchEnabled } from '../utils/prefetchSettings';
+import { PREFETCH_HINT_MS, PREFETCH_MAX, PREFETCH_MIN, setPrefetchCount, setPrefetchEnabled, usePrefetchCount, usePrefetchEnabled } from '../utils/prefetchSettings';
 import { openUsagePanel, setShowUsageLine, useShowUsageLine } from '../utils/usageMeter';
 import { getProviderRuntimeErrorsSnapshot, subscribeModelLists } from '../utils/providerModels';
 
@@ -52,6 +52,13 @@ export const ProvidersPanel: React.FC<ProvidersPanelProps> = ({ isAr, onChanged,
   const [usagePanelOpen, setUsagePanelOpen] = useState(false);
   const showUsageLine = useShowUsageLine();
   const prefetchEnabled = usePrefetchEnabled();
+  // The short explanation under the batch switch: shown when it is turned on, gone after 15 seconds
+  const [prefetchHintOn, setPrefetchHintOn] = useState(false);
+  useEffect(() => {
+    if (!prefetchHintOn) return;
+    const timer = setTimeout(() => setPrefetchHintOn(false), PREFETCH_HINT_MS);
+    return () => clearTimeout(timer);
+  }, [prefetchHintOn]);
   const prefetchCount = usePrefetchCount();
   const [providersList, setProvidersList] = useState<TranslationProviderConfig[]>(() =>
     getAllTranslationProviders()
@@ -124,6 +131,7 @@ export const ProvidersPanel: React.FC<ProvidersPanelProps> = ({ isAr, onChanged,
               title={t('usage_icon_title')}
               onClick={() => {
                 setUsagePanelOpen((prev) => !prev);
+                setPrefetchHintOn(false);
                 setProvidersPanelOpen(false);
               }}
               className={`w-11 h-11 shrink-0 flex items-center justify-center rounded-xl border transition cursor-pointer ${
@@ -141,6 +149,7 @@ export const ProvidersPanel: React.FC<ProvidersPanelProps> = ({ isAr, onChanged,
               onClick={() => {
                 setProvidersPanelOpen((prev) => !prev);
                 setUsagePanelOpen(false);
+                setPrefetchHintOn(false);
               }}
               className="flex-1 min-w-0 flex items-center justify-between gap-2 py-3 text-sm font-medium transition cursor-pointer text-start"
             >
@@ -191,7 +200,10 @@ export const ProvidersPanel: React.FC<ProvidersPanelProps> = ({ isAr, onChanged,
                 type="button"
                 role="switch"
                 aria-checked={prefetchEnabled}
-                onClick={() => setPrefetchEnabled(!prefetchEnabled)}
+                onClick={() => {
+                  setPrefetchEnabled(!prefetchEnabled);
+                  setPrefetchHintOn(!prefetchEnabled);
+                }}
                 className="flex items-center justify-between gap-3 cursor-pointer select-none text-start"
               >
                 <span data-i18n className="text-sm leading-5 text-slate-800 dark:text-slate-100">{t('prefetch_toggle')}</span>
@@ -207,6 +219,11 @@ export const ProvidersPanel: React.FC<ProvidersPanelProps> = ({ isAr, onChanged,
                   />
                 </span>
               </button>
+              {prefetchEnabled && prefetchHintOn && usagePanelOpen && (
+                <p id="prefetch-hint" role="status" data-i18n className="text-[11px] leading-4 text-slate-500 dark:text-slate-400">
+                  {t('prefetch_hint')}
+                </p>
+              )}
               <div className={`flex items-center justify-between gap-3 transition-opacity ${prefetchEnabled ? '' : 'opacity-50'}`}>
                 <span data-i18n className="text-sm leading-5 text-slate-800 dark:text-slate-100">{t('prefetch_count')}</span>
                 <span className="relative inline-flex shrink-0">
