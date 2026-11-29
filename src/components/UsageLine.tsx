@@ -33,14 +33,25 @@ export const UsageLine: React.FC = () => {
       : [t('usage_chars_n', formatCount(last.chars))];
   const lastSeconds = last?.ms != null ? `${last.ms >= 9950 ? Math.round(last.ms / 1000) : (last.ms / 1000).toFixed(1)}${t('usage_seconds')}` : '';
 
-  const strong = 'font-semibold text-slate-700 dark:text-slate-200';
+  // Label words stay gray; the number (with K / ألف) is white and semibold.
+  const withNum = (str: string) => {
+    const m = str.match(/\d[\d,.]*(?: ?(?:K|ألف))?/);
+    if (!m || m.index == null) return str;
+    return (
+      <>
+        {str.slice(0, m.index)}
+        <span className="font-semibold text-slate-900 dark:text-white">{m[0]}</span>
+        {str.slice(m.index + m[0].length)}
+      </>
+    );
+  };
   const cells = (items: string[]) =>
     items.length === 1 ? (
-      <bdi className={`${strong} whitespace-nowrap col-span-3`}>{items[0]}</bdi>
+      <bdi className="whitespace-nowrap col-span-3">{withNum(items[0])}</bdi>
     ) : (
       items.map((x, k) => (
-        <bdi key={k} className={`${strong} whitespace-nowrap`}>
-          {x}
+        <bdi key={k} className="whitespace-nowrap">
+          {withNum(x)}
         </bdi>
       ))
     );
@@ -57,7 +68,7 @@ export const UsageLine: React.FC = () => {
               <span className="max-[340px]:hidden">{t('usage_last').slice(t('usage_last').split(' ')[0].length)}</span>
             </span>
             {cells(lastAmount)}
-            <bdi className="whitespace-nowrap">{lastSeconds}</bdi>
+            <bdi className="whitespace-nowrap">{withNum(lastSeconds)}</bdi>
           </>
         )}
         {totals.requests === 0 ? (
