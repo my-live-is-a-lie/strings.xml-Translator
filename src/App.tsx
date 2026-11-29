@@ -1,4 +1,5 @@
 import { findCustomLanguage, isRtlLanguageCode, setActiveLanguage } from './i18n/i18n';
+import { upcomingUntranslatedSources } from './utils/suggestPrefetch';
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { Header } from './components/Header';
 import { applyAppTheme, getInitialAppTheme, AppTheme } from './utils/theme';
@@ -740,6 +741,9 @@ export default function App() {
     if (wrap) setSelectedId(wrap.id);
   }, [navItems, navIndexOf, orderPos, selectedId, setSelectedId]);
 
+  // The next strings that still need a translation, for the Suggest button's prefetch
+  const getUpcomingSources = useCallback(() => upcomingUntranslatedSources(navItems, navPosition), [navItems, navPosition]);
+
   const handleNavigateNextUntranslated = useCallback(() => {
     const untranslated = navItems.filter((i) => i.status === 'untranslated');
     if (untranslated.length === 0) return;
@@ -1026,6 +1030,7 @@ currentItem ? (
                   onResetItemHistory={handleResetItemHistory}
                   sourceLang={project.sourceLang}
                   onSourceLangChange={handleSourceLangChange}
+                  getUpcomingSources={getUpcomingSources}
                 />
               ) : (
                 <div className="flex flex-col items-center justify-center h-full p-8 text-center text-slate-400">

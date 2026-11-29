@@ -2,6 +2,8 @@
 export const USAGE_STRINGS: Record<string, { en: string; ar: string }> = {
   usage_show_line: { en: 'Show usage line', ar: 'إظهار سطر الاستهلاك' },
   usage_show_line_hint: { en: 'Small line under the editor buttons', ar: 'سطر صغير تحت أزرار المحرر' },
+  prefetch_toggle: { en: 'Batch translation', ar: 'الترجمة الجماعية' },
+  prefetch_count: { en: 'Strings per request', ar: 'عدد النصوص في الطلب' },
   usage_view_today: { en: "View today's usage", ar: 'عرض استهلاك اليوم' },
   usage_details: { en: 'Details', ar: 'التفاصيل' },
   usage_icon_title: { en: 'API usage', ar: 'استهلاك الـAPI' },

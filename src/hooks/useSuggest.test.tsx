@@ -4,7 +4,12 @@ import { createRoot, Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ArrayStringItem, PluralStringItem, ResourceItem, SingleStringItem } from '../types';
 import { suggestTranslation } from '../utils/translator';
+import { prefetchUpcoming } from '../utils/suggestPrefetch';
 import { useSuggest } from './useSuggest';
+
+vi.mock('../utils/suggestPrefetch', () => ({ prefetchUpcoming: vi.fn(async () => {}) }));
+const mockPrefetch = vi.mocked(prefetchUpcoming);
+let upcoming: (() => string[]) | undefined;
 
 vi.mock('../utils/translator', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../utils/translator')>();
@@ -75,6 +80,7 @@ function Harness({ item, draft, autoTranslate = false, plurals = [] }: Props) {
     normalizedPluralItems: plurals,
     autoTranslate,
     updateDraftItem,
+    getUpcomingSources: upcoming,
   });
   useEffect(() => {
     api = result;
@@ -91,6 +97,8 @@ beforeEach(() => {
   writes = [];
   updateDraftItem = (i, o) => void writes.push([i, o]);
   mockSuggest.mockReset();
+  mockPrefetch.mockClear();
+  upcoming = undefined;
 });
 afterEach(() => {
   act(() => root.unmount());
@@ -460,5 +468,46 @@ describe('useSuggest: the spinner follows the run that owns it', () => {
     expect(api.isSuggesting).toBe(false);
     await render({ item: { ...str('s2'), status: 'translated' }, autoTranslate: true });
     expect(api.isSuggesting).toBe(false);
+  });
+});
+
+describe('useSuggest: prefetch of the next strings', () => {
+  it('a good press on a plain string prefetches the upcoming sources', async () => {
+    mockSuggest.mockResolvedValue(ok('مرحبا'));
+    upcoming = () => ['Next one', 'Next two'];
+    await render({ item: str('s1') });
+    await act(async () => api.handleSuggest());
+    expect(mockPrefetch).toHaveBeenCalledTimes(1);
+    expect(mockPrefetch).toHaveBeenCalledWith(['Next one', 'Next two'], 'ar', 'Arabic');
+  });
+  it('no prefetch after a failed or rejected press', async () => {
+    upcoming = () => ['Next one', 'Next two'];
+    mockSuggest.mockResolvedValue(heuristic('Hello'));
+    await render({ item: str('s1') });
+    await act(async () => api.handleSuggest());
+    mockSuggest.mockResolvedValue(rejected('Hello'));
+    await act(async () => api.handleSuggest());
+    expect(mockPrefetch).not.toHaveBeenCalled();
+  });
+  it('no prefetch after an aborted press', async () => {
+    upcoming = () => ['Next one', 'Next two'];
+    let release!: (v: ReturnType<typeof ok>) => void;
+    mockSuggest.mockImplementationOnce(() => new Promise((r) => (release = r)));
+    await render({ item: str('s1') });
+    let first!: Promise<void>;
+    act(() => { first = Promise.resolve(api.handleSuggest()); });
+    mockSuggest.mockResolvedValueOnce(heuristic('Hello'));
+    await act(async () => api.handleSuggest());
+    await act(async () => { release(ok('late')); await first; });
+    expect(mockPrefetch).not.toHaveBeenCalled();
+  });
+  it('plural and array presses do not prefetch', async () => {
+    upcoming = () => ['Next one', 'Next two'];
+    mockSuggest.mockImplementation(async (t: string) => ok(`AR:${t}`));
+    await render({ item: plural, plurals: plural.items });
+    await act(async () => api.handleSuggest());
+    await render({ item: arr });
+    await act(async () => api.handleSuggest());
+    expect(mockPrefetch).not.toHaveBeenCalled();
   });
 });
