@@ -34,9 +34,5 @@ export default tseslint.config(
     files: ['src/utils/placeholderCheck.ts'],
     rules: { 'max-lines': ['warn', { max: 2700 }] },
   },
-  {
-    files: ['src/utils/translator.ts'],
-    rules: { 'max-lines': ['warn', { max: 1950 }] },
-  },
 
 );
