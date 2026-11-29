@@ -396,6 +396,9 @@ export async function geminiTranslateDirect(opts: {
    * Delay before each further candidate model joins the race. Unset keeps the 4 s default.
    * null turns hedging off: the next model starts only after the previous one definitely failed.
    * Batches use null, since a slow batch must not be sent (and billed) to a second model.
+   * A finite number >= 0 is used as is; NaN, Infinity or a negative number fall back to the default.
+   * Batch callers should also pass a short candidateModels list: without it, a run where every
+   * model fails goes on to try every discovered model one after another (up to 30 s each).
    */
   hedgeDelayMs?: number | null;
 }): Promise<string> {
@@ -616,7 +619,12 @@ ${sourceText}`;
   // Hedged race over untried models: first success wins and aborts the rest, a fatal error
   // (bad key) rejects immediately, and a model that fails fast brings the next one in early.
   // Resolves null when every model failed, leaving the recorded errors for the caller.
-  const hedgeDelayMs = opts.hedgeDelayMs === undefined ? HEDGE_DELAY_MS : opts.hedgeDelayMs;
+  const hedgeDelayMs =
+    opts.hedgeDelayMs === null
+      ? null
+      : typeof opts.hedgeDelayMs === 'number' && Number.isFinite(opts.hedgeDelayMs) && opts.hedgeDelayMs >= 0
+        ? opts.hedgeDelayMs
+        : HEDGE_DELAY_MS;
   const raceModels = (models: Array<string | null | undefined>): Promise<string | null> => {
     const fresh = models.filter((m): m is string => typeof m === 'string' && m.length > 0 && !tried.has(m));
     if (!fresh.length) return Promise.resolve(null);

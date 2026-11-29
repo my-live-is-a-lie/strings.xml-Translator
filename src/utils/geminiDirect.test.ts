@@ -594,4 +594,31 @@ describe('geminiTranslateDirect hedge delay', () => {
     expect(await p).toBe('B');
     expect(urls).toHaveLength(2);
   });
+
+  it('with hedging off, a transient failure (429) also moves on to the next model at once', async () => {
+    vi.useFakeTimers();
+    const urls: string[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => {
+        urls.push(url);
+        return url.includes('model-a') ? err(429, 'Resource has been exhausted (e.g. check quota).') : reply('B');
+      })
+    );
+    const p = run(null);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(await p).toBe('B');
+    expect(urls).toHaveLength(2);
+  });
+
+  it.each([Infinity, NaN, -5])('falls back to the 4 s default for %s instead of starting every model at once', async (bad) => {
+    vi.useFakeTimers();
+    const urls = slowFirstModel();
+    const p = run(bad);
+    await vi.advanceTimersByTimeAsync(3900);
+    expect(urls).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(200);
+    expect(urls).toHaveLength(2);
+    expect(await p).toBe('B');
+  });
 });
