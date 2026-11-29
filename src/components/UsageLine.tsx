@@ -1,14 +1,7 @@
 import React from 'react';
 import { Clock } from 'lucide-react';
 import { useT } from '../i18n/i18n';
-import { formatCount, openUsagePanel, useDailyUsage, useShowUsageLine } from '../utils/usageMeter';
-
-/** 9800 -> "9.8 ألف" / "9.8K"; small numbers stay exact. */
-export function compactCount(n: number, thousand: string): string {
-  if (n < 10000) return formatCount(n);
-  const v = n / 1000;
-  return `${v >= 100 ? Math.round(v) : v.toFixed(1).replace(/\.0$/, '')} ${thousand}`.replace(/ K$/, 'K');
-}
+import { compactCount, formatCount, openUsagePanel, useDailyUsage, useShowUsageLine } from '../utils/usageMeter';
 
 /** The small line under the editor buttons: last request and today's total. Hidden until switched on. */
 export const UsageLine: React.FC = () => {
@@ -18,14 +11,15 @@ export const UsageLine: React.FC = () => {
   if (!show) return null;
 
   const thousand = t('usage_thousand');
+  const million = t('usage_million');
   const inOut = (i: number, o: number, compact: boolean) => {
-    const f = (n: number) => (compact ? compactCount(n, thousand) : formatCount(n));
+    const f = (n: number) => (compact ? compactCount(n, thousand, million) : formatCount(n));
     return [t('usage_in_short', f(i)), t('usage_out_short', f(o)), t('usage_total_short', f(i + o))];
   };
   const hasTokensToday = totals.inputTokens + totals.outputTokens + totals.thinkingTokens > 0;
   const todayAmount = hasTokensToday
     ? inOut(totals.inputTokens, totals.outputTokens + totals.thinkingTokens, true)
-    : [t('usage_chars_n', compactCount(totals.chars, thousand))];
+    : [t('usage_chars_n', compactCount(totals.chars, thousand, million))];
   const lastAmount: string[] = !last
     ? []
     : last.inputTokens != null && last.outputTokens != null
@@ -35,7 +29,7 @@ export const UsageLine: React.FC = () => {
 
   // Label words stay gray; the number (with K / ألف) is white and semibold.
   const withNum = (str: string) => {
-    const m = str.match(/\d[\d,.]*(?: ?(?:K|ألف))?/);
+    const m = str.match(/\d[\d,.]*(?: ?(?:K|M|ألف|مليون))?/);
     if (!m || m.index == null) return str;
     return (
       <>

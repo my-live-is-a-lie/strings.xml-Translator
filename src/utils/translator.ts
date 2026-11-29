@@ -1364,7 +1364,7 @@ async function translateSingleSegmentUncached(
           const cleaned = stripMetadataLabels(pData.translatedText, coreText);
           if (cleaned && !isPollutedTranslation(cleaned)) {
             // Counted only for a usable reply (not empty, not polluted)
-            recordUsage({ providerType: activeProvider.type, chars: coreText.length, strings: 1, ms: Date.now() - serverStartedAt });
+            recordUsage({ providerType: activeProvider.type, chars: coreText.length, ms: Date.now() - serverStartedAt });
             const restored = postProcess(restoreSegmentSyntax(cleaned, tokens, usesEscapedDoubleQuotes));
             if (!breaksIcuStructure(restored) && !changesLineBreaks(restored) && !isEchoReply(coreText, restored, baseLang)) {
               clearProviderRuntimeErrorOnSuccess(activeProvider.id);
@@ -1395,12 +1395,13 @@ async function translateSingleSegmentUncached(
           activeProvider.type === 'deepl' ? sanitizeDeeplOptions(activeProvider.deeplOptions) : undefined
         )
       );
-      recordUsage({ providerType: activeProvider.type, chars: coreText.length, ...directResult?.usage, strings: 1, ms: Date.now() - directStartedAt });
       if (directResult && directResult.translatedText) {
         const cleaned = stripMetadataLabels(directResult.translatedText, coreText);
         if (cleaned && !isPollutedTranslation(cleaned)) {
           const restored = postProcess(restoreSegmentSyntax(cleaned, tokens, usesEscapedDoubleQuotes));
           if (!breaksIcuStructure(restored) && !changesLineBreaks(restored) && !isEchoReply(coreText, restored, baseLang)) {
+            // OpenAI records its own tokens when the reply arrives; the others (characters only) count a usable reply
+            if (activeProvider.type !== 'openai') recordUsage({ providerType: activeProvider.type, chars: coreText.length, ms: Date.now() - directStartedAt });
             clearProviderRuntimeErrorOnSuccess(activeProvider.id);
             return restored;
           }
@@ -1423,7 +1424,7 @@ async function translateSingleSegmentUncached(
     try {
       const startedAt = Date.now();
       const translated = await geminiTranslateDirect({
-        onUsage: (u) => recordUsage({ providerType: 'gemini', ...u, chars: coreText.length, strings: 1, ms: Date.now() - startedAt }),
+        onUsage: (u) => recordUsage({ providerType: 'gemini', ...u, chars: coreText.length, ms: Date.now() - startedAt }),
         apiKey: userGeminiKey,
         sourceText: coreText,
         targetLang: directLang,
@@ -1767,7 +1768,7 @@ export async function prewarmProviderBatch(
       const data = (await res.json()) as { translations?: Array<string | null> };
       // Counted only when the reply carries at least one non-empty translation
       if (data.translations?.some((x) => typeof x === 'string' && x.trim())) {
-        recordUsage({ providerType: provider.type, chars: chunk.join('').length, strings: chunk.length, ms: Date.now() - batchStartedAt });
+        recordUsage({ providerType: provider.type, chars: chunk.join('').length, ms: Date.now() - batchStartedAt });
       }
       chunk.forEach((src, idx) => {
         const raw = data.translations?.[idx];

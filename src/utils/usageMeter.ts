@@ -13,8 +13,6 @@ export interface UsageRecord {
   inputTokens?: number;
   outputTokens?: number;
   thinkingTokens?: number;
-  /** Texts in the request (a batch counts once). */
-  strings?: number;
   ms?: number;
 }
 
@@ -102,7 +100,21 @@ function readStored(): Stored {
             hasTokens: v.hasTokens === true,
           };
         }
-        const last = p.last && typeof p.last === 'object' ? p.last : null;
+        const l = p.last as Partial<UsageLast> | null | undefined;
+        const opt = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) && x >= 0 ? x : null);
+        const last: UsageLast | null =
+          l && typeof l === 'object'
+            ? {
+                at: opt(l.at) ?? 0,
+                providerType: typeof l.providerType === 'string' ? l.providerType : '',
+                model: typeof l.model === 'string' ? l.model : '',
+                chars: opt(l.chars) ?? 0,
+                tokens: opt(l.tokens),
+                inputTokens: opt(l.inputTokens),
+                outputTokens: opt(l.outputTokens),
+                ms: opt(l.ms),
+              }
+            : null;
         return { date: p.date, rows, last };
       }
     }
@@ -276,4 +288,12 @@ export function onOpenUsagePanel(cb: () => void): () => void {
 /** Whole number with thousands separators (Latin digits in both languages). */
 export function formatCount(n: number): string {
   return Math.round(n).toLocaleString('en-US');
+}
+
+/** 9800 -> "9.8K" / "9.8 ألف"; 1,200,000 -> "1.2M"; small numbers stay exact. */
+export function compactCount(n: number, thousand: string, million = 'M'): string {
+  if (n < 10000) return formatCount(n);
+  const fmt = (v: number) => (v >= 100 ? String(Math.round(v)) : v.toFixed(1).replace(/\.0$/, ''));
+  const join = (num: string, unit: string) => (/^[A-Za-z]$/.test(unit) ? `${num}${unit}` : `${num} ${unit}`);
+  return n >= 1e6 || Math.round(n / 1000) >= 1000 ? join(fmt(n / 1e6), million) : join(fmt(n / 1000), thousand);
 }

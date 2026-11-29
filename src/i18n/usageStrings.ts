@@ -23,5 +23,9 @@ export const USAGE_STRINGS: Record<string, { en: string; ar: string }> = {
   usage_chars_n: { en: '%1$s chars', ar: '%1$s حرفًا' },
   usage_empty: { en: 'No requests yet today', ar: 'لا طلبات اليوم بعد' },
   usage_seconds: { en: 's', ar: 'ث' },
+  usage_million: { en: 'M', ar: 'مليون' },
+  usage_reset_q: { en: 'Reset today?', ar: 'تصفير اليوم؟' },
+  usage_reset_confirm: { en: 'Reset', ar: 'تصفير' },
+  usage_cancel: { en: 'Cancel', ar: 'إلغاء' },
   usage_thousand: { en: 'K', ar: 'ألف' },
 };

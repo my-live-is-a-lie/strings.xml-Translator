@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from 'vitest';
-import { compactCount } from '../src/components/UsageLine';
-import { dailyUsageSink, localDateKey, recordUsage } from '../src/utils/usageMeter';
+
+import { compactCount, dailyUsageSink, localDateKey, recordUsage } from '../src/utils/usageMeter';
 
 const KEY = 'app_usage_meter_daily_v1';
 
@@ -69,6 +69,13 @@ describe('usage meter totals', () => {
   });
 });
 
+describe('stored last request', () => {
+  it('ignores garbage values', () => {
+    localStorage.setItem(KEY, JSON.stringify({ date: localDateKey(), rows: {}, last: { ms: 'abc', chars: 'x', inputTokens: -4, outputTokens: 3, tokens: 3, providerType: 5 } }));
+    expect(dailyUsageSink.last()).toMatchObject({ ms: null, chars: 0, inputTokens: null, outputTokens: 3, providerType: '' });
+  });
+});
+
 describe('compactCount', () => {
   it('keeps small numbers exact and shortens large ones', () => {
     expect(compactCount(9999, 'K')).toBe('9,999');
@@ -76,5 +83,9 @@ describe('compactCount', () => {
     expect(compactCount(12345, 'K')).toBe('12.3K');
     expect(compactCount(150000, 'K')).toBe('150K');
     expect(compactCount(12345, 'ألف')).toBe('12.3 ألف');
+    expect(compactCount(999499, 'K')).toBe('999K');
+    expect(compactCount(999999, 'K')).toBe('1M');
+    expect(compactCount(1250000, 'K')).toBe('1.3M');
+    expect(compactCount(1250000, 'ألف', 'مليون')).toBe('1.3 مليون');
   });
 });

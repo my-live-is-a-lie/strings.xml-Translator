@@ -33,8 +33,12 @@ const ModelTitle: React.FC<{ model: string; provider: string }> = ({ model, prov
 export const UsagePanel: React.FC = () => {
   const { t } = useT();
   const [open, setOpen] = useState(false);
+  const [confirming, setConfirming] = useState(false);
   const { totals, rows } = useDailyUsage();
-  const close = () => setOpen(false);
+  const close = () => {
+    setOpen(false);
+    setConfirming(false);
+  };
   const dialogRef = useDialog(open, close);
   useEffect(() => onOpenUsagePanel(() => setOpen(true)), []);
   if (!open) return null;
@@ -127,19 +131,46 @@ export const UsagePanel: React.FC = () => {
           </div>
         )}
 
-        <div className="flex items-center justify-between gap-3 px-1 pt-3.5">
-          {charOnly.length > 0 ? (
-            <span data-i18n className="text-[11px] text-slate-500 dark:text-[#8b95a7]">{t('usage_chars_only_note', charOnly.join(', '))}</span>
+        <div className="flex items-center justify-between gap-3 px-1 pt-3.5 min-h-[44px]">
+          {confirming ? (
+            <>
+              <span data-i18n className="text-[11px] text-slate-700 dark:text-slate-200">{t('usage_reset_q')}</span>
+              <span className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => setConfirming(false)}
+                  className="px-2.5 py-2 text-[11px] text-slate-500 dark:text-[#8b95a7] hover:underline cursor-pointer"
+                >
+                  <span data-i18n>{t('usage_cancel')}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    dailyUsageSink.reset();
+                    setConfirming(false);
+                  }}
+                  className="px-2.5 py-2 text-[11px] font-semibold text-[#1EB996] hover:underline cursor-pointer"
+                >
+                  <span data-i18n>{t('usage_reset_confirm')}</span>
+                </button>
+              </span>
+            </>
           ) : (
-            <span />
+            <>
+              {charOnly.length > 0 ? (
+                <span data-i18n className="text-[11px] text-slate-500 dark:text-[#8b95a7]">{t('usage_chars_only_note', charOnly.join(', '))}</span>
+              ) : (
+                <span />
+              )}
+              <button
+                type="button"
+                onClick={() => setConfirming(true)}
+                className="shrink-0 px-1 py-2 text-[11px] text-[#1EB996] hover:underline cursor-pointer"
+              >
+                <span data-i18n>{t('usage_reset')}</span>
+              </button>
+            </>
           )}
-          <button
-            type="button"
-            onClick={() => dailyUsageSink.reset()}
-            className="shrink-0 text-[11px] text-[#1EB996] hover:underline cursor-pointer"
-          >
-            <span data-i18n>{t('usage_reset')}</span>
-          </button>
         </div>
       </div>
     </div>
