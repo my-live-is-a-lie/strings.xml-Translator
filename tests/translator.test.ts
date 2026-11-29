@@ -10,6 +10,7 @@ import {
   suggestTranslation,
   withRetry,
 } from '../src/utils/translator';
+import { ANDROID_LOCALIZATION_DICTIONARY } from '../src/utils/glossary';
 import type { PluralStringItem, ResourceItem, SingleStringItem } from '../src/types';
 
 const gtxOk = (text: string) =>
@@ -399,5 +400,41 @@ describe('the offline glossary answers before any provider', () => {
     const res = await suggestTranslation('The quiet river bends past the old mill', 'ar');
     expect(res.text).toBe('نص مترجم');
     expect(fetchMock).toHaveBeenCalled();
+  });
+});
+
+describe('the glossary covers the Android mixed-case language codes', () => {
+  // The app's target codes are Android directory style ('pt-rBR', 'zh-rCN') and the lookup key is
+  // targetLang.toLowerCase() ('pt-rbr'), so entries written in the directory form never matched.
+  afterEach(() => {
+    setActiveProviderId('google');
+  });
+
+  const expectGlossaryAnswer = async (targetLang: string, expected: string) => {
+    saveCustomProviders([{ id: 'gemini-glossary', name: 'Gemini', type: 'gemini', apiKey: 'k' }]);
+    setActiveProviderId('gemini-glossary');
+    const fetchMock = vi.fn(async () => {
+      throw new Error('no provider may be called for a glossary term');
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const res = await suggestTranslation('Cancel', targetLang);
+    expect(res.text).toBe(expected);
+    expect(res.source).toBe('glossary');
+    expect(fetchMock).not.toHaveBeenCalled();
+  };
+
+  it('Brazilian Portuguese answers from the glossary', async () => {
+    await expectGlossaryAnswer('pt-rBR', 'Cancelar');
+  });
+
+  it('Simplified Chinese answers from the glossary', async () => {
+    await expectGlossaryAnswer('zh-rCN', '取消');
+  });
+
+  it('every language key is written in the lowercase form the lookup uses', () => {
+    const notLowercase = Object.values(ANDROID_LOCALIZATION_DICTIONARY).flatMap((translations) =>
+      Object.keys(translations).filter((code) => code !== code.toLowerCase())
+    );
+    expect(notLowercase).toEqual([]);
   });
 });
