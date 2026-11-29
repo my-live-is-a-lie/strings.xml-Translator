@@ -63,7 +63,6 @@ class GeminiStructureError extends Error {
   }
 }
 
-/** Every candidate model is gone or retired for this key: the key answered, no model is usable. */
 /** The model answered 200 with no text. */
 export class GeminiEmptyReplyError extends Error {
   constructor(message: string) {
@@ -72,6 +71,7 @@ export class GeminiEmptyReplyError extends Error {
   }
 }
 
+/** Every candidate model is gone or retired for this key: the key answered, no model is usable. */
 export class GeminiNoModelError extends Error {
   constructor(message: string) {
     super(message);
@@ -414,9 +414,9 @@ export async function geminiTranslateDirect(opts: {
    * Delay before each further candidate model joins the race. Unset (or null) means no hedging: the next
    * model starts only after the previous one failed or timed out, so a model that is still working is
    * never paid for twice. Key verification passes a number to race models for speed.
-   * A finite number >= 0 is used as is; NaN, Infinity or a negative number fall back to the default.
-   * Batch callers should also pass a short candidateModels list: without it, a run where every
-   * model fails goes on to try every discovered model one after another (up to 30 s each).
+   * A finite number >= 0 is used as is; NaN, Infinity or a negative number mean no hedging.
+   * A caller that passes its own candidateModels skips the discovery step: without it, a call where every
+   * listed model fails goes on to try every discovered model one after another (up to 30 s each).
    */
   hedgeDelayMs?: number | null;
 }): Promise<string> {

@@ -78,10 +78,12 @@ describe('short profile for plain strings', () => {
     expect(f).toHaveBeenCalledTimes(1);
   });
 
-  it('when the full profile also fails the check the call fails as before (no cached junk)', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => ok('[ملاحظة] حفظ')));
+  it('a full-profile reply is returned as before even if the short check would reject it (two requests, no third)', async () => {
+    const f = vi.fn(async () => ok('[ملاحظة] حفظ'));
+    vi.stubGlobal('fetch', f);
     // The full profile reply is only checked for placeholders (as before), so it is returned: the same
-    // outcome the call had before the short profile existed.
+    // outcome the call had before the short profile existed. Cleaning it is the caller's job (translatorEngines).
     expect(await run('Save')).toBe('[ملاحظة] حفظ');
+    expect(f).toHaveBeenCalledTimes(2);
   });
 });
