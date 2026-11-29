@@ -439,4 +439,47 @@ describe('geminiTranslateBatch', () => {
     await geminiTranslateBatch({ ...base, texts: ['Open'], thinkingLevel: 'auto' });
     expect(bodyOf(fetchMock.mock.calls[0][1]).generationConfig.thinkingConfig).toBeUndefined();
   });
+
+  it('fails over after an AbortError that the user did not cause (the request timer fired)', async () => {
+    let n = 0;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => {
+        if (++n === 1) throw new DOMException('aborted', 'AbortError');
+        return reply([{ id: 0, text: 'فتح' }]);
+      })
+    );
+    const out = await geminiTranslateBatch({ ...base, texts: ['Open'], candidateModels: ['m1', 'm2'] });
+    expect(out.model).toBe('m2');
+  });
+
+  it('stops at once when the user cancels mid-request, without trying the next model', async () => {
+    const controller = new AbortController();
+    const fetchMock = vi.fn(async () => {
+      controller.abort();
+      throw new DOMException('aborted', 'AbortError');
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    await expect(
+      geminiTranslateBatch({ ...base, texts: ['Open'], candidateModels: ['m1', 'm2'], signal: controller.signal })
+    ).rejects.toMatchObject({ name: 'AbortError' });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not start a third model when two slow ones already used the call\'s time', async () => {
+    vi.useFakeTimers();
+    try {
+      const fetchMock = vi.fn(async () => {
+        vi.advanceTimersByTime(60000);
+        throw new DOMException('timed out', 'TimeoutError');
+      });
+      vi.stubGlobal('fetch', fetchMock);
+      await expect(
+        geminiTranslateBatch({ ...base, texts: ['Open'], candidateModels: ['m1', 'm2', 'm3'] })
+      ).rejects.toMatchObject({ name: 'TimeoutError' });
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
