@@ -123,6 +123,9 @@ export function acceptBatchText(source: string, reply: string | null, targetLang
   if (typeof reply !== 'string') return null;
   const text = reply.trim();
   if (!text || POLLUTED_RESULT.test(text)) return null;
+  // The source is plain text, so the translation must be too: a line break, %, tag, brace, backslash or
+  // quote the source never had could break the file or the app's String.format at runtime.
+  if (BATCH_UNSAFE.test(text)) return null;
   if (!validatePlaceholders(source, text, targetLang).valid) return null;
   return text;
 }
@@ -168,13 +171,31 @@ async function httpError(res: Response): Promise<GeminiHttpError> {
   } catch (err) {
     debugIgnored('geminiBatch', err);
   }
-  const message = apiMessage ? `Gemini: ${apiMessage}` : `Gemini: فشل الطلب / Request failed (HTTP ${res.status})`;
+  let message =
+    res.status === 401 || res.status === 403
+      ? `Gemini: المفتاح غير صالح أو غير مفعّل / Invalid or disabled key (HTTP ${res.status})`
+      : res.status === 429
+        ? 'Gemini: تجاوزت حد الطلبات، حاول لاحقاً / Rate limit reached (HTTP 429)'
+        : `Gemini: فشل الطلب / Request failed (HTTP ${res.status})`;
+  if (apiMessage) message = `Gemini: ${apiMessage}`;
+  const classified = classifyGeminiKeyProblem(res.status, apiMessage);
+  // The same clear one-line messages the single-string path shows for a key problem.
+  if (classified === 'expired-key') {
+    message = 'Gemini: انتهت صلاحية المفتاح / The API key expired';
+  } else if (classified === 'invalid-key') {
+    message = 'Gemini: المفتاح غير صالح أو غير مفعّل / The API key is invalid or disabled';
+  } else if (classified === 'quota-exhausted') {
+    message = "Gemini: انتهت حصة أو رصيد هذا المفتاح / This key's quota or credit is exhausted";
+  }
   const modelQuota = isModelQuotaMessage(res.status, apiMessage);
+  if (modelQuota) {
+    message = "Gemini: هذا النموذج غير متاح لخطتك / This model isn't available for your plan";
+  }
   return new GeminiHttpError(
     message,
     res.status,
     isModelUnavailableMessage(res.status, apiMessage || message),
-    classifyGeminiKeyProblem(res.status, apiMessage),
+    classified,
     modelQuota,
     modelQuota ? parseModelQuotaKind(apiMessage || message) : undefined
   );
@@ -195,21 +216,37 @@ async function callModel(model: string, opts: GeminiBatchOptions): Promise<Array
   };
   const thinking = geminiThinkingConfig(opts.thinkingLevel);
   if (thinking) generationConfig.thinkingConfig = thinking;
-  const res = await fetchWithTimeout(
-    `${API_ROOT}/models/${model}:generateContent`,
-    {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': opts.apiKey.trim() },
-      body: JSON.stringify({
-        contents: [
-          { role: 'user', parts: [{ text: buildPrompt(opts.texts, opts.targetLang, opts.targetLocaleName, opts.sourceLang) }] },
-        ],
-        generationConfig,
-      }),
-    },
-    BATCH_TIMEOUT_MS,
-    opts.signal
-  );
+  const prompt = buildPrompt(opts.texts, opts.targetLang, opts.targetLocaleName, opts.sourceLang);
+  const send = () =>
+    fetchWithTimeout(
+      `${API_ROOT}/models/${model}:generateContent`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': opts.apiKey.trim() },
+        body: JSON.stringify({
+          contents: [{ role: 'user', parts: [{ text: prompt }] }],
+          generationConfig,
+        }),
+      },
+      BATCH_TIMEOUT_MS,
+      opts.signal
+    );
+  let res = await send();
+  // A model that does not know its thinking parameter answers 400: drop the setting and retry once
+  // (the single-string path does the same), instead of losing the whole batch.
+  if (res.status === 400 && thinking) {
+    let msg = '';
+    try {
+      const body = (await res.clone().json()) as { error?: { message?: string } };
+      msg = body?.error?.message || '';
+    } catch (err) {
+      debugIgnored('geminiBatch', err);
+    }
+    if (/thinking/i.test(msg)) {
+      delete generationConfig.thinkingConfig;
+      res = await send();
+    }
+  }
   if (!res.ok) throw await httpError(res);
   const data = (await res.json()) as {
     candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
