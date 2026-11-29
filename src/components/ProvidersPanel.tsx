@@ -5,6 +5,7 @@ import React, {
 } from 'react';
 import {
   ChevronDown,
+  ChevronRight,
   Cpu,
   KeyRound,
   Plus,
@@ -185,9 +186,10 @@ export const ProvidersPanel: React.FC<ProvidersPanelProps> = ({ isAr, onChanged,
               <button
                 type="button"
                 onClick={openUsagePanel}
-                className="self-start text-xs text-[#1EB996] hover:underline cursor-pointer"
+                className="mt-0.5 flex items-center justify-between gap-2 border-t border-slate-200/80 dark:border-[#2A3244] pt-2.5 text-xs text-[#1EB996] cursor-pointer text-start"
               >
-                <span data-i18n>{t('usage_details')}</span>
+                <span data-i18n>{t('usage_view_today')}</span>
+                <ChevronRight className="w-4 h-4 shrink-0 rtl:rotate-180" aria-hidden="true" />
               </button>
             </div>
           )}
