@@ -137,6 +137,8 @@ export async function suggestTranslation(
 // server). The first failed group stops the rest (see runBatchGroups); the per-string path reports errors.
 
 interface BatchSender {
+  /** Fewer strings than this are left to the per-string path (a batch of one has no advantage there). */
+  minTexts: number;
   maxTexts: number;
   maxChars?: number;
   /** Sends one group. Returns one entry per text (null = not translated). Throws when the request failed. */
@@ -174,6 +176,7 @@ function batchSenderFor(
   if (provider.type === 'gemini') {
     // Gemini is called straight from the browser, so its batches need no server.
     return {
+      minTexts: 2,
       maxTexts: GEMINI_BATCH_MAX_TEXTS,
       maxChars: GEMINI_BATCH_MAX_CHARS,
       send: async (group, { startedAt }) => {
@@ -205,6 +208,7 @@ function batchSenderFor(
     // The app without a server: OpenAI is called straight from the device, like the per-string path does.
     if (provider.type !== 'openai' || !directProvidersAvailable()) return null;
     return {
+      minTexts: 2,
       maxTexts: BATCH_MAX_TEXTS,
       maxChars: BATCH_MAX_CHARS,
       timeoutMs: OPENAI_BATCH_TIMEOUT_MS,
@@ -233,6 +237,7 @@ function batchSenderFor(
   }
 
   return {
+    minTexts: 1, // the server answers a single string with the same one request
     maxTexts: SERVER_BATCH_TEXTS,
     send: async (group, { startedAt }) => {
       const res = await fetchWithTimeout(
@@ -282,8 +287,7 @@ export async function prewarmProviderBatch(
   const pending = selectBatchable(sources).filter(
     (src) => !glossaryMatch(src, directLang, baseLang) && !cachedSegmentLookup(cacheKeyFor(src, directLang, undefined, sourceLang))
   );
-  // One string is not worth a batch: the per-string path does it with the same single request.
-  if (pending.length < 2) return;
+  if (pending.length < sender.minTexts) return;
 
   // Project or provider changed meanwhile: results would be cached under the wrong key.
   const changed = () => getActiveProvider().id !== provider.id || activeSourceLang !== sourceLang;

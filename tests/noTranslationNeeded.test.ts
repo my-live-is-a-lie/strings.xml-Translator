@@ -76,10 +76,10 @@ describe('prewarmProviderBatch skip', () => {
       return new Response(JSON.stringify({ translations: texts.map((t) => `ترجمة ${t}`) }), { status: 200 });
     });
     vi.stubGlobal('fetch', fetchMock);
-    await prewarmProviderBatch(['100%', 'someone@example.com', '12:30', 'https://example.com/a', '2024', 'Hello there friend', 'Good morning everyone'], 'ar');
+    await prewarmProviderBatch(['100%', 'someone@example.com', '12:30', 'https://example.com/a', '2024', 'Hello there friend'], 'ar');
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const body = JSON.parse(String(fetchMock.mock.calls[0][1]?.body));
-    expect(body.texts).toEqual(['Hello there friend', 'Good morning everyone']);
+    expect(body.texts).toEqual(['Hello there friend']);
   });
 
   it('makes no request when every string is skipped', async () => {

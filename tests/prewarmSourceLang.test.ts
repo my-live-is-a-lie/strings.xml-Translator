@@ -33,7 +33,7 @@ describe('prewarmProviderBatch and the source language', () => {
         return new Response(JSON.stringify({ translations: (body.texts as string[]).map((t) => `ترجمة ${t}`) }), { status: 200 });
       })
     );
-    await prewarmProviderBatch(['Hello there friend', 'Good morning everyone'], 'ar');
+    await prewarmProviderBatch(['Hello there friend'], 'ar');
     expect(sentSourceLang).toBe('en');
 
     // Nothing may be reachable for the French project: the reply belongs to the English one.
@@ -72,7 +72,7 @@ describe('prewarmProviderBatch and the source language', () => {
         return new Response(JSON.stringify({ translations: (body.texts as string[]).map((t) => `ترجمة ${t}`) }), { status: 200 });
       })
     );
-    await prewarmProviderBatch(['Hello there friend', 'Good morning everyone'], 'ar');
+    await prewarmProviderBatch(['Hello there friend'], 'ar');
     vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('offline'); }));
     expect((await suggestTranslation('Hello there friend', 'ar')).source).not.toBe('deepl');
   });
