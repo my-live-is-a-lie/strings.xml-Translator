@@ -98,6 +98,11 @@ describe('parseBatchReply', () => {
     expect(parseBatchReply('```json\n[null,"x",{"id":0,"text":"a"}]\n```', 1)).toEqual(['a']);
   });
 
+  it('unwraps a { translations: [...] } object, but not an object without that list', () => {
+    expect(parseBatchReply('{"translations":[{"id":1,"text":"b"},{"id":0,"text":"a"}]}', 2)).toEqual(['a', 'b']);
+    expect(() => parseBatchReply('{"translations":"x"}', 1)).toThrow(GeminiBatchFormatError);
+  });
+
   it('throws a format error for invalid JSON or a non-array', () => {
     expect(() => parseBatchReply('not json', 1)).toThrow(GeminiBatchFormatError);
     expect(() => parseBatchReply('{"id":0,"text":"a"}', 1)).toThrow(GeminiBatchFormatError);

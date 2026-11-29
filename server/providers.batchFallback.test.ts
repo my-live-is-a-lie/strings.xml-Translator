@@ -14,7 +14,7 @@ const prompts = (fn: ReturnType<typeof stubOpenAI>) =>
 describe('translateBatch per-text fallback', () => {
   it('translates from the chosen source language, not English', async () => {
     const fn = stubOpenAI();
-    await translateBatch('openai', 'sk-x', ['Bonjour', 'Merci'], 'ar', undefined, 'fr');
+    await translateBatch('openai', 'sk-x', ['Bonjour %s', 'Merci %s'], 'ar', undefined, 'fr');
     const p = prompts(fn);
     expect(p).toHaveLength(2);
     p.forEach((t) => expect(t).toContain('from French'));
