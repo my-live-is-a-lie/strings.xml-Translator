@@ -166,7 +166,10 @@ export const ProvidersPanel: React.FC<ProvidersPanelProps> = ({ isAr, onChanged,
                 onClick={() => setShowUsageLine(!showUsageLine)}
                 className="flex items-center justify-between gap-3 cursor-pointer select-none text-start"
               >
-                <span data-i18n className="text-sm text-slate-800 dark:text-slate-100">{t('usage_show_line')}</span>
+                <span className="flex flex-col min-w-0">
+                  <span data-i18n className="text-sm leading-5 text-slate-800 dark:text-slate-100">{t('usage_show_line')}</span>
+                  <span data-i18n className="text-[11px] leading-4 text-slate-500 dark:text-slate-400">{t('usage_show_line_hint')}</span>
+                </span>
                 <span
                   className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full p-0.5 transition-colors duration-200 ${
                     showUsageLine ? 'bg-[#1EB996]' : 'bg-slate-300 dark:bg-[#343E52]'
@@ -179,7 +182,6 @@ export const ProvidersPanel: React.FC<ProvidersPanelProps> = ({ isAr, onChanged,
                   />
                 </span>
               </button>
-              <p data-i18n className="text-[11px] text-slate-500 dark:text-slate-400">{t('usage_show_line_hint')}</p>
               <button
                 type="button"
                 onClick={openUsagePanel}
