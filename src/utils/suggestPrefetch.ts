@@ -1,0 +1,75 @@
+// When the user presses Suggest, the next plain strings are translated in ONE extra request and stored in
+// the translation cache, so the next presses cost nothing. It reuses prewarmProviderBatch, so the same rules
+// apply as for a bulk translate: only plain strings, glossary terms and cached strings are never sent, a
+// provider or project change drops the reply, the first failed request stops, and a free engine is untouched.
+import type { ResourceItem } from '../types';
+import { getPrefetchCount, getPrefetchEnabled } from './prefetchSettings';
+import { isBatchSafe } from './batchCore';
+import { cacheKeyFor, cachedSegmentLookup } from './translatorCache';
+import { getActiveProvider } from './translatorCore';
+import { glossaryMatch } from './translatorEngines';
+import { prewarmProviderBatch } from './translator';
+
+// Strings already sent by a prefetch (keyed like the cache: provider, key, folder, target language and source language,
+// so a change of any of them is a new start). A string that came back unusable is not paid for again on every press.
+const attempted = new Set<string>();
+let inFlight = false;
+
+export function resetSuggestPrefetch(): void {
+  attempted.clear();
+  inFlight = false;
+}
+
+/**
+ * `upcoming` are the sources of the strings after the current one that still need a translation, in list
+ * order (the caller picks them). Sends one batch when the first of them is not stored yet; otherwise the
+ * previous batch still covers the next presses.
+ */
+export async function prefetchUpcoming(
+  upcoming: readonly string[],
+  targetLang: string,
+  targetLocaleName: string | undefined
+): Promise<void> {
+  if (inFlight || !getPrefetchEnabled()) return;
+  const provider = getActiveProvider();
+  if (provider.isBuiltIn || !provider.apiKey) return; // free engines are not batched
+  const directLang = targetLang.toLowerCase();
+  const baseLang = directLang.split('-')[0];
+  const key = (src: string) => cacheKeyFor(src, directLang, undefined);
+
+  const plain = upcoming.filter((s) => isBatchSafe(s) && !glossaryMatch(s, directLang, baseLang));
+  const first = plain[0];
+  if (first === undefined || cachedSegmentLookup(key(first)) || attempted.has(key(first))) return;
+
+  const chosen: string[] = [];
+  for (const s of plain) {
+    if (chosen.length >= getPrefetchCount()) break;
+    if (cachedSegmentLookup(key(s)) || attempted.has(key(s)) || chosen.includes(s)) continue;
+    chosen.push(s);
+  }
+  if (chosen.length < 2) return; // one string is not worth a batch (the press itself does it)
+  chosen.forEach((s) => attempted.add(key(s)));
+  inFlight = true;
+  try {
+    await prewarmProviderBatch(chosen, targetLang, targetLocaleName);
+  } finally {
+    inFlight = false;
+  }
+}
+
+/**
+ * The sources of the strings after `fromIndex` that still need a translation: plain "string" items that are
+ * untranslated, translatable and empty (one the user already typed in is left alone). Looks at most `window`
+ * items ahead, so a huge file costs nothing.
+ */
+export function upcomingUntranslatedSources(items: readonly ResourceItem[], fromIndex: number, window = 300): string[] {
+  const out: string[] = [];
+  const end = Math.min(items.length, fromIndex + 1 + window);
+  for (let i = Math.max(0, fromIndex + 1); i < end; i++) {
+    const it = items[i];
+    if (it.type !== 'string' || it.status !== 'untranslated' || it.translatable === false) continue;
+    if (it.target && it.target.trim()) continue;
+    out.push(it.source);
+  }
+  return out;
+}

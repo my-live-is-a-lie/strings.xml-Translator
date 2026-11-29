@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ResourceItem, SingleStringItem, PluralStringItem } from '../types';
 import { emptyAddedIcuCategories, fillAddedIcuClauses, memoizeIcuRequests, prefetchAddedIcuClauses } from '../utils/icuSuggest';
 import { isFillableSuggestion, suggestTranslation, suggestionRejectedForIcu } from '../utils/translator';
+import { prefetchUpcoming } from '../utils/suggestPrefetch';
 import { normalizePluralsForLanguage } from '../utils/xmlParser';
 
 // The request functions the ICU category fill uses; memoized so a prefetch and the fill share replies.
@@ -32,6 +33,7 @@ export function useSuggest({
   normalizedPluralItems,
   autoTranslate,
   updateDraftItem,
+  getUpcomingSources,
 }: {
   item: ResourceItem;
   draftItem: ResourceItem;
@@ -40,6 +42,8 @@ export function useSuggest({
   normalizedPluralItems: PluralStringItem['items'];
   autoTranslate: boolean;
   updateDraftItem: UpdateDraftItem;
+  /** The sources of the next strings that still need a translation (see suggestPrefetch). */
+  getUpcomingSources?: () => string[];
 }) {
   // Suggestion loading state
   const [isSuggesting, setIsSuggesting] = useState(false);
@@ -91,6 +95,8 @@ export function useSuggest({
         // A rejected suggestion hands back the unchanged source text; filling it would
         // show English as "translated", so leave the box and the status untouched.
         if (isFillableSuggestion(res)) {
+          // The press worked: translate the next plain strings in one extra request, so the next presses are free.
+          if (getUpcomingSources) void prefetchUpcoming(getUpcomingSources(), targetLang, targetLocaleName).catch(() => {});
           // The suggestion only has the source's clauses: also fill the plural categories the target language adds
           const filledText = await fillAddedIcuClauses(
             draftItem.source,
