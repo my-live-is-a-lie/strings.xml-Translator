@@ -207,10 +207,13 @@ export async function prewarmProviderBatch(
 
   const directLang = targetLang.toLowerCase();
   const sourceLang = activeSourceLang;
+  const baseLang = directLang.split('-')[0];
   const pending: string[] = [];
   for (const src of new Set(sources)) {
     if (typeof src !== 'string' || !src || src.length > 5000 || src.trim() !== src || BATCH_UNSAFE.test(src)) continue;
     if (noTranslationNeeded(src)) continue;
+    // A glossary term keeps its glossary translation: the per-string path answers it, so a batch reply must not be cached over it.
+    if (glossaryMatch(src, directLang, baseLang)) continue;
     if (cachedSegmentLookup(cacheKeyFor(src, directLang, undefined, sourceLang))) continue;
     pending.push(src);
   }
