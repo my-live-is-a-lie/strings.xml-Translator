@@ -1,15 +1,17 @@
 import { sanitizeDeeplOptions } from '../shared/deeplOptions';
-import { noTranslationNeeded } from './noTranslationNeeded';
 import { toStoredText } from './newlines';
 import { ResourceItem, SingleStringItem, PluralStringItem, ArrayStringItem } from '../types';
 import { normalizePluralsForLanguage } from './xmlParser';
 import { recordUsage } from './usageMeter';
 import { fetchWithTimeout } from '../shared/translateCore';
 import { hasMultilineIcuBlock, validatePlaceholders } from './placeholderCheck';
-import { API_BASE, SuggestionResult, TranslationEngine, activeSourceLang, getActiveProvider, logFallback, serverProvidersAvailable, stripMetadataLabels } from './translatorCore';
+import { API_BASE, SuggestionResult, TranslationEngine, activeSourceLang, getActiveProvider, directProvidersAvailable, logFallback, serverProvidersAvailable, stripMetadataLabels } from './translatorCore';
 import { cacheKeyFor, cacheSegmentResult, cachedSegmentLookup } from './translatorCache';
 import { glossaryMatch, isEchoReply, normalizeEngineReply, translateSingleSegment } from './translatorEngines';
-import { GEMINI_BATCH_MAX_CHARS, GEMINI_BATCH_MAX_TEXTS, geminiTranslateBatch, selectBatchable, splitIntoBatches } from './geminiBatch';
+import { GEMINI_BATCH_MAX_CHARS, GEMINI_BATCH_MAX_TEXTS, geminiTranslateBatch } from './geminiBatch';
+import { BATCH_MAX_CHARS, BATCH_MAX_TEXTS, POLLUTED_RESULT, runBatchGroups, selectBatchable, splitIntoBatches } from './batchCore';
+import { OPENAI_BATCH_TIMEOUT_MS, openAiTranslateBatch } from './openAiBatch';
+import { nativeFetch } from './nativeHttp';
 import { GeminiHttpError } from '../shared/providerErrors';
 import { clearProviderRuntimeErrorOnSuccess, recordModelRuntimeSuccess, reportProviderKeyProblem } from './providerModels';
 // Public surface of the translation engine. The implementation lives in translatorCore, translatorCache and translatorEngines.
@@ -128,71 +130,138 @@ export async function suggestTranslation(
 }
 
 // ---------- Batch prewarm for API-key providers ----------
-// Plain strings (no format tokens, markup, quotes or line breaks) are sent in batches (50 per server request, 25 per Gemini request), so a
-// large file costs a few requests instead of one per string. Results go into the same cache the per-string
-// path reads, so nothing else changes. Anything not batch-safe keeps the normal path.
-const BATCH_SIZE = 50;
-const BATCH_UNSAFE = /[%\\<>@[\]{}"\n\r]/;
-const POLLUTED_BATCH_RESULT = /ترجمة المصطلح|INVALID TARGET|MYMEMORY|[[]/;
+// Plain strings (no format tokens, markup, quotes or line breaks) are sent in groups, so a large file costs a
+// few requests instead of one per string. Results go into the same cache the per-string path reads, so
+// nothing else changes. Anything not batch-safe keeps the normal path. One function serves every provider;
+// a "sender" says how one group is sent (Gemini from the browser, OpenAI from the app, the rest through the
+// server). The first failed group stops the rest (see runBatchGroups); the per-string path reports errors.
 
-/**
- * Gemini is called straight from the browser, so its batches need no server. Plain strings go 25 at a
- * time (or 5,000 characters), one model at a time. A string the batch could not translate cleanly, a
- * glossary term, an echo or anything not plain is left to the normal per-string path, which fills the
- * same cache. The first failed request stops the batches: the rest use the per-string path, which
- * reports errors on its own.
- */
-async function prewarmGeminiBatch(
-  sources: string[],
-  targetLang: string,
+interface BatchSender {
+  maxTexts: number;
+  maxChars?: number;
+  /** Sends one group. Returns one entry per text (null = not translated). Throws when the request failed. */
+  send: (group: string[], ctx: { startedAt: number }) => Promise<{ translations: Array<string | null>; model?: string }>;
+  /** Called after a group answered and the provider is still the active one. */
+  onAnswered?: (res: { model?: string }) => void;
+  /** Called for a failed group (key problems and logging). */
+  onFailure: (err: unknown) => void;
+  timeoutMs?: number;
+  budgetMs?: number;
+}
+
+const SERVER_BATCH_TEXTS = 50;
+const SERVER_BATCH_TIMEOUT_MS = 60000;
+
+/** The one step that turns a group reply into cache entries. A reply that is empty, polluted or an echo is dropped. */
+function cacheBatchReply(src: string, raw: string | null | undefined, directLang: string, sourceLang: string, provider: ReturnType<typeof getActiveProvider>): void {
+  if (!raw) return;
+  const cleaned = normalizeEngineReply(src, stripMetadataLabels(raw, src));
+  if (!cleaned || POLLUTED_RESULT.test(cleaned)) return;
+  if (isEchoReply(src, cleaned, directLang.split('-')[0])) return;
+  cacheSegmentResult(cacheKeyFor(src, directLang, undefined, sourceLang), { text: cleaned, source: provider.type });
+}
+
+function batchSenderFor(
+  provider: ReturnType<typeof getActiveProvider>,
+  directLang: string,
   targetLocaleName: string | undefined,
-  provider: ReturnType<typeof getActiveProvider>
-): Promise<void> {
-  const apiKey = provider.apiKey;
-  if (!apiKey) return;
-  const directLang = targetLang.toLowerCase();
-  const baseLang = directLang.split('-')[0];
-  const sourceLang = activeSourceLang;
-  const pending = selectBatchable(sources).filter(
-    (src) => !glossaryMatch(src, directLang, baseLang) && !cachedSegmentLookup(cacheKeyFor(src, directLang, undefined, sourceLang))
-  );
-  // One string is not worth a batch: the per-string path does it with the same single request.
-  if (pending.length < 2) return;
+  sourceLang: string
+): BatchSender | null {
+  const apiKey = provider.apiKey || '';
+  const usage = (providerType: string, group: string[], startedAt: number, tokens?: { inputTokens?: number; outputTokens?: number }) =>
+    recordUsage({ providerType, ...tokens, chars: group.join('').length, ms: Date.now() - startedAt });
 
-  for (const chunk of splitIntoBatches(pending, GEMINI_BATCH_MAX_TEXTS, GEMINI_BATCH_MAX_CHARS)) {
-    if (getActiveProvider().id !== provider.id || activeSourceLang !== sourceLang) return; // results would be cached under the wrong key
-    const startedAt = Date.now();
-    let result;
-    try {
-      result = await geminiTranslateBatch({
-        apiKey,
-        texts: chunk,
-        targetLang: directLang,
-        targetLocaleName,
-        sourceLang,
-        model: provider.model,
-        thinkingLevel: provider.thinkingLevel,
-        onUsage: (u) => recordUsage({ providerType: 'gemini', ...u, chars: chunk.join('').length, ms: Date.now() - startedAt }),
-      });
-    } catch (err) {
-      logFallback('gemini batch', err);
-      // A definite key problem stays on the provider card, as in the per-string path.
-      if (err instanceof GeminiHttpError && err.keyProblem) reportProviderKeyProblem(provider.id, err.keyProblem);
-      return;
-    }
-    // The key is built from the active provider, so another provider's reply must not be cached under it.
-    // The source language is part of the key explicitly, so a reply for the project it was asked for is kept.
-    if (getActiveProvider().id !== provider.id) return;
-    recordModelRuntimeSuccess(provider.id, 'gemini', apiKey, result.model);
-    clearProviderRuntimeErrorOnSuccess(provider.id);
-    chunk.forEach((src, idx) => {
-      const raw = result.translations[idx];
-      if (!raw) return;
-      const cleaned = normalizeEngineReply(src, raw);
-      if (!cleaned || isEchoReply(src, cleaned, baseLang)) return;
-      cacheSegmentResult(cacheKeyFor(src, directLang, undefined, sourceLang), { text: cleaned, source: provider.type });
-    });
+  if (provider.type === 'gemini') {
+    // Gemini is called straight from the browser, so its batches need no server.
+    return {
+      maxTexts: GEMINI_BATCH_MAX_TEXTS,
+      maxChars: GEMINI_BATCH_MAX_CHARS,
+      send: async (group, { startedAt }) => {
+        const result = await geminiTranslateBatch({
+          apiKey,
+          texts: group,
+          targetLang: directLang,
+          targetLocaleName,
+          sourceLang,
+          model: provider.model,
+          thinkingLevel: provider.thinkingLevel,
+          onUsage: (u) => usage('gemini', group, startedAt, u),
+        });
+        return { translations: result.translations, model: result.model };
+      },
+      onAnswered: (res) => {
+        recordModelRuntimeSuccess(provider.id, 'gemini', apiKey, res.model || '');
+        clearProviderRuntimeErrorOnSuccess(provider.id);
+      },
+      onFailure: (err) => {
+        logFallback('gemini batch', err);
+        // A definite key problem stays on the provider card, as in the per-string path.
+        if (err instanceof GeminiHttpError && err.keyProblem) reportProviderKeyProblem(provider.id, err.keyProblem);
+      },
+    };
   }
+
+  if (!serverProvidersAvailable()) {
+    // The app without a server: OpenAI is called straight from the device, like the per-string path does.
+    if (provider.type !== 'openai' || !directProvidersAvailable()) return null;
+    return {
+      maxTexts: BATCH_MAX_TEXTS,
+      maxChars: BATCH_MAX_CHARS,
+      timeoutMs: OPENAI_BATCH_TIMEOUT_MS,
+      budgetMs: 55000,
+      send: async (group, { startedAt }) => {
+        const out = await openAiTranslateBatch(
+          async (body) => {
+            const res = await nativeFetch<unknown>('https://api.openai.com/v1/chat/completions', {
+              method: 'POST',
+              headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
+              data: body,
+              timeoutMs: OPENAI_BATCH_TIMEOUT_MS,
+            });
+            return { ok: res.ok, status: res.status, data: res.data };
+          },
+          group,
+          directLang,
+          sourceLang,
+          'OpenAI API'
+        );
+        if (out.usage) usage('openai', group, startedAt, out.usage);
+        return { translations: out.translations };
+      },
+      onFailure: (err) => logFallback('openai batch', err),
+    };
+  }
+
+  return {
+    maxTexts: SERVER_BATCH_TEXTS,
+    send: async (group, { startedAt }) => {
+      const res = await fetchWithTimeout(
+        `${API_BASE}/api/providers/translate-batch`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            providerType: provider.type,
+            apiKey,
+            folderId: provider.folderId,
+            targetLang: directLang,
+            targetLocaleName,
+            sourceLang,
+            deeplOptions: provider.type === 'deepl' ? sanitizeDeeplOptions(provider.deeplOptions) : undefined,
+            texts: group,
+          }),
+        },
+        SERVER_BATCH_TIMEOUT_MS
+      );
+      if (!res.ok) throw new Error(`translate-batch ${res.status}`);
+      const data = (await res.json()) as { translations?: Array<string | null> };
+      const translations = group.map((_, i) => data.translations?.[i] ?? null);
+      // Counted only when the reply carries at least one non-empty translation
+      if (translations.some((x) => typeof x === 'string' && x.trim())) usage(provider.type, group, startedAt);
+      return { translations };
+    },
+    onFailure: (err) => logFallback('batch', err),
+  };
 }
 
 export async function prewarmProviderBatch(
@@ -202,65 +271,39 @@ export async function prewarmProviderBatch(
 ): Promise<void> {
   const provider = getActiveProvider();
   if (provider.isBuiltIn || !provider.apiKey) return;
-  if (provider.type === 'gemini') return prewarmGeminiBatch(sources, targetLang, targetLocaleName, provider);
-  if (!serverProvidersAvailable()) return;
 
   const directLang = targetLang.toLowerCase();
-  const sourceLang = activeSourceLang;
   const baseLang = directLang.split('-')[0];
-  const pending: string[] = [];
-  for (const src of new Set(sources)) {
-    if (typeof src !== 'string' || !src || src.length > 5000 || src.trim() !== src || BATCH_UNSAFE.test(src)) continue;
-    if (noTranslationNeeded(src)) continue;
-    // A glossary term keeps its glossary translation: the per-string path answers it, so a batch reply must not be cached over it.
-    if (glossaryMatch(src, directLang, baseLang)) continue;
-    if (cachedSegmentLookup(cacheKeyFor(src, directLang, undefined, sourceLang))) continue;
-    pending.push(src);
-  }
+  const sourceLang = activeSourceLang;
+  const sender = batchSenderFor(provider, directLang, targetLocaleName, sourceLang);
+  if (!sender) return;
 
-  for (let i = 0; i < pending.length; i += BATCH_SIZE) {
-    if (getActiveProvider().id !== provider.id || activeSourceLang !== sourceLang) return; // project or provider changed: results would be cached under the wrong key
-    const chunk = pending.slice(i, i + BATCH_SIZE);
-    const batchStartedAt = Date.now();
-    try {
-      const res = await fetchWithTimeout(
-        `${API_BASE}/api/providers/translate-batch`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            providerType: provider.type,
-            apiKey: provider.apiKey,
-            folderId: provider.folderId,
-            targetLang: directLang,
-            targetLocaleName,
-            sourceLang,
-            deeplOptions: provider.type === 'deepl' ? sanitizeDeeplOptions(provider.deeplOptions) : undefined,
-            texts: chunk,
-          }),
-        },
-        60000
-      );
-      if (!res.ok) return; // Remaining strings use the per-string path, which reports errors individually
-      const data = (await res.json()) as { translations?: Array<string | null> };
-      // Counted only when the reply carries at least one non-empty translation
-      if (data.translations?.some((x) => typeof x === 'string' && x.trim())) {
-        recordUsage({ providerType: provider.type, chars: chunk.join('').length, ms: Date.now() - batchStartedAt });
-      }
-      if (getActiveProvider().id !== provider.id) return; // the key is built from the active provider: do not cache another provider's reply under it
-      chunk.forEach((src, idx) => {
-        const raw = data.translations?.[idx];
-        if (!raw) return;
-        const cleaned = normalizeEngineReply(src, stripMetadataLabels(raw, src));
-        if (!cleaned || POLLUTED_BATCH_RESULT.test(cleaned)) return;
-        // An echoed batch reply must not be cached as a translation either.
-        if (isEchoReply(src, cleaned, targetLang.split('-')[0].toLowerCase())) return;
-        cacheSegmentResult(cacheKeyFor(src, directLang, undefined, sourceLang), { text: cleaned, source: provider.type });
-      });
-    } catch (err) {
-      logFallback('batch', err);
-      return;
-    }
+  // A glossary term keeps its glossary translation (the per-string path answers it) and a cached string is never sent again.
+  const pending = selectBatchable(sources).filter(
+    (src) => !glossaryMatch(src, directLang, baseLang) && !cachedSegmentLookup(cacheKeyFor(src, directLang, undefined, sourceLang))
+  );
+  // One string is not worth a batch: the per-string path does it with the same single request.
+  if (pending.length < 2) return;
+
+  // Project or provider changed meanwhile: results would be cached under the wrong key.
+  const changed = () => getActiveProvider().id !== provider.id || activeSourceLang !== sourceLang;
+  try {
+    await runBatchGroups({
+      groups: splitIntoBatches(pending, sender.maxTexts, sender.maxChars),
+      timeoutMs: sender.timeoutMs,
+      budgetMs: sender.budgetMs,
+      shouldStop: changed,
+      send: (group) => sender.send(group, { startedAt: Date.now() }),
+      onFailure: sender.onFailure,
+      onAnswer: (group, res) => {
+        // The key is built from the active provider, so another provider's reply must not be cached under it.
+        if (getActiveProvider().id !== provider.id) return false;
+        sender.onAnswered?.(res);
+        group.forEach((src, idx) => cacheBatchReply(src, res.translations[idx], directLang, sourceLang, provider));
+      },
+    });
+  } catch {
+    // Already reported by onFailure; the strings use the per-string path.
   }
 }
 
