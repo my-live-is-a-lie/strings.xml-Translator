@@ -844,13 +844,14 @@ function hashString(value: string): string {
   return (h >>> 0).toString(36);
 }
 
-export function cacheKeyFor(segment: string, directLang: string, pluralQuantity: string | undefined): string {
+export function cacheKeyFor(segment: string, directLang: string, pluralQuantity: string | undefined, sourceLang: string = activeSourceLang): string {
   const provider = getActiveProvider();
   const deeplOpts = provider.type === 'deepl' ? sanitizeDeeplOptions(provider.deeplOptions) : undefined;
-  // DeepL options only join the signature when set, so every other key stays as it was
+  // DeepL options and a non-English source language only join the signature when set, so every other key stays as it was
   const providerSignature =
     `${provider.id}:${provider.type}:${hashString(provider.apiKey || '')}:${provider.folderId || ''}` +
-    (deeplOpts ? `:${JSON.stringify(deeplOpts)}` : '');
+    (deeplOpts ? `:${JSON.stringify(deeplOpts)}` : '') +
+    (sourceLang !== 'en' ? `:src=${sourceLang}` : '');
   return [providerSignature, directLang, pluralQuantity || '', segment].join('\u0001');
 }
 
@@ -1732,15 +1733,17 @@ export async function prewarmProviderBatch(
   if (provider.isBuiltIn || provider.type === 'gemini' || !provider.apiKey || !serverProvidersAvailable()) return;
 
   const directLang = targetLang.toLowerCase();
+  const sourceLang = activeSourceLang;
   const pending: string[] = [];
   for (const src of new Set(sources)) {
     if (typeof src !== 'string' || !src || src.length > 5000 || src.trim() !== src || BATCH_UNSAFE.test(src)) continue;
     if (noTranslationNeeded(src)) continue;
-    if (cachedSegmentLookup(cacheKeyFor(src, directLang, undefined))) continue;
+    if (cachedSegmentLookup(cacheKeyFor(src, directLang, undefined, sourceLang))) continue;
     pending.push(src);
   }
 
   for (let i = 0; i < pending.length; i += BATCH_SIZE) {
+    if (getActiveProvider().id !== provider.id || activeSourceLang !== sourceLang) return; // project or provider changed: results would be cached under the wrong key
     const chunk = pending.slice(i, i + BATCH_SIZE);
     const batchStartedAt = Date.now();
     try {
@@ -1755,7 +1758,7 @@ export async function prewarmProviderBatch(
             folderId: provider.folderId,
             targetLang: directLang,
             targetLocaleName,
-            sourceLang: activeSourceLang,
+            sourceLang,
             deeplOptions: provider.type === 'deepl' ? sanitizeDeeplOptions(provider.deeplOptions) : undefined,
             texts: chunk,
           }),
@@ -1768,6 +1771,7 @@ export async function prewarmProviderBatch(
       if (data.translations?.some((x) => typeof x === 'string' && x.trim())) {
         recordUsage({ providerType: provider.type, chars: chunk.join('').length, ms: Date.now() - batchStartedAt });
       }
+      if (getActiveProvider().id !== provider.id) return; // the key is built from the active provider: do not cache another provider's reply under it
       chunk.forEach((src, idx) => {
         const raw = data.translations?.[idx];
         if (!raw) return;
@@ -1775,7 +1779,7 @@ export async function prewarmProviderBatch(
         if (!cleaned || POLLUTED_BATCH_RESULT.test(cleaned)) return;
         // An echoed batch reply must not be cached as a translation either.
         if (isEchoReply(src, cleaned, targetLang.split('-')[0].toLowerCase())) return;
-        cacheSegmentResult(cacheKeyFor(src, directLang, undefined), { text: cleaned, source: provider.type });
+        cacheSegmentResult(cacheKeyFor(src, directLang, undefined, sourceLang), { text: cleaned, source: provider.type });
       });
     } catch (err) {
       logFallback('batch', err);
