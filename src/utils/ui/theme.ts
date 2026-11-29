@@ -1,4 +1,4 @@
-import { getStoredItem, setStoredItem } from './storage';
+import { getStoredItem, setStoredItem } from '../storage';
 
 export type AppTheme = 'day' | 'night' | 'black_hole';
 

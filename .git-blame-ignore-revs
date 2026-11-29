@@ -1,3 +1,5 @@
 # Commits that only moved files (no behavior change). Use: git config blame.ignoreRevsFile .git-blame-ignore-revs
 # Stage 1: tests moved next to their sources
 1f3b91e97d90273714064f1676a433e8db4d3e07
+# Stage 3, PR 1: theme and fonts moved into utils/ui
+96fec2347b844013380ea22558b2096e640683ef

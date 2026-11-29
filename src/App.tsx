@@ -2,7 +2,7 @@ import { findCustomLanguage, isRtlLanguageCode, setActiveLanguage } from './i18n
 import { upcomingUntranslatedSources } from './utils/suggestPrefetch';
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { Header } from './components/Header';
-import { applyAppTheme, getInitialAppTheme, AppTheme } from './utils/theme';
+import { applyAppTheme, getInitialAppTheme, AppTheme } from './utils/ui/theme';
 import { applyAppDirection } from './utils/direction';
 import { StringList } from './components/StringList';
 import { StringsListDrawer } from './components/StringsListDrawer';

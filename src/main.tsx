@@ -4,7 +4,7 @@ import App from './App.tsx';
 import './index.css';
 import { initStorage } from './utils/storage';
 import { migrateCustomProviderKeys } from './utils/translator';
-import { initFonts } from './utils/fonts';
+import { initFonts } from './utils/ui/fonts';
 
 if (typeof window !== 'undefined') {
   window.addEventListener(
