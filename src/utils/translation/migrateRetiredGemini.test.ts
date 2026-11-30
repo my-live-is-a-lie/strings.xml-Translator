@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { initStorage } from '../storage/storage';
 import {
   getCustomProviders,
   migrateRetiredGeminiModels,
+  moveOffRetiredGeminiModel,
   saveCustomProviders,
 } from './translatorCore';
 import type { TranslationProviderConfig } from './translatorCore';
@@ -15,6 +17,7 @@ const gem = (over: Partial<TranslationProviderConfig>): TranslationProviderConfi
 });
 
 describe('migrateRetiredGeminiModels', () => {
+  beforeAll(() => initStorage());
   beforeEach(() => localStorage.clear());
 
   it('moves gemini-2.5-pro to gemini-3.8-flash and drops minimal (3.8 rejects it)', () => {
@@ -31,6 +34,12 @@ describe('migrateRetiredGeminiModels', () => {
     const [p] = getCustomProviders();
     expect(p.model).toBe('gemini-3.5-flash-lite');
     expect(p.thinkingLevel).toBe('minimal');
+  });
+
+  it('clears xhigh on both targets (the docs list it only for the Gemini 4 models)', () => {
+    for (const model of ['gemini-2.5-pro', 'gemini-2.5-flash']) {
+      expect(moveOffRetiredGeminiModel(gem({ model, thinkingLevel: 'xhigh' })).thinkingLevel).toBeUndefined();
+    }
   });
 
   it('keeps low/medium/high when moving 2.5-pro', () => {
@@ -70,5 +79,20 @@ describe('migrateRetiredGeminiModels', () => {
     migrateRetiredGeminiModels();
     migrateRetiredGeminiModels();
     expect(getCustomProviders()[0].model).toBe('gemini-3.8-flash');
+  });
+});
+
+describe('migrateRetiredGeminiModels before storage is ready', () => {
+  it('writes nothing', async () => {
+    vi.resetModules();
+    localStorage.clear();
+    const core = await import('./translatorCore');
+    localStorage.setItem(
+      'custom_translation_providers_v1',
+      JSON.stringify([{ id: 'g1', name: 'Gemini', type: 'gemini', model: 'gemini-2.5-pro' }])
+    );
+    const before = localStorage.getItem('custom_translation_providers_v1');
+    core.migrateRetiredGeminiModels();
+    expect(localStorage.getItem('custom_translation_providers_v1')).toBe(before);
   });
 });

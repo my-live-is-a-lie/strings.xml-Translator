@@ -1,7 +1,7 @@
 // Translation core: source-language state, provider config and storage, retry and segment syntax protection.
 import { sanitizeDeeplOptions, type DeeplOptions } from '../../shared/deeplOptions';
 import { debugIgnored } from '../debug';
-import { getStoredItem, setStoredItem, removeStoredItem, getSecret, setSecret, deleteSecret, isSecretVaultReady } from '../storage/storage';
+import { getStoredItem, setStoredItem, removeStoredItem, getSecret, setSecret, deleteSecret, isSecretVaultReady, isStorageInitialized } from '../storage/storage';
 import { fetchWithTimeout } from '../../shared/translateCore';
 import { directTestProviderApiKey } from './directProviders';
 import { type ProviderKeyKind } from '../../shared/providerErrors';
@@ -449,7 +449,11 @@ export function migrateCustomProviderKeys(): void {
  * Google shuts down gemini-2.5-pro and gemini-2.5-flash on Dec 1, 2026 and silently routes calls to
  * these models (billed at their rates). Saved pins are moved to the same models up front, so the
  * pin shows what actually runs. gemini-2.5-flash-lite is not retired and is left alone.
- * Sources: ai.google.dev/gemini-api/docs/deprecations
+ * Sources: ai.google.dev/gemini-api/docs/deprecations and /thinking.
+ * The level lists are a snapshot of those docs (checked Nov 30, 2026): 3.8 Flash takes low/medium/high,
+ * 3.5 Flash-Lite takes minimal/low/medium/high, and xhigh is only listed for the Gemini 4 models, so it is
+ * cleared on both. The table is used once, for this move; which levels a model accepts is otherwise
+ * found at runtime by probeGeminiModel.
  */
 const RETIRED_GEMINI_MODELS: Record<string, { model: string; levels: string[] }> = {
   'gemini-2.5-pro': { model: 'gemini-3.8-flash', levels: ['low', 'medium', 'high'] },
@@ -457,7 +461,7 @@ const RETIRED_GEMINI_MODELS: Record<string, { model: string; levels: string[] }>
 };
 
 /** Pure: returns the provider moved off a retired Gemini model, or the same object when nothing applies. */
-export function migrateRetiredGeminiModel(p: TranslationProviderConfig): TranslationProviderConfig {
+export function moveOffRetiredGeminiModel(p: TranslationProviderConfig): TranslationProviderConfig {
   if (p.type !== 'gemini' || typeof p.model !== 'string') return p;
   const name = p.model.trim().replace(/^models\//i, '').toLowerCase();
   const target = RETIRED_GEMINI_MODELS[name];
@@ -467,11 +471,16 @@ export function migrateRetiredGeminiModel(p: TranslationProviderConfig): Transla
   return { ...p, model: target.model, thinkingLevel: level };
 }
 
-/** Moves saved Gemini pins off retired models. Runs after storage is ready; safe to repeat. */
+/**
+ * Moves saved Gemini pins off retired models. Safe to repeat. Does nothing until storage has finished
+ * loading: before that the provider list may be a stale localStorage copy, and saving it would win over the
+ * newer one in IndexedDB. The next launch tries again.
+ */
 export function migrateRetiredGeminiModels(): void {
+  if (!isStorageInitialized()) return;
   try {
     const list = getCustomProviders();
-    const next = list.map(migrateRetiredGeminiModel);
+    const next = list.map(moveOffRetiredGeminiModel);
     if (next.some((p, i) => p !== list[i])) saveCustomProviders(next);
   } catch (e) {
     console.error('Failed to migrate retired Gemini models:', e);
