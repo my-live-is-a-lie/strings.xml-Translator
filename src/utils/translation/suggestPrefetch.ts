@@ -2,7 +2,7 @@
 // the translation cache, so the next presses cost nothing. It reuses prewarmProviderBatch, so the same rules
 // apply as for a bulk translate: only plain strings, glossary terms and cached strings are never sent, a
 // provider or project change drops the reply, the first failed request stops, and a free engine is untouched.
-import type { ResourceItem } from '../types';
+import type { ResourceItem } from '../../types';
 import { getPrefetchCount, getPrefetchEnabled } from './prefetchSettings';
 import { isBatchSafe } from './batchCore';
 import { cacheKeyFor, cachedSegmentLookup } from './translatorCache';

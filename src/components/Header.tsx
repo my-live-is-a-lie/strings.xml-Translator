@@ -18,7 +18,7 @@ import { OfflineDot } from './OfflineDot';
 import { QuickFilterButton } from './QuickFilters';
 import { Menu as MenuIcon } from 'lucide-react';
 import { SidebarIcon } from './SidebarIcon';
-import { getAllTranslationProviders, getActiveProviderId } from '../utils/translator';
+import { getAllTranslationProviders, getActiveProviderId } from '../utils/translation/translator';
 import { useT, useCustomLanguages } from '../i18n/i18n';
 import AddLanguageModal from './AddLanguageModal';
 import FontPanel from './FontPanel';

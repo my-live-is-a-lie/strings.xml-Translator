@@ -10,8 +10,8 @@ import {
   suggestTranslation,
   withRetry,
 } from './translator';
-import { ANDROID_LOCALIZATION_DICTIONARY } from './glossary';
-import type { PluralStringItem, ResourceItem, SingleStringItem } from '../types';
+import { ANDROID_LOCALIZATION_DICTIONARY } from '../glossary';
+import type { PluralStringItem, ResourceItem, SingleStringItem } from '../../types';
 
 const gtxOk = (text: string) =>
   new Response(JSON.stringify([[[text, 'src', null, null, 1]], null, 'en']), { status: 200 });

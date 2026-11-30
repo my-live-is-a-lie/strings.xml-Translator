@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { geminiTranslateDirect, geminiThinkingConfig, looksLikeGeminiKey } from './geminiDirect';
-import { isModelUnavailableMessage } from '../shared/providerErrors';
+import { isModelUnavailableMessage } from '../../shared/providerErrors';
 
 const ok = (text: string) =>
   new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text }] } }] }), { status: 200 });

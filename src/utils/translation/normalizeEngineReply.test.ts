@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { clearTranslationCache, normalizeEngineReply, suggestTranslation } from './translator';
-import { countLineBreaks } from './newlines';
+import { countLineBreaks } from '../newlines';
 
 const NB = '\u00a0';
 

@@ -15,7 +15,7 @@ import {
   updateCustomProvider,
   parseLaraInstructions,
   LARA_INSTRUCTION_MAX_WORDS,
-} from '../../utils/translator';
+} from '../../utils/translation/translator';
 import { DeeplOptionsControls } from './DeeplOptionsControls';
 import { useT } from '../../i18n/i18n';
 import {
@@ -28,7 +28,7 @@ import {
   providerSupportsModelChoice,
   providerSupportsThinking,
   subscribeModelLists,
-} from '../../utils/providerModels';
+} from '../../utils/translation/providerModels';
 import type { GeminiKeyProblem } from '../../shared/providerErrors';
 
 interface ActiveProviderControlsProps {

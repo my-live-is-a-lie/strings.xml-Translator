@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client';
 import App from './App.tsx';
 import './index.css';
 import { initStorage } from './utils/storage';
-import { migrateCustomProviderKeys } from './utils/translator';
+import { migrateCustomProviderKeys } from './utils/translation/translator';
 import { initFonts } from './utils/ui/fonts';
 
 if (typeof window !== 'undefined') {

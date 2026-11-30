@@ -8,7 +8,7 @@ import {
   getCustomProviders,
   removeCustomProvider,
   setActiveProviderId,
-} from '../../utils/translator';
+} from '../../utils/translation/translator';
 
 (globalThis as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT = true;
 

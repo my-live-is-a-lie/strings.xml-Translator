@@ -22,7 +22,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 // Gemini is NOT handled by this server: the browser calls the Gemini API directly with the
-// user's own key (see src/utils/geminiDirect.ts), so that key never reaches this server.
+// user's own key (see src/utils/translation/geminiDirect.ts), so that key never reaches this server.
 
 const MAX_SOURCE_TEXT = 5000;
 const MAX_BATCH_SIZE = 50;

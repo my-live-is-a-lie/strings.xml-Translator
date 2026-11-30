@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { geminiTranslateDirect } from './geminiDirect';
-import { SHORT_INSTRUCTION, SYSTEM_INSTRUCTION } from '../shared/translateCore';
+import { SHORT_INSTRUCTION, SYSTEM_INSTRUCTION } from '../../shared/translateCore';
 
 const ok = (text: string) =>
   new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text }] } }] }), { status: 200 });

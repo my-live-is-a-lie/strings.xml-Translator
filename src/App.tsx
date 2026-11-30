@@ -1,5 +1,5 @@
 import { findCustomLanguage, isRtlLanguageCode, setActiveLanguage } from './i18n/i18n';
-import { upcomingUntranslatedSources } from './utils/suggestPrefetch';
+import { upcomingUntranslatedSources } from './utils/translation/suggestPrefetch';
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { Header } from './components/Header';
 import { applyAppTheme, getInitialAppTheme, AppTheme } from './utils/ui/theme';
@@ -56,7 +56,7 @@ import {
   getAutoTranslateEnabled,
   setAutoTranslateEnabled,
   setActiveSourceLang,
-} from './utils/translator';
+} from './utils/translation/translator';
 import { Menu } from 'lucide-react';
 import { useT } from './i18n/i18n';
 

@@ -18,15 +18,15 @@ import {
   getActiveProviderId,
   setActiveProviderId,
   removeCustomProvider,
-} from '../utils/translator';
+} from '../utils/translation/translator';
 import { AddProviderForm } from './providers/AddProviderForm';
 import { ActiveProviderControls } from './providers/ActiveProviderControls';
 import { ProviderListItem } from './providers/ProviderListItem';
 import { DeleteProviderDialog } from './providers/DeleteProviderDialog';
 import { useT, tg } from '../i18n/i18n';
-import { PREFETCH_HINT_MS, PREFETCH_MAX, PREFETCH_MIN, setPrefetchCount, setPrefetchEnabled, usePrefetchCount, usePrefetchEnabled } from '../utils/prefetchSettings';
-import { openUsagePanel, setShowUsageLine, useShowUsageLine } from '../utils/usageMeter';
-import { getProviderRuntimeErrorsSnapshot, subscribeModelLists } from '../utils/providerModels';
+import { PREFETCH_HINT_MS, PREFETCH_MAX, PREFETCH_MIN, setPrefetchCount, setPrefetchEnabled, usePrefetchCount, usePrefetchEnabled } from '../utils/translation/prefetchSettings';
+import { openUsagePanel, setShowUsageLine, useShowUsageLine } from '../utils/translation/usageMeter';
+import { getProviderRuntimeErrorsSnapshot, subscribeModelLists } from '../utils/translation/providerModels';
 
 export function getProviderDisplayName(prov: TranslationProviderConfig | undefined, isAr: boolean): string {
   if (!prov) return tg('google_translate');

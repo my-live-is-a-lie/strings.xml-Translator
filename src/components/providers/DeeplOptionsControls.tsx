@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { TranslationProviderConfig, getCustomProviders, updateCustomProvider } from '../../utils/translator';
+import { TranslationProviderConfig, getCustomProviders, updateCustomProvider } from '../../utils/translation/translator';
 import { useT } from '../../i18n/i18n';
 import { sanitizeDeeplOptions, deeplSupportsFormality, DEEPL_CONTEXT_MAX_LENGTH, type DeeplOptions } from '../../shared/deeplOptions';
 

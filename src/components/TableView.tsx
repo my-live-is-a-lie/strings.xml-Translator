@@ -4,7 +4,7 @@ import { scrollItemIntoView } from '../utils/editor/scrollToItem';
 import { ResourceItem, FilterStatus, SourceFilter, SingleStringItem } from '../types';
 import { breakAfterUnderscores } from './keyBreaks';
 import { Search, X, CheckCircle2, AlertCircle, Check, Sparkles, CheckSquare, Square, Loader2, ChevronDown, ChevronUp, ArrowUpDown, ArrowUp } from 'lucide-react';
-import { bulkTranslateItems, withTranslationProvider } from '../utils/translator';
+import { bulkTranslateItems, withTranslationProvider } from '../utils/translation/translator';
 import { sourceLangLabel } from '../shared/sourceLang';
 import { BulkProviderModal, EXTERNAL_AI_PROVIDER_ID } from './BulkProviderModal';
 import { ExternalAiModal } from './ExternalAiModal';

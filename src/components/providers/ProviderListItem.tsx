@@ -1,8 +1,8 @@
 import React from 'react';
 import { AlertCircle, Check, Pencil, Trash2 } from 'lucide-react';
-import { TranslationProviderConfig } from '../../utils/translator';
+import { TranslationProviderConfig } from '../../utils/translation/translator';
 import { useT } from '../../i18n/i18n';
-import type { ProviderRuntimeError } from '../../utils/providerModels';
+import type { ProviderRuntimeError } from '../../utils/translation/providerModels';
 import { KEY_KIND_UI_KEY } from './errorKindText';
 import { ProviderEditForm } from './ProviderEditForm';
 

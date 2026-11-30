@@ -1,4 +1,4 @@
-import { getActiveSourceLang } from '../utils/translator';
+import { getActiveSourceLang } from '../utils/translation/translator';
 import { sourceLangName } from '../shared/sourceLang';
 import { ChevronDown } from 'lucide-react';
 import { saveFile } from '../utils/saveFile';
@@ -19,7 +19,7 @@ import {
   parseReply,
   requestJson,
   splitParts,
-} from '../utils/externalAi';
+} from '../utils/translation/externalAi';
 import { useT } from '../i18n/i18n';
 
 interface Props {

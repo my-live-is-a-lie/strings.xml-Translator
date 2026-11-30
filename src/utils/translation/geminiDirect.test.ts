@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { classifyGeminiKeyProblem, isModelQuotaMessage } from '../shared/providerErrors';
+import { classifyGeminiKeyProblem, isModelQuotaMessage } from '../../shared/providerErrors';
 import {
   geminiThinkingConfig,
   geminiTranslateDirect,

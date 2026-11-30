@@ -7,8 +7,8 @@ import {
   addCustomProvider,
   updateCustomProvider,
   getCustomProviders,
-} from '../../utils/translator';
-import { sweepGeminiModels } from '../../utils/providerModels';
+} from '../../utils/translation/translator';
+import { sweepGeminiModels } from '../../utils/translation/providerModels';
 import { useT } from '../../i18n/i18n';
 import { SecretField } from '../SecretField';
 import { textDirection } from '../../utils/editor/direction';

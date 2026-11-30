@@ -3,17 +3,17 @@
 import { act } from 'react';
 import { createRoot, Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ProviderTestResult } from '../utils/translator';
+import type { ProviderTestResult } from '../utils/translation/translator';
 
 const testProviderApiKey = vi.hoisted(() => vi.fn());
 
-vi.mock('../utils/translator', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../utils/translator')>();
+vi.mock('../utils/translation/translator', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../utils/translation/translator')>();
   return { ...actual, testProviderApiKey };
 });
 
 import { ProvidersPanel } from './ProvidersPanel';
-import { addCustomProvider, getCustomProviders, removeCustomProvider } from '../utils/translator';
+import { addCustomProvider, getCustomProviders, removeCustomProvider } from '../utils/translation/translator';
 
 (globalThis as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT = true;
 

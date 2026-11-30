@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
-import { parseAndroidXml } from './xmlParser';
+import { parseAndroidXml } from '../xmlParser';
 import {
   BLOCKING_ISSUES,
   applyTranslations,

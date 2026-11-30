@@ -2,7 +2,7 @@
 // Uses nativeFetch (CapacitorHttp) on native Android/iOS to bypass browser CORS completely,
 // allowing the APK to translate directly without requiring an intermediate backend proxy server.
 
-import { deeplRequestFields, type DeeplOptions } from '../shared/deeplOptions';
+import { deeplRequestFields, type DeeplOptions } from '../../shared/deeplOptions';
 import {
   SYSTEM_INSTRUCTION,
   fetchGoogleGtxRaw,
@@ -10,13 +10,13 @@ import {
   openAiSingleRequestBody,
   providerHttpError,
   stripMetadataWrappers,
-} from '../shared/translateCore';
+} from '../../shared/translateCore';
 import { abortable, nativeFetch } from './nativeHttp';
 import { recordUsage } from './usageMeter';
-import { validatePlaceholders } from './qa/placeholderCheck';
+import { validatePlaceholders } from '../qa/placeholderCheck';
 import { geminiTranslateDirect } from './geminiDirect';
-import { classifyLaraError, ProviderKeyError, type LaraKeyProblem } from '../shared/providerErrors';
-import { normalizeSourceLang, sourceLangName, deeplSourceCode, laraSourceCode } from '../shared/sourceLang';
+import { classifyLaraError, ProviderKeyError, type LaraKeyProblem } from '../../shared/providerErrors';
+import { normalizeSourceLang, sourceLangName, deeplSourceCode, laraSourceCode } from '../../shared/sourceLang';
 
 export const DIRECT_PROVIDER_TYPES = [
   'yandex',

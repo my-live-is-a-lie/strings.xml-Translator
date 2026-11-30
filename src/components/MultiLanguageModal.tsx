@@ -2,7 +2,7 @@ import React, { useRef, useState } from 'react';
 import { Check, Loader2, X } from 'lucide-react';
 import { ResourceItem, TranslationProject } from '../types';
 import { SUPPORTED_LANGUAGES, getArabicLanguageName } from '../utils/language/languages';
-import { bulkTranslateItems, getActiveProviderId, getAllTranslationProviders, withTranslationProvider } from '../utils/translator';
+import { bulkTranslateItems, getActiveProviderId, getAllTranslationProviders, withTranslationProvider } from '../utils/translation/translator';
 import { getProviderDisplayName } from './ProvidersPanel';
 import { blankItems, downloadZip, itemsForLanguage, needsTranslation, safeFileBase, valuesDirFor, xmlForLanguage } from '../utils/language/multiLang';
 import { useDialog } from '../utils/editor/useDialog';

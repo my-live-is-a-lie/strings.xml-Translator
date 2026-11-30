@@ -1,12 +1,12 @@
 // Translation core: source-language state, provider config and storage, retry and segment syntax protection.
-import { sanitizeDeeplOptions, type DeeplOptions } from '../shared/deeplOptions';
-import { debugIgnored } from './debug';
-import { getStoredItem, setStoredItem, removeStoredItem, getSecret, setSecret, deleteSecret, isSecretVaultReady } from './storage';
-import { fetchWithTimeout } from '../shared/translateCore';
+import { sanitizeDeeplOptions, type DeeplOptions } from '../../shared/deeplOptions';
+import { debugIgnored } from '../debug';
+import { getStoredItem, setStoredItem, removeStoredItem, getSecret, setSecret, deleteSecret, isSecretVaultReady } from '../storage';
+import { fetchWithTimeout } from '../../shared/translateCore';
 import { directTestProviderApiKey } from './directProviders';
-import { type ProviderKeyKind } from '../shared/providerErrors';
-import { normalizeSourceLang } from '../shared/sourceLang';
-import { findClauseBodyOpens } from './qa/placeholderCheck';
+import { type ProviderKeyKind } from '../../shared/providerErrors';
+import { normalizeSourceLang } from '../../shared/sourceLang';
+import { findClauseBodyOpens } from '../qa/placeholderCheck';
 
 /** Source language of the open project (base ISO code). Set by the app when a project opens or its source language changes. */
 export let activeSourceLang = 'en';

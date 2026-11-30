@@ -1,7 +1,7 @@
 // Server-side calls to third-party translation APIs using the key the user supplied for a single request.
 // Keys are never logged or stored here.
-import { runBatchGroups } from '../src/utils/batchCore';
-import { OPENAI_BATCH_TIMEOUT_MS, openAiTranslateBatch as openAiTranslateBatchShared } from '../src/utils/openAiBatch';
+import { runBatchGroups } from '../src/utils/translation/batchCore';
+import { OPENAI_BATCH_TIMEOUT_MS, openAiTranslateBatch as openAiTranslateBatchShared } from '../src/utils/translation/openAiBatch';
 import { AccessKey, AuthToken, Translator as LaraTranslator } from '@translated/lara';
 import { parseSafeBaseUrl, safeJsonPost } from './safeHttp';
 import {
@@ -17,7 +17,7 @@ import { validatePlaceholders } from '../src/utils/qa/placeholderCheck';
 import {
   isBatchSafe,
   splitIntoBatches,
-} from '../src/utils/batchCore';
+} from '../src/utils/translation/batchCore';
 import { classifyLaraError, ProviderKeyError, type LaraKeyProblem } from '../src/shared/providerErrors';
 import { deeplRequestFields, type DeeplOptions } from '../src/shared/deeplOptions';
 import { normalizeSourceLang, sourceLangName, deeplSourceCode, laraSourceCode } from '../src/shared/sourceLang';

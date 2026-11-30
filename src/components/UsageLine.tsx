@@ -1,7 +1,7 @@
 import React from 'react';
 import { Clock } from 'lucide-react';
 import { useT } from '../i18n/i18n';
-import { compactCount, formatCount, openUsagePanel, useDailyUsage, useShowUsageLine } from '../utils/usageMeter';
+import { compactCount, formatCount, openUsagePanel, useDailyUsage, useShowUsageLine } from '../utils/translation/usageMeter';
 
 /** The small line under the editor buttons: last request and today's total. Hidden until switched on. */
 export const UsageLine: React.FC = () => {

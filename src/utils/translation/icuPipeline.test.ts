@@ -9,8 +9,8 @@ import {
   suggestTranslation,
   suggestionRejectedForIcu,
 } from './translator';
-import type { ArrayStringItem, PluralStringItem, ResourceItem, SingleStringItem } from '../types';
-import { getLineBreakIssues, hasMultilineIcuBlock, validatePlaceholders } from './qa/placeholderCheck';
+import type { ArrayStringItem, PluralStringItem, ResourceItem, SingleStringItem } from '../../types';
+import { getLineBreakIssues, hasMultilineIcuBlock, validatePlaceholders } from '../qa/placeholderCheck';
 
 /**
  * End-to-end ICU behaviour of the translation pipeline.

@@ -1,11 +1,11 @@
-import { debugIgnored } from './debug';
+import { debugIgnored } from '../debug';
 // Calls the Gemini API straight from the browser with the user's own key.
 // The key goes from this browser to Google only; it never passes through this app's server.
 import type { ProviderTestResult } from './translator';
-import { sourceLangName } from '../shared/sourceLang';
-import { SHORT_INSTRUCTION, SYSTEM_INSTRUCTION, fetchWithTimeout } from '../shared/translateCore';
+import { sourceLangName } from '../../shared/sourceLang';
+import { SHORT_INSTRUCTION, SYSTEM_INSTRUCTION, fetchWithTimeout } from '../../shared/translateCore';
 import { acceptBatchText, isBatchSafe } from './batchCore';
-import { validatePlaceholders } from './qa/placeholderCheck';
+import { validatePlaceholders } from '../qa/placeholderCheck';
 import {
   classifyGeminiKeyProblem,
   GeminiHttpError,
@@ -15,7 +15,7 @@ import {
   parseModelQuotaKind,
   type GeminiKeyProblem,
   type ModelQuotaKind,
-} from '../shared/providerErrors';
+} from '../../shared/providerErrors';
 
 const API_ROOT = 'https://generativelanguage.googleapis.com/v1beta';
 // Google retires models for new keys from time to time ("no longer available to new users"), so no single
