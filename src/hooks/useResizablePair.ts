@@ -1,7 +1,7 @@
 /* eslint-disable react-hooks/immutability -- `ctx` is deliberate mutable bookkeeping for pointer gestures: it is only
    written from event handlers and callback refs and never read while rendering. */
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { getStoredItem, setStoredItem } from '../utils/storage';
+import { getStoredItem, setStoredItem } from '../utils/storage/storage';
 
 /**
  * A: the text button of the first cell, B: the button of the second cell, I: the round icon button in the first cell

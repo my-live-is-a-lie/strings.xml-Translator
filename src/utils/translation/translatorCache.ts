@@ -1,7 +1,7 @@
 // Translation cache: stored suggestions and the key they are looked up by.
 import { sanitizeDeeplOptions } from '../../shared/deeplOptions';
 import { debugIgnored } from '../debug';
-import { getStoredItem, removeStoredItem, isStorageInitialized, scheduleStoredWrite } from '../storage';
+import { getStoredItem, removeStoredItem, isStorageInitialized, scheduleStoredWrite } from '../storage/storage';
 import { SuggestionResult, activeSourceLang, getActiveProvider } from './translatorCore';
 // ---------- Translation cache ----------
 // Repeated strings (and re-opening a project) do not send the same request again. Keys include a hash

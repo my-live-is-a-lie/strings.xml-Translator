@@ -12,7 +12,7 @@ import {
   Clock,
 } from 'lucide-react';
 import { StoredXmlFile, TranslationProject } from '../types';
-import { extractAppNameFromItems } from '../utils/filesStorage';
+import { extractAppNameFromItems } from '../utils/storage/filesStorage';
 import { useT } from '../i18n/i18n';
 
 interface FilesModalProps {

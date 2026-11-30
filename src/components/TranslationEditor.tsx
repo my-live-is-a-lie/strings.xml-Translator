@@ -52,7 +52,7 @@ import {
   FormattingEdges,
   FormattingIndents,
 } from '../utils/newlines';
-import { getStoredItem, setStoredItem, copyTextToClipboard, readTextFromClipboard } from '../utils/storage';
+import { getStoredItem, setStoredItem, copyTextToClipboard, readTextFromClipboard } from '../utils/storage/storage';
 import { useT } from '../i18n/i18n';
 import { SourceLanguagePicker } from './SourceLanguagePicker';
 import { sourceLangLabel } from '../shared/sourceLang';

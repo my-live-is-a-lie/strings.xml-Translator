@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Download, Trash2, Upload, X } from 'lucide-react';
 import { addCustomLanguage, removeCustomLanguage, useCustomLanguages, useT } from '../i18n/i18n';
-import { saveFile } from '../utils/saveFile';
+import { saveFile } from '../utils/storage/saveFile';
 import { debugIgnored } from '../utils/debug';
 import { generateEnglishUiXml, parseUiXml } from '../i18n/stringsXml';
 

@@ -4,7 +4,7 @@ import { Archive, Upload, Download, Sparkles, Languages, Layers, LayoutList, Glo
 import { TranslationProject } from '../types';
 
 import { getArabicLanguageName } from '../utils/language/languages';
-import { getStoredItem, setStoredItem } from '../utils/storage';
+import { getStoredItem, setStoredItem } from '../utils/storage/storage';
 import { applyAppTheme, getInitialAppTheme, AppTheme } from '../utils/ui/theme';
 import { ProvidersPanel, getProviderDisplayName } from './ProvidersPanel';
 import { TranslationStatsSection } from './TranslationStatsSection';

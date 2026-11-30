@@ -2,7 +2,7 @@ import React, { Component, ReactNode, StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App.tsx';
 import './index.css';
-import { initStorage } from './utils/storage';
+import { initStorage } from './utils/storage/storage';
 import { migrateCustomProviderKeys } from './utils/translation/translator';
 import { initFonts } from './utils/ui/fonts';
 

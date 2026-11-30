@@ -1,4 +1,4 @@
-import { debugIgnored } from './debug';
+import { debugIgnored } from '../debug';
 // Persistent storage with three layers:
 //  1. An in-memory cache, which is what synchronous getters read.
 //  2. IndexedDB, which stores project data (no ~5 MB localStorage limit). Writes are debounced.
@@ -6,7 +6,7 @@ import { debugIgnored } from './debug';
 //     fallback when IndexedDB is unavailable.
 // API keys go through a separate vault: they are encrypted with AES-GCM using a non-extractable key
 // kept in IndexedDB, so they are not readable as plain text in storage.
-import { TranslationProject } from '../types';
+import { TranslationProject } from '../../types';
 
 const STORAGE_KEY = 'android_strings_translator_project_v1';
 const RECENT_PROJECTS_KEY = 'android_strings_translator_recents_v1';

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { getStoredItem, setStoredItem } from '../utils/storage';
+import { getStoredItem, setStoredItem } from '../utils/storage/storage';
 import { sourceRatio } from '../utils/xml/sourceSync';
 
 /** A phone held sideways: wider than tall and short. Tablets / desktops (taller viewports) keep the normal layout. */

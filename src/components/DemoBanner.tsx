@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Download, X } from 'lucide-react';
-import { getStoredItem, setStoredItem } from '../utils/storage';
+import { getStoredItem, setStoredItem } from '../utils/storage/storage';
 
 /** True only in the web demo build (`npm run build:demo`), never in the Android app. */
 export const IS_DEMO = import.meta.env.VITE_DEMO === '1';

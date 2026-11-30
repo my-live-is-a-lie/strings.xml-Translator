@@ -1,4 +1,4 @@
-import { getStoredItem, setStoredItem } from '../storage';
+import { getStoredItem, setStoredItem } from '../storage/storage';
 
 // The string each project was left on, so reopening the app continues from there.
 const KEY = 'app_last_selected';
