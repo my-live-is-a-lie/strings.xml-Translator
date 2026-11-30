@@ -1,4 +1,4 @@
-import { getStoredItem, setStoredItem } from '../storage';
+import { getStoredItem, setStoredItem } from '../storage/storage';
 export interface LanguageOption {
   code: string; // Android locale code (e.g., 'es', 'pt-rBR', 'zh-rCN')
   name: string; // English name (e.g., 'Spanish', 'Portuguese (Brazil)')

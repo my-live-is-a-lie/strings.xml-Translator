@@ -3,7 +3,7 @@ import React, { useState, useMemo } from 'react';
 import { X, Download, Share2, Copy, Check, Sliders, Filter, ShieldAlert, ChevronDown } from 'lucide-react';
 import { useDialog } from '../utils/editor/useDialog';
 import { FilterStatus, SourceFilter, TranslationProject } from '../types';
-import { copyTextToClipboard } from '../utils/storage';
+import { copyTextToClipboard } from '../utils/storage/storage';
 import { analyzeProjectQa } from '../utils/qa/placeholderCheck';
 import {
   generateAndroidXml,
@@ -12,7 +12,7 @@ import {
   filterProjectItems,
 } from '../utils/xml/xmlExporter';
 import { exportZipName, makeZipBlob } from '../utils/language/multiLang';
-import { saveToDevice, shareFile } from '../utils/saveFile';
+import { saveToDevice, shareFile } from '../utils/storage/saveFile';
 import { useT } from '../i18n/i18n';
 
 interface ExportModalProps {

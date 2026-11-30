@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { parseAndroidXml } from './xmlParser';
 import { validatePlaceholders } from './qa/placeholderCheck';
-import { hasItemsChanged } from './filesStorage';
+import { hasItemsChanged } from './storage/filesStorage';
 import type { ResourceItem } from '../types';
 
 const SAMPLE = `<?xml version="1.0" encoding="utf-8"?>

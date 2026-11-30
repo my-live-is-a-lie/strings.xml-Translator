@@ -1,5 +1,5 @@
-import { debugIgnored } from './debug';
-import { StoredXmlFile, ResourceItem } from '../types';
+import { debugIgnored } from '../debug';
+import { StoredXmlFile, ResourceItem } from '../../types';
 import { getStoredItem, setStoredItem, removeStoredItem, scheduleStoredWrite } from './storage';
 
 const SAVED_FILES_STORAGE_KEY = 'android_strings_saved_xml_files_v1';

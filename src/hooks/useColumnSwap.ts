@@ -2,7 +2,7 @@
    only written from event handlers and never read while rendering. */
 import { flushSync } from 'react-dom';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { getStoredItem, setStoredItem } from '../utils/storage';
+import { getStoredItem, setStoredItem } from '../utils/storage/storage';
 
 type Position = 'top' | 'bottom';
 

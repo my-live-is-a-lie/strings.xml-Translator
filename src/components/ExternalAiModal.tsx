@@ -1,11 +1,11 @@
 import { getActiveSourceLang } from '../utils/translation/translator';
 import { sourceLangName } from '../shared/sourceLang';
 import { ChevronDown } from 'lucide-react';
-import { saveFile } from '../utils/saveFile';
+import { saveFile } from '../utils/storage/saveFile';
 import React, { useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ResourceItem } from '../types';
-import { copyTextToClipboard } from '../utils/storage';
+import { copyTextToClipboard } from '../utils/storage/storage';
 import { useDialog } from '../utils/editor/useDialog';
 import {
   Checked,

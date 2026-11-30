@@ -1,4 +1,4 @@
-import { saveFile } from '../saveFile';
+import { saveFile } from '../storage/saveFile';
 import { ResourceItem, TranslationProject } from '../../types';
 import { normalizePluralsForLanguage } from '../xmlParser';
 import { generateAndroidXml, defaultExportOptions } from '../xml/xmlExporter';

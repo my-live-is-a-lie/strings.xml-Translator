@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { getStoredItem, setStoredItem } from '../utils/storage';
+import { getStoredItem, setStoredItem } from '../utils/storage/storage';
 import { ALL_STRINGS as UI_STRINGS } from './allStrings';
 
 export type CustomLanguage = { code: string; label: string; rtl: boolean; strings: Record<string, string> };

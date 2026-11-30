@@ -7,8 +7,8 @@ import { act, createElement, type MouseEvent as ReactMouseEvent, type PointerEve
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useColumnSwap } from './useColumnSwap';
-import { getStoredItem } from '../utils/storage';
-import * as storage from '../utils/storage';
+import { getStoredItem } from '../utils/storage/storage';
+import * as storage from '../utils/storage/storage';
 
 // React's act() needs the test-environment flag when rendering outside a runner setup.
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;

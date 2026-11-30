@@ -1,7 +1,7 @@
 // Translation core: source-language state, provider config and storage, retry and segment syntax protection.
 import { sanitizeDeeplOptions, type DeeplOptions } from '../../shared/deeplOptions';
 import { debugIgnored } from '../debug';
-import { getStoredItem, setStoredItem, removeStoredItem, getSecret, setSecret, deleteSecret, isSecretVaultReady } from '../storage';
+import { getStoredItem, setStoredItem, removeStoredItem, getSecret, setSecret, deleteSecret, isSecretVaultReady } from '../storage/storage';
 import { fetchWithTimeout } from '../../shared/translateCore';
 import { directTestProviderApiKey } from './directProviders';
 import { type ProviderKeyKind } from '../../shared/providerErrors';

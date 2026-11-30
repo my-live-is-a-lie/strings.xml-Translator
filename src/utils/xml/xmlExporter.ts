@@ -1,4 +1,4 @@
-import { saveFile } from '../saveFile';
+import { saveFile } from '../storage/saveFile';
 import {
   ResourceItem,
   SingleStringItem,
