@@ -445,6 +445,39 @@ export function migrateCustomProviderKeys(): void {
   }
 }
 
+/**
+ * Google shuts down gemini-2.5-pro and gemini-2.5-flash on Dec 1, 2026 and silently routes calls to
+ * these models (billed at their rates). Saved pins are moved to the same models up front, so the
+ * pin shows what actually runs. gemini-2.5-flash-lite is not retired and is left alone.
+ * Sources: ai.google.dev/gemini-api/docs/deprecations
+ */
+const RETIRED_GEMINI_MODELS: Record<string, { model: string; levels: string[] }> = {
+  'gemini-2.5-pro': { model: 'gemini-3.8-flash', levels: ['low', 'medium', 'high'] },
+  'gemini-2.5-flash': { model: 'gemini-3.5-flash-lite', levels: ['minimal', 'low', 'medium', 'high'] },
+};
+
+/** Pure: returns the provider moved off a retired Gemini model, or the same object when nothing applies. */
+export function migrateRetiredGeminiModel(p: TranslationProviderConfig): TranslationProviderConfig {
+  if (p.type !== 'gemini' || typeof p.model !== 'string') return p;
+  const name = p.model.trim().replace(/^models\//i, '').toLowerCase();
+  const target = RETIRED_GEMINI_MODELS[name];
+  if (!target) return p;
+  // The new model can reject a saved strength (3.8 has no 'minimal'); back to the model default then.
+  const level = p.thinkingLevel && !target.levels.includes(p.thinkingLevel) ? undefined : p.thinkingLevel;
+  return { ...p, model: target.model, thinkingLevel: level };
+}
+
+/** Moves saved Gemini pins off retired models. Runs after storage is ready; safe to repeat. */
+export function migrateRetiredGeminiModels(): void {
+  try {
+    const list = getCustomProviders();
+    const next = list.map(migrateRetiredGeminiModel);
+    if (next.some((p, i) => p !== list[i])) saveCustomProviders(next);
+  } catch (e) {
+    console.error('Failed to migrate retired Gemini models:', e);
+  }
+}
+
 // Legacy: Gemini used to be a built-in provider whose key lived in its own storage slot.
 // It is now a regular custom provider (type 'gemini') added from "Add API key".
 // Any key saved the old way is migrated once into a custom provider.
