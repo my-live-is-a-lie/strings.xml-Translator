@@ -5,7 +5,7 @@ import {
   ProviderEngineType,
   ProviderTestResult,
   updateCustomProvider,
-} from '../../utils/translator';
+} from '../../utils/translation/translator';
 import { useT } from '../../i18n/i18n';
 import { readClipboardText } from '../SecretField';
 import { textDirection } from '../../utils/editor/direction';

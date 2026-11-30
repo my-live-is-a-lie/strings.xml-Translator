@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { noTranslationNeeded } from './noTranslationNeeded';
 import { ANDROID_LOCALIZATION_DICTIONARY } from '../glossary';
 import { validatePlaceholders } from './placeholderCheck';
-import { clearTranslationCache, prewarmProviderBatch, saveCustomProviders, setActiveProviderId, suggestTranslation } from '../translator';
+import { clearTranslationCache, prewarmProviderBatch, saveCustomProviders, setActiveProviderId, suggestTranslation } from '../translation/translator';
 
 describe('noTranslationNeeded', () => {
   it.each([

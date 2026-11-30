@@ -1,10 +1,10 @@
-import { sanitizeDeeplOptions } from '../shared/deeplOptions';
-import { toStoredText } from './newlines';
-import { ResourceItem, SingleStringItem, PluralStringItem, ArrayStringItem } from '../types';
-import { normalizePluralsForLanguage } from './xmlParser';
+import { sanitizeDeeplOptions } from '../../shared/deeplOptions';
+import { toStoredText } from '../newlines';
+import { ResourceItem, SingleStringItem, PluralStringItem, ArrayStringItem } from '../../types';
+import { normalizePluralsForLanguage } from '../xmlParser';
 import { recordUsage } from './usageMeter';
-import { fetchWithTimeout } from '../shared/translateCore';
-import { hasMultilineIcuBlock, validatePlaceholders } from './qa/placeholderCheck';
+import { fetchWithTimeout } from '../../shared/translateCore';
+import { hasMultilineIcuBlock, validatePlaceholders } from '../qa/placeholderCheck';
 import { API_BASE, SuggestionResult, TranslationEngine, activeSourceLang, getActiveProvider, directProvidersAvailable, logFallback, serverProvidersAvailable, stripMetadataLabels } from './translatorCore';
 import { cacheKeyFor, cacheSegmentResult, cachedSegmentLookup } from './translatorCache';
 import { glossaryMatch, isEchoReply, normalizeEngineReply, translateSingleSegment } from './translatorEngines';
@@ -12,7 +12,7 @@ import { GEMINI_BATCH_MAX_CHARS, GEMINI_BATCH_MAX_TEXTS, geminiTranslateBatch } 
 import { BATCH_MAX_CHARS, BATCH_MAX_TEXTS, POLLUTED_RESULT, runBatchGroups, selectBatchable, splitIntoBatches } from './batchCore';
 import { OPENAI_BATCH_TIMEOUT_MS, openAiTranslateBatch } from './openAiBatch';
 import { nativeFetch } from './nativeHttp';
-import { GeminiHttpError } from '../shared/providerErrors';
+import { GeminiHttpError } from '../../shared/providerErrors';
 import { clearProviderRuntimeErrorOnSuccess, recordModelRuntimeSuccess, reportProviderKeyProblem } from './providerModels';
 // Public surface of the translation engine. The implementation lives in translatorCore, translatorCache and translatorEngines.
 export { LARA_INSTRUCTION_MAX_WORDS, addCustomProvider, getActiveProviderId, getActiveSourceLang, getAllTranslationProviders, getAutoTranslateEnabled, getCustomProviders, isRetryableError, migrateCustomProviderKeys, parseLaraInstructions, removeCustomProvider, saveCustomProviders, setActiveProviderId, setActiveSourceLang, setAutoTranslateEnabled, testProviderApiKey, updateCustomProvider, withRetry, withTranslationProvider } from './translatorCore';

@@ -8,7 +8,7 @@
 // - Models are tried one after another, never raced: a slow batch must not be sent (and billed) twice.
 // - Every returned text is checked on its own. A bad or missing one comes back as null, so the
 //   caller sends just that string down the normal path; one bad text never drops the others.
-import { debugIgnored } from './debug';
+import { debugIgnored } from '../debug';
 import {
   BATCH_MAX_CHARS,
   BATCH_MAX_TEXTS,
@@ -21,7 +21,7 @@ import {
   selectBatchable,
   splitIntoBatches,
 } from './batchCore';
-import { fetchWithTimeout } from '../shared/translateCore';
+import { fetchWithTimeout } from '../../shared/translateCore';
 import {
   classifyGeminiKeyProblem,
   GeminiHttpError,
@@ -29,7 +29,7 @@ import {
   isModelUnavailableMessage,
   isTransientProviderError,
   parseModelQuotaKind,
-} from '../shared/providerErrors';
+} from '../../shared/providerErrors';
 import { GEMINI_MODEL_CANDIDATES, GeminiNoModelError, geminiThinkingConfig } from './geminiDirect';
 
 // Same names as before, so callers and tests keep working.

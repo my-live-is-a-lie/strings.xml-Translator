@@ -8,7 +8,7 @@ import {
   reportModelDefiniteFailure,
   reportProviderKeyProblem,
 } from './providerModels';
-import { getStoredItem, removeStoredItem, setStoredItem } from './storage';
+import { getStoredItem, removeStoredItem, setStoredItem } from '../storage';
 
 const ok = () =>
   new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: 'Hi' }] } }] }), {

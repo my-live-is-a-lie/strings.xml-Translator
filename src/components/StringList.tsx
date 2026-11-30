@@ -15,7 +15,7 @@ import {
   ChevronDown,
 } from 'lucide-react';
 import { ResourceItem, FilterStatus, SourceFilter } from '../types';
-import { bulkTranslateItems, withTranslationProvider } from '../utils/translator';
+import { bulkTranslateItems, withTranslationProvider } from '../utils/translation/translator';
 import { BulkProviderModal, EXTERNAL_AI_PROVIDER_ID } from './BulkProviderModal';
 import { ExternalAiModal } from './ExternalAiModal';
 import { filterProjectItems } from '../utils/xml/xmlExporter';

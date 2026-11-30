@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { GeminiHttpError } from '../shared/providerErrors';
+import { GeminiHttpError } from '../../shared/providerErrors';
 import {
   GEMINI_BATCH_DEFAULT_MODELS,
   GEMINI_BATCH_MAX_CHARS,

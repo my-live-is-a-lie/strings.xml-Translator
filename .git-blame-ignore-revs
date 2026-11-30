@@ -11,3 +11,5 @@
 bf6cc41de5d077f3d4b65905e6756290400e777c
 # Stage 3, PR 5: QA check files moved into utils/qa
 ffbdd2e80da905eea161e151ca00d5833dae95be
+# Stage 3, PR 6: translation engine files moved into utils/translation
+b3037423ecf7d790518b0a817eec37afe7d4e448

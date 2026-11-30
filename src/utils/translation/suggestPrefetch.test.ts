@@ -19,7 +19,7 @@ import {
   setActiveSourceLang,
 } from './translator';
 import { cacheKeyFor, cachedSegmentLookup } from './translatorCache';
-import type { ResourceItem } from '../types';
+import type { ResourceItem } from '../../types';
 
 const words = (n: number, from = 0) => Array.from({ length: n }, (_, i) => `Word${String.fromCharCode(97 + ((from + i) % 26))}${from + i}`);
 let calls: string[][];

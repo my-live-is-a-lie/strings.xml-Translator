@@ -1,4 +1,4 @@
-import type { ProviderTestResult } from '../../utils/translator';
+import type { ProviderTestResult } from '../../utils/translation/translator';
 import { errorKindToUiKey } from './errorKindText';
 
 type Translate = (key: string, ...args: string[]) => string;

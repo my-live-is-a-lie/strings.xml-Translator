@@ -1,6 +1,6 @@
 // One OpenAI request for a whole group of plain strings. The browser app (no server) and the server both
 // use it; each passes its own way to send the HTTP request, everything else is shared.
-import { OPENAI_MODEL, SYSTEM_INSTRUCTION, providerHttpError } from '../shared/translateCore';
+import { OPENAI_MODEL, SYSTEM_INSTRUCTION, providerHttpError } from '../../shared/translateCore';
 import { BatchFormatError, acceptBatchText, buildBatchPrompt, parseBatchReply } from './batchCore';
 
 export const OPENAI_BATCH_TIMEOUT_MS = 25000;

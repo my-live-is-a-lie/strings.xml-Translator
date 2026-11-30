@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { testErrorText } from './testErrorText';
-import type { ProviderTestResult } from '../../utils/translator';
+import type { ProviderTestResult } from '../../utils/translation/translator';
 
 const t = (key: string) => `<${key}>`;
 const fail = (extra: Partial<ProviderTestResult>) => ({ success: false, ...extra }) as ProviderTestResult;

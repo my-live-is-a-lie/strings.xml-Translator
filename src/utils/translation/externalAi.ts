@@ -1,7 +1,7 @@
-import { ArrayStringItem, PluralStringItem, ResourceItem, SingleStringItem } from '../types';
-import { normalizePluralsForLanguage } from './xmlParser';
-import { validatePlaceholders } from './qa/placeholderCheck';
-import { toStoredText } from './newlines';
+import { ArrayStringItem, PluralStringItem, ResourceItem, SingleStringItem } from '../../types';
+import { normalizePluralsForLanguage } from '../xmlParser';
+import { validatePlaceholders } from '../qa/placeholderCheck';
+import { toStoredText } from '../newlines';
 
 // "External AI" flow: the strings are exported as JSON (+ a ready prompt), the user runs them through any AI app
 // (ChatGPT, Gemini, Claude...), pastes or uploads the reply, and it is validated before anything is applied.

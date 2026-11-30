@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
-import { testGeminiKeyDirect, looksLikeGeminiKey } from '../../utils/geminiDirect';
-import { testProviderApiKey, type ProviderTestResult } from '../../utils/translator';
+import { testGeminiKeyDirect, looksLikeGeminiKey } from '../../utils/translation/geminiDirect';
+import { testProviderApiKey, type ProviderTestResult } from '../../utils/translation/translator';
 
 type Inflight = { controller: AbortController; cancelled: boolean };
 

@@ -7,8 +7,8 @@ import {
   probeGeminiModel,
   sweepProbeGeminiModel,
 } from './geminiDirect';
-import type { ModelQuotaKind, ProviderKeyKind } from '../shared/providerErrors';
-import { getStoredItem, removeStoredItem, setStoredItem } from './storage';
+import type { ModelQuotaKind, ProviderKeyKind } from '../../shared/providerErrors';
+import { getStoredItem, removeStoredItem, setStoredItem } from '../storage';
 
 /**
  * Static fallback for the picker when the list endpoint fails. `thinking: true` keeps the

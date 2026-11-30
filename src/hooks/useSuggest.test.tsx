@@ -3,16 +3,16 @@ import { act, createElement, useEffect } from 'react';
 import { createRoot, Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ArrayStringItem, PluralStringItem, ResourceItem, SingleStringItem } from '../types';
-import { suggestTranslation } from '../utils/translator';
-import { prefetchUpcoming } from '../utils/suggestPrefetch';
+import { suggestTranslation } from '../utils/translation/translator';
+import { prefetchUpcoming } from '../utils/translation/suggestPrefetch';
 import { useSuggest } from './useSuggest';
 
-vi.mock('../utils/suggestPrefetch', () => ({ prefetchUpcoming: vi.fn(async () => {}) }));
+vi.mock('../utils/translation/suggestPrefetch', () => ({ prefetchUpcoming: vi.fn(async () => {}) }));
 const mockPrefetch = vi.mocked(prefetchUpcoming);
 let upcoming: (() => string[]) | undefined;
 
-vi.mock('../utils/translator', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../utils/translator')>();
+vi.mock('../utils/translation/translator', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../utils/translation/translator')>();
   return { ...actual, suggestTranslation: vi.fn() };
 });
 

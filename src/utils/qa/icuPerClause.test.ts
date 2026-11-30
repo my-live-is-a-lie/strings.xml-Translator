@@ -7,7 +7,7 @@ import {
   setActiveProviderId,
   suggestTranslation,
   suggestionRejectedForIcu,
-} from '../translator';
+} from '../translation/translator';
 import { validatePlaceholders } from './placeholderCheck';
 import { countLineBreaks } from '../newlines';
 import type { SingleStringItem } from '../../types';
@@ -376,7 +376,7 @@ describe('a no-break space of the source survives an engine that drops it', () =
 describe('versions of the translation cache older than this build are removed', () => {
   it('removes the v1 entries on first use of the cache once storage is initialized', async () => {
     vi.resetModules();
-    const mod = await import('../translator');
+    const mod = await import('../translation/translator');
     const storage = await import('../storage');
     await storage.initStorage();
     window.localStorage.setItem('translation_cache_v1', '[["old","x"]]');
@@ -387,7 +387,7 @@ describe('versions of the translation cache older than this build are removed', 
 
   it('does not give up when the cache is used before storage is initialized', async () => {
     vi.resetModules();
-    const mod = await import('../translator');
+    const mod = await import('../translation/translator');
     const storage = await import('../storage');
     window.localStorage.setItem('translation_cache_v1', '[["old","x"]]');
     routeMock({ 'Hello world': 'مرحبا بالعالم', 'Good morning': 'صباح الخير' }, []);
@@ -404,7 +404,7 @@ describe('the saved translation cache is read once storage is initialized', () =
     window.localStorage.removeItem('translation_cache_v2');
     // Session 1 saves "Good morning".
     vi.resetModules();
-    let mod = await import('../translator');
+    let mod = await import('../translation/translator');
     let storage = await import('../storage');
     await storage.initStorage();
     routeMock({ 'Good morning': 'صباح الخير' }, []);
@@ -413,7 +413,7 @@ describe('the saved translation cache is read once storage is initialized', () =
 
     // Session 2 translates "Hello world" BEFORE storage is initialized, then initializes.
     vi.resetModules();
-    mod = await import('../translator');
+    mod = await import('../translation/translator');
     storage = await import('../storage');
     const seen: string[] = [];
     routeMock({ 'Hello world': 'مرحبا بالعالم', 'Good morning': 'صباح الخير' }, seen);
