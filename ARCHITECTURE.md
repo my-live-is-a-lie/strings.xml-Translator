@@ -75,7 +75,8 @@ Rules:
   - `ui` → root, `storage`
   - `xml` → root, `qa`, `storage`
 
-  There is no cycle. A new import must not create one: `npm run check:cycles` checks files, so also check that a new import between folders follows the list above.
+  There is no cycle. This list is a snapshot of the code today: when you add an import between two folders, update it. `npm run check:cycles` checks files, not folders, so check the folder direction yourself.
+- **`xmlParser.ts` stays in the root on purpose.** `xml`, `qa`, `language`, `editor` and `translation` all import it. Moving it into `xml/` would make `xml` and `qa` import each other (`xml/xmlRepair.ts` uses `qa/placeholderCheck.ts`, and `placeholderCheck.ts` uses `xmlParser.ts`), which is a folder cycle.
 - **Tests sit next to the file they test**, with the name `name.test.ts`. A test that covers several files lives in the folder of its main subject.
 
 ## Where do new files go?
