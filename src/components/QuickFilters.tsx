@@ -9,7 +9,7 @@ import {
   toggleQuickFilter,
   toggleQuickFilterBar,
   useQuickFilters,
-} from '../utils/quickFilters';
+} from '../utils/qa/quickFilters';
 import { useT } from '../i18n/i18n';
 
 const LABELS: Record<QuickFilterId, { ar: string; en: string }> = {

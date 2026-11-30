@@ -2,7 +2,7 @@ import { SourceChangeBadge } from './SourceChangeDiff';
 import React, { useState } from 'react';
 import { AlertCircle, CheckSquare, RotateCcw, ShieldAlert, Sparkles, Square } from 'lucide-react';
 import { ResourceItem } from '../types';
-import { ItemQaResult } from '../utils/placeholderCheck';
+import { ItemQaResult } from '../utils/qa/placeholderCheck';
 import { engineLabel } from '../utils/translator';
 import { useT } from '../i18n/i18n';
 import { breakAfterUnderscores } from './keyBreaks';

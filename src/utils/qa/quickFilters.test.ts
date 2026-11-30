@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { availableTypeFilters, applyQuickFilters } from './quickFilters';
-import { ResourceItem } from '../types';
+import { ResourceItem } from '../../types';
 
 const s = (id: string) => ({ id, name: id, type: 'string', source: 'a', target: '', status: 'untranslated', order: 0 }) as ResourceItem;
 const p = (id: string) => ({ id, name: id, type: 'plural', quantities: [], status: 'untranslated', order: 0 }) as unknown as ResourceItem;

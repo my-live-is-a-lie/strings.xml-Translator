@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { parseAndroidXml } from './xmlParser';
 import { generateAndroidXml, defaultExportOptions } from './xml/xmlExporter';
-import { getItemQaIssues, validatePlaceholders } from './placeholderCheck';
+import { getItemQaIssues, validatePlaceholders } from './qa/placeholderCheck';
 import type { ResourceItem } from '../types';
 
 // A realistic strings.xml full of edge cases: CDATA + HTML, \" \' \n escapes, %1$s placeholders in any order,

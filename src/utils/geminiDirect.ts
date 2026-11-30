@@ -5,7 +5,7 @@ import type { ProviderTestResult } from './translator';
 import { sourceLangName } from '../shared/sourceLang';
 import { SHORT_INSTRUCTION, SYSTEM_INSTRUCTION, fetchWithTimeout } from '../shared/translateCore';
 import { acceptBatchText, isBatchSafe } from './batchCore';
-import { validatePlaceholders } from './placeholderCheck';
+import { validatePlaceholders } from './qa/placeholderCheck';
 import {
   classifyGeminiKeyProblem,
   GeminiHttpError,

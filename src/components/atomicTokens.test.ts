@@ -139,7 +139,7 @@ describe('typing inside a token', () => {
   });
 });
 
-import { hasUnterminatedIcuQuote } from '../utils/placeholderCheck';
+import { hasUnterminatedIcuQuote } from '../utils/qa/placeholderCheck';
 
 describe('hasUnterminatedIcuQuote', () => {
   it('accepts balanced ICU quoting', () => {

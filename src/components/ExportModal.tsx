@@ -4,7 +4,7 @@ import { X, Download, Share2, Copy, Check, Sliders, Filter, ShieldAlert, Chevron
 import { useDialog } from '../utils/editor/useDialog';
 import { FilterStatus, SourceFilter, TranslationProject } from '../types';
 import { copyTextToClipboard } from '../utils/storage';
-import { analyzeProjectQa } from '../utils/placeholderCheck';
+import { analyzeProjectQa } from '../utils/qa/placeholderCheck';
 import {
   generateAndroidXml,
   ExportOptions,

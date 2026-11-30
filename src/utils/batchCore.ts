@@ -2,8 +2,8 @@
 // grouped, how the JSON reply is read and which reply texts are accepted. Used by the Gemini batch in the
 // browser and by the OpenAI batch on the server, so both apply the same rules.
 import { sourceLangName } from '../shared/sourceLang';
-import { noTranslationNeeded } from './noTranslationNeeded';
-import { validatePlaceholders } from './placeholderCheck';
+import { noTranslationNeeded } from './qa/noTranslationNeeded';
+import { validatePlaceholders } from './qa/placeholderCheck';
 
 export const BATCH_MAX_TEXTS = 25;
 export const BATCH_MAX_CHARS = 5000;

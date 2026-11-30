@@ -1,4 +1,4 @@
-import type { ResourceItem } from '../types';
+import type { ResourceItem } from '../../types';
 import { describe, expect, it } from 'vitest';
 import {
   analyzeProjectQa,
@@ -15,7 +15,7 @@ import {
   usesHashWithoutClauseNumber,
   validatePlaceholders,
 } from './placeholderCheck';
-import { SingleStringItem } from '../types';
+import { SingleStringItem } from '../../types';
 
 // A complete fixture: no `as` cast, so TypeScript checks every required field.
 function makeItem(source: string, target: string, name = 'test_string'): SingleStringItem {

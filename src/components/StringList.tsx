@@ -19,11 +19,11 @@ import { bulkTranslateItems, withTranslationProvider } from '../utils/translator
 import { BulkProviderModal, EXTERNAL_AI_PROVIDER_ID } from './BulkProviderModal';
 import { ExternalAiModal } from './ExternalAiModal';
 import { filterProjectItems } from '../utils/xml/xmlExporter';
-import { analyzeProjectQa } from '../utils/placeholderCheck';
+import { analyzeProjectQa } from '../utils/qa/placeholderCheck';
 import { scrollItemIntoView } from '../utils/editor/scrollToItem';
 import { StringListRow } from './StringListRow';
 import { QuickFilterButton, QuickFilterBar } from './QuickFilters';
-import { applyQuickSnapshot, clearAllQuickFilters, toggleQuickFilter, useQuickFilters, QuickFilterId } from '../utils/quickFilters';
+import { applyQuickSnapshot, clearAllQuickFilters, toggleQuickFilter, useQuickFilters, QuickFilterId } from '../utils/qa/quickFilters';
 import { useT } from '../i18n/i18n';
 
 interface StringListProps {

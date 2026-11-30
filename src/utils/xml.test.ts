@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 import { parseAndroidXml } from './xmlParser';
-import { validatePlaceholders } from './placeholderCheck';
+import { validatePlaceholders } from './qa/placeholderCheck';
 import { hasItemsChanged } from './filesStorage';
 import type { ResourceItem } from '../types';
 

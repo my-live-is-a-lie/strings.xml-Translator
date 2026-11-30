@@ -13,7 +13,7 @@ import { HighlightedTextarea } from './HighlightedTextarea';
 import { getArabicLanguageName, getLanguageOption } from '../utils/language/languages';
 import { normalizePluralsForLanguage } from '../utils/xmlParser';
 import { getPluralExamples } from '../utils/pluralCategories';
-import { fixItemEndings } from '../utils/endPunctuation';
+import { fixItemEndings } from '../utils/qa/endPunctuation';
 import { fixItemSyntax, FixNote } from '../utils/xml/syntaxFix';
 import { debugIgnored } from '../utils/debug';
 import { autoCloseOnDoubleSpace } from '../utils/editor/autoCloseBracket';
@@ -35,7 +35,7 @@ import {
   getLineBreakIssues,
   itemUsesHashWithoutClauseNumber,
   QaIssue,
-} from '../utils/placeholderCheck';
+} from '../utils/qa/placeholderCheck';
 import {
   toEditorItem,
   toStoredItem,

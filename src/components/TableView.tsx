@@ -9,7 +9,7 @@ import { sourceLangLabel } from '../shared/sourceLang';
 import { BulkProviderModal, EXTERNAL_AI_PROVIDER_ID } from './BulkProviderModal';
 import { ExternalAiModal } from './ExternalAiModal';
 import { filterProjectItems } from '../utils/xml/xmlExporter';
-import { applyQuickSnapshot, clearAllQuickFilters, toggleQuickFilter, useQuickFilters, QuickFilterId } from '../utils/quickFilters';
+import { applyQuickSnapshot, clearAllQuickFilters, toggleQuickFilter, useQuickFilters, QuickFilterId } from '../utils/qa/quickFilters';
 import { getLanguageOption } from '../utils/language/languages';
 import { useT } from '../i18n/i18n';
 
