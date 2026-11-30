@@ -15,9 +15,9 @@ import {
   RESOURCE_TAG_BY_TYPE,
 } from '../utils/xmlRepair';
 import { TranslationProject } from '../types';
-import { getArabicLanguageName } from '../utils/languages';
-import { detectSourceLanguage, type SourceDetection } from '../utils/sourceLanguage';
-import { suggestedProjectName } from '../utils/multiLang';
+import { getArabicLanguageName } from '../utils/language/languages';
+import { detectSourceLanguage, type SourceDetection } from '../utils/language/sourceLanguage';
+import { suggestedProjectName } from '../utils/language/multiLang';
 import { useT, tg } from '../i18n/i18n';
 
 type Translate = (key: string, ...args: unknown[]) => string;

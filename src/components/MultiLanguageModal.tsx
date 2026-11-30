@@ -1,10 +1,10 @@
 import React, { useRef, useState } from 'react';
 import { Check, Loader2, X } from 'lucide-react';
 import { ResourceItem, TranslationProject } from '../types';
-import { SUPPORTED_LANGUAGES, getArabicLanguageName } from '../utils/languages';
+import { SUPPORTED_LANGUAGES, getArabicLanguageName } from '../utils/language/languages';
 import { bulkTranslateItems, getActiveProviderId, getAllTranslationProviders, withTranslationProvider } from '../utils/translator';
 import { getProviderDisplayName } from './ProvidersPanel';
-import { blankItems, downloadZip, itemsForLanguage, needsTranslation, safeFileBase, valuesDirFor, xmlForLanguage } from '../utils/multiLang';
+import { blankItems, downloadZip, itemsForLanguage, needsTranslation, safeFileBase, valuesDirFor, xmlForLanguage } from '../utils/language/multiLang';
 import { useDialog } from '../utils/useDialog';
 import { useT } from '../i18n/i18n';
 

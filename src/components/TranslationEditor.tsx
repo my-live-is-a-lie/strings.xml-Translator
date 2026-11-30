@@ -10,7 +10,7 @@ import { EditorNavFooter } from './EditorNavFooter';
 import { DemoBanner } from './DemoBanner';
 import { LanguageSelectorModal } from './LanguageSelectorModal';
 import { HighlightedTextarea } from './HighlightedTextarea';
-import { getArabicLanguageName, getLanguageOption } from '../utils/languages';
+import { getArabicLanguageName, getLanguageOption } from '../utils/language/languages';
 import { normalizePluralsForLanguage } from '../utils/xmlParser';
 import { getPluralExamples } from '../utils/pluralCategories';
 import { fixItemEndings } from '../utils/endPunctuation';

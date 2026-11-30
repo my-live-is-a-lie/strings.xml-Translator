@@ -1,5 +1,5 @@
-import { normalizeSourceLang } from '../shared/sourceLang';
-import type { ResourceItem } from '../types';
+import { normalizeSourceLang } from '../../shared/sourceLang';
+import type { ResourceItem } from '../../types';
 
 export interface SourceDetection {
   code: string;

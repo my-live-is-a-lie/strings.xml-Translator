@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from 'vitest';
-import { getStoredItem, setStoredItem } from './storage';
+import { getStoredItem, setStoredItem } from '../storage';
 import { getCustomTargetLocales, getLanguageOption, normalizeLocaleCode, saveCustomTargetLocales, SUPPORTED_LANGUAGES } from './languages';
 const KEY = 'translator_custom_target_locales_v1';
 beforeEach(() => setStoredItem(KEY, '[]'));

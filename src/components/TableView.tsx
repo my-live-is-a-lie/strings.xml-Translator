@@ -10,7 +10,7 @@ import { BulkProviderModal, EXTERNAL_AI_PROVIDER_ID } from './BulkProviderModal'
 import { ExternalAiModal } from './ExternalAiModal';
 import { filterProjectItems } from '../utils/xmlExporter';
 import { applyQuickSnapshot, clearAllQuickFilters, toggleQuickFilter, useQuickFilters, QuickFilterId } from '../utils/quickFilters';
-import { getLanguageOption } from '../utils/languages';
+import { getLanguageOption } from '../utils/language/languages';
 import { useT } from '../i18n/i18n';
 
 interface TableViewProps {

@@ -4,7 +4,7 @@ import { X, Search, Check, Plus, Pencil, Trash2 } from 'lucide-react';
 import {
   SUPPORTED_LANGUAGES, LanguageOption, getArabicLanguageName,
   getCustomTargetLocales, saveCustomTargetLocales, normalizeLocaleCode,
-} from '../utils/languages';
+} from '../utils/language/languages';
 import { useT } from '../i18n/i18n';
 
 interface LanguageSelectorModalProps {
