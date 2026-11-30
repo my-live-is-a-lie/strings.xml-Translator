@@ -22,8 +22,9 @@ const API_ROOT = 'https://generativelanguage.googleapis.com/v1beta';
 // name is trusted: the alias that always points at the current Flash model goes first, then pinned names,
 // and as a last resort the list of models the key can actually use is asked for.
 // Checked against a real free-tier key on Nov 29, 2026: the two Flash names exist but have no free quota,
-// the Flash-Lite pair answers, and gemini-2.5-flash is closed to new keys (keys that still have it get it
-// from the list of usable models below).
+// and the Flash-Lite pair answers. gemini-2.5-pro and gemini-2.5-flash are closed to new keys and shut
+// down on Dec 1, 2026 (Google routes them to gemini-3.8-flash and gemini-3.5-flash-lite); saved pins of
+// them are moved by migrateRetiredGeminiModels. gemini-2.5-flash-lite is not retired.
 export const GEMINI_MODEL_CANDIDATES = [
   'gemini-flash-latest',
   'gemini-3.8-flash',
