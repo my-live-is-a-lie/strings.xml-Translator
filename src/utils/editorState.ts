@@ -3,9 +3,9 @@
 import { ResourceItem, TranslationProject } from '../types';
 import { mergeTargetXml, normalizePluralsForLanguage } from './xmlParser';
 import { SAMPLE_TARGET_ARABIC_XML, SAMPLE_TARGET_SPANISH_XML } from './sampleData';
-import { getLanguageOption } from './languages';
+import { getLanguageOption } from './language/languages';
 import { applySourceUpdate } from './sourceDiff';
-import { blankItems } from './multiLang';
+import { blankItems } from './language/multiLang';
 
 export interface HistorySnapshot {
   items: ResourceItem[];

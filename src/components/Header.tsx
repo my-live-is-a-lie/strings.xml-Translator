@@ -3,7 +3,7 @@ import React, { useState, useEffect, useLayoutEffect, useRef, useMemo } from 're
 import { Archive, Upload, Download, Sparkles, Languages, Layers, LayoutList, Globe, FileDiff, Keyboard, ChevronDown, X, Palette, Contrast, Paintbrush, FolderOpen, TextCursorInput, SpellCheck } from 'lucide-react';
 import { TranslationProject } from '../types';
 
-import { getArabicLanguageName } from '../utils/languages';
+import { getArabicLanguageName } from '../utils/language/languages';
 import { getStoredItem, setStoredItem } from '../utils/storage';
 import { applyAppTheme, getInitialAppTheme, AppTheme } from '../utils/ui/theme';
 import { ProvidersPanel, getProviderDisplayName } from './ProvidersPanel';

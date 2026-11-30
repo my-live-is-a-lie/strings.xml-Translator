@@ -1,7 +1,7 @@
 /* eslint-disable react-hooks/refs -- the resize handlers come from useResizablePair, which only touches its gesture
    bookkeeping inside pointer events and callback refs, never while rendering. */
 import React from 'react';
-import { getArabicLanguageName, getLanguageOption } from '../utils/languages';
+import { getArabicLanguageName, getLanguageOption } from '../utils/language/languages';
 import { CheckCircle2, Globe, Sparkles, Trash2 } from 'lucide-react';
 import { useResizablePair } from '../hooks/useResizablePair';
 import { useColumnSwap } from '../hooks/useColumnSwap';

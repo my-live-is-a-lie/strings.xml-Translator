@@ -11,7 +11,7 @@ import {
   defaultExportOptions,
   filterProjectItems,
 } from '../utils/xmlExporter';
-import { exportZipName, makeZipBlob } from '../utils/multiLang';
+import { exportZipName, makeZipBlob } from '../utils/language/multiLang';
 import { saveToDevice, shareFile } from '../utils/saveFile';
 import { useT } from '../i18n/i18n';
 
