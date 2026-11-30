@@ -1,4 +1,4 @@
-import { ResourceItem } from '../types';
+import { ResourceItem } from '../../types';
 
 /** Display order: 0 = translated, 1 = untranslated, 2 = changed in the source / needs review. */
 export type OrderGroup = 0 | 1 | 2;

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { getIcuIncompleteIssues } from './placeholderCheck';
-import type { ResourceItem } from '../types';
+import type { ResourceItem } from '../../types';
 
 const SOURCE = '{count, plural, one {# message} other {# messages}}';
 

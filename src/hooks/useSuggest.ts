@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { ResourceItem, SingleStringItem, PluralStringItem } from '../types';
-import { emptyAddedIcuCategories, fillAddedIcuClauses, memoizeIcuRequests, prefetchAddedIcuClauses } from '../utils/icuSuggest';
+import { emptyAddedIcuCategories, fillAddedIcuClauses, memoizeIcuRequests, prefetchAddedIcuClauses } from '../utils/qa/icuSuggest';
 import { isFillableSuggestion, suggestTranslation, suggestionRejectedForIcu } from '../utils/translator';
 import { prefetchUpcoming } from '../utils/suggestPrefetch';
 import { normalizePluralsForLanguage } from '../utils/xmlParser';

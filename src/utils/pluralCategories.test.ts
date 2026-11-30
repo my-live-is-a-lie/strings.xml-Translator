@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { getCldrPluralCategories } from './pluralCategories';
 import { getPluralQuantitiesForLanguage, normalizePluralsForLanguage } from './xmlParser';
-import { adaptIcuModelToLocale, assembleIcuFields, getIcuFieldModel } from './placeholderCheck';
+import { adaptIcuModelToLocale, assembleIcuFields, getIcuFieldModel } from './qa/placeholderCheck';
 import type { PluralStringItem } from '../types';
 
 const AR_SOURCE = '{n, plural, zero {Z} one {O} two {T} few {F} many {M} other {X}}';

@@ -6,7 +6,7 @@ import { fetchWithTimeout } from '../shared/translateCore';
 import { directTestProviderApiKey } from './directProviders';
 import { type ProviderKeyKind } from '../shared/providerErrors';
 import { normalizeSourceLang } from '../shared/sourceLang';
-import { findClauseBodyOpens } from './placeholderCheck';
+import { findClauseBodyOpens } from './qa/placeholderCheck';
 
 /** Source language of the open project (base ISO code). Set by the app when a project opens or its source language changes. */
 export let activeSourceLang = 'en';

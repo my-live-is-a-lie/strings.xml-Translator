@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { clearTranslationCache, suggestTranslation } from './translator';
+import { clearTranslationCache, suggestTranslation } from '../translator';
 import { fillAddedIcuClauses } from './icuSuggest';
 
 /**

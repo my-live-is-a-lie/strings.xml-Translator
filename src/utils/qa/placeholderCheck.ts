@@ -1,7 +1,7 @@
-import { ResourceItem } from '../types';
-import { countLineBreaks, hasMidLineDoubleSpaces } from './newlines';
-import { normalizePluralsForLanguage } from './xmlParser';
-import { PLURAL_CATEGORY_ORDER, getCldrPluralCategories } from './pluralCategories';
+import { ResourceItem } from '../../types';
+import { countLineBreaks, hasMidLineDoubleSpaces } from '../newlines';
+import { normalizePluralsForLanguage } from '../xmlParser';
+import { PLURAL_CATEGORY_ORDER, getCldrPluralCategories } from '../pluralCategories';
 
 // ICU MessageFormat argument types that carry sub-message clauses in braces
 // (e.g. `{count, plural, one {...} other {...}}`). Other ICU types such as

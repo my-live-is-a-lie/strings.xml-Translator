@@ -31,7 +31,7 @@ import { SplitDivider } from './components/SplitDivider';
 import { useLandscapePhone, useHideStatusBar, useSplitState, useTextFieldFocused, useKeyboardCollapse, useSourceWindow } from './hooks/useLandscapeSplit';
 import { getPredictiveWordsEnabled, setPredictiveWordsEnabled } from './utils/editor/wordPredictor';
 import { getAutoCorrectEnabled, setAutoCorrectEnabled } from './utils/autoCorrectSetting';
-import { applyQuickSnapshot, resetQuickSnapshot, showOnlyNewStrings, useQuickFilters } from './utils/quickFilters';
+import { applyQuickSnapshot, resetQuickSnapshot, showOnlyNewStrings, useQuickFilters } from './utils/qa/quickFilters';
 import { TranslationProject, ResourceItem, FilterStatus, SourceFilter, StoredXmlFile } from './types';
 import { parseAndroidXml, mergeTargetXml, normalizePluralsForLanguage } from './utils/xmlParser';
 import { SUPPORTED_LANGUAGES } from './utils/language/languages';
@@ -39,7 +39,7 @@ import { SAMPLE_ANDROID_STRINGS_XML, SAMPLE_TARGET_ARABIC_XML } from './utils/xm
 import { saveCurrentProject, loadCurrentProject, getStoredItem, setStoredItem } from './utils/storage';
 import { getLastSelectedId, saveLastSelectedId } from './utils/editor/lastPosition';
 import { useMediaQuery } from './hooks/useMediaQuery';
-import { computeGroups, orderItems, startingId } from './utils/stringOrder';
+import { computeGroups, orderItems, startingId } from './utils/qa/stringOrder';
 import {
   getStoredFiles,
   saveStoredFiles,

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { parseAndroidXml } from '../xmlParser';
 import { generateAndroidXml, defaultExportOptions } from './xmlExporter';
 import { toEditorText, toStoredText } from '../newlines';
-import { getLineBreakIssues } from '../placeholderCheck';
+import { getLineBreakIssues } from '../qa/placeholderCheck';
 import type { ResourceItem } from '../../types';
 
 // Line breaks written in the three habits found in real files: a real line break before every \n (formatting),

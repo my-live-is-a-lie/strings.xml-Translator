@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { fixTargetEnding, fixItemEndings, sourceEnding } from './endPunctuation';
-import type { ResourceItem } from '../types';
+import type { ResourceItem } from '../../types';
 
 describe('fixTargetEnding (editor form)', () => {
   it('appends a missing final mark from the source', () => {

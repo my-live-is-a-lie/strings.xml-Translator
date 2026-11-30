@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { computeGroups, orderItems, startingId } from './stringOrder';
-import type { ResourceItem } from '../types';
+import type { ResourceItem } from '../../types';
 
 const mk = (id: string, status: string) => ({ id, status }) as unknown as ResourceItem;
 

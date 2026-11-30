@@ -13,7 +13,7 @@ import {
 } from '../shared/translateCore';
 import { abortable, nativeFetch } from './nativeHttp';
 import { recordUsage } from './usageMeter';
-import { validatePlaceholders } from './placeholderCheck';
+import { validatePlaceholders } from './qa/placeholderCheck';
 import { geminiTranslateDirect } from './geminiDirect';
 import { classifyLaraError, ProviderKeyError, type LaraKeyProblem } from '../shared/providerErrors';
 import { normalizeSourceLang, sourceLangName, deeplSourceCode, laraSourceCode } from '../shared/sourceLang';

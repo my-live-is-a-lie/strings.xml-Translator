@@ -1,6 +1,6 @@
 // Translation engine chain: free engines and provider calls for one segment, with reply normalization.
 import { sanitizeDeeplOptions } from '../shared/deeplOptions';
-import { noTranslationNeeded } from './noTranslationNeeded';
+import { noTranslationNeeded } from './qa/noTranslationNeeded';
 import { countLineBreaks } from './newlines';
 import { ANDROID_LOCALIZATION_DICTIONARY, CASE_INSENSITIVE_GLOSSARY, ARABIC_PLURAL_GLOSSARY } from './glossary';
 import { geminiTranslateDirect } from './geminiDirect';
@@ -9,7 +9,7 @@ import { clearProviderRuntimeErrorOnSuccess, recordModelRuntimeSuccess, reportMo
 import { fetchGoogleGtxRaw, fetchWithTimeout, providerHttpError } from '../shared/translateCore';
 import { directCallProviderWithKey } from './directProviders';
 import { GeminiHttpError, ProviderKeyError } from '../shared/providerErrors';
-import { splitIcuBlocks, validatePlaceholders } from './placeholderCheck';
+import { splitIcuBlocks, validatePlaceholders } from './qa/placeholderCheck';
 import { API_BASE, SuggestionResult, TranslationEngine, activeSourceLang, decodeHtmlEntities, directProvidersAvailable, getActiveProvider, laraExtrasFor, logFallback, protectSegmentSyntax, restoreSegmentSyntax, serverProvidersAvailable, stripMetadataLabels, toArabicIndicDigits, updateCustomProvider, withRetry } from './translatorCore';
 import { cacheKeyFor, cacheSegmentResult, cachedSegmentLookup } from './translatorCache';
 /** Outer whitespace of a segment and of a reply. `\s` already covers U+00A0 and U+FEFF. */

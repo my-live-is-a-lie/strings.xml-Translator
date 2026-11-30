@@ -13,7 +13,7 @@ import {
   providerHttpError,
   stripMetadataWrappers,
 } from '../src/shared/translateCore';
-import { validatePlaceholders } from '../src/utils/placeholderCheck';
+import { validatePlaceholders } from '../src/utils/qa/placeholderCheck';
 import {
   isBatchSafe,
   splitIntoBatches,

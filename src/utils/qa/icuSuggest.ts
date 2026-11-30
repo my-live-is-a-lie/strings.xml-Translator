@@ -1,6 +1,6 @@
 import { assembleIcuFields, getIcuFieldModel, setIcuClauseValue } from './placeholderCheck';
 import type { IcuBlockField, IcuField } from './placeholderCheck';
-import { ARABIC_PLURAL_GLOSSARY } from './glossary';
+import { ARABIC_PLURAL_GLOSSARY } from '../glossary';
 
 export type IcuQuantity = 'zero' | 'one' | 'two' | 'few' | 'many' | 'other';
 const NON_LATIN_TARGETS = new Set([

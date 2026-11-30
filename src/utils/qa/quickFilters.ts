@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { ResourceItem } from '../types';
+import { ResourceItem } from '../../types';
 
 export type QuickFilterId = 'new' | 'review' | 'untranslated' | 'translated' | 'ai' | 'manual' | 'plural' | 'array';
 export const QUICK_FILTER_IDS: readonly QuickFilterId[] = ['new', 'review', 'untranslated', 'translated', 'ai', 'manual', 'plural', 'array'];

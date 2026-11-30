@@ -1,6 +1,6 @@
 import { parseAndroidXml, ParsedXmlResult } from '../xmlParser';
-import { extractBraceTokens, hasUnterminatedIcuQuote } from '../placeholderCheck';
-import { findIcuFindings, IcuFinding } from '../icuSourceChecks';
+import { extractBraceTokens, hasUnterminatedIcuQuote } from '../qa/placeholderCheck';
+import { findIcuFindings, IcuFinding } from '../qa/icuSourceChecks';
 
 /**
  * The import-repair system (see issue #25): a pre-pass that runs before `parseAndroidXml` on a

@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Braces, ChevronDown, Code2, ShieldAlert, ShieldCheck } from 'lucide-react';
 import { TranslationProject } from '../types';
-import { analyzeProjectQa } from '../utils/placeholderCheck';
+import { analyzeProjectQa } from '../utils/qa/placeholderCheck';
 import { useT } from '../i18n/i18n';
 
 interface QaSectionProps {

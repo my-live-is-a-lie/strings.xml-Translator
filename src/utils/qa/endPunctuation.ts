@@ -1,5 +1,5 @@
-import type { ResourceItem } from '../types';
-import { toEditorText, toStoredText } from './newlines';
+import type { ResourceItem } from '../../types';
+import { toEditorText, toStoredText } from '../newlines';
 
 const END_RUN = /[.!?؟…。۔]+$/;
 

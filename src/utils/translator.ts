@@ -4,7 +4,7 @@ import { ResourceItem, SingleStringItem, PluralStringItem, ArrayStringItem } fro
 import { normalizePluralsForLanguage } from './xmlParser';
 import { recordUsage } from './usageMeter';
 import { fetchWithTimeout } from '../shared/translateCore';
-import { hasMultilineIcuBlock, validatePlaceholders } from './placeholderCheck';
+import { hasMultilineIcuBlock, validatePlaceholders } from './qa/placeholderCheck';
 import { API_BASE, SuggestionResult, TranslationEngine, activeSourceLang, getActiveProvider, directProvidersAvailable, logFallback, serverProvidersAvailable, stripMetadataLabels } from './translatorCore';
 import { cacheKeyFor, cacheSegmentResult, cachedSegmentLookup } from './translatorCache';
 import { glossaryMatch, isEchoReply, normalizeEngineReply, translateSingleSegment } from './translatorEngines';
