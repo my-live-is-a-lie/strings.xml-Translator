@@ -1,7 +1,7 @@
 import { sourceLangLabel } from '../shared/sourceLang';
 import React, { useState, useMemo } from 'react';
 import { X, Download, Share2, Copy, Check, Sliders, Filter, ShieldAlert, ChevronDown } from 'lucide-react';
-import { useDialog } from '../utils/useDialog';
+import { useDialog } from '../utils/editor/useDialog';
 import { FilterStatus, SourceFilter, TranslationProject } from '../types';
 import { copyTextToClipboard } from '../utils/storage';
 import { analyzeProjectQa } from '../utils/placeholderCheck';

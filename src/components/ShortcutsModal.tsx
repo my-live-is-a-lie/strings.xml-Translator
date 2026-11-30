@@ -1,6 +1,6 @@
 import React from 'react';
 import { Keyboard, X } from 'lucide-react';
-import { useDialog } from '../utils/useDialog';
+import { useDialog } from '../utils/editor/useDialog';
 import { useT } from '../i18n/i18n';
 
 interface ShortcutsModalProps {

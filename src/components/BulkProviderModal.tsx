@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { Sparkles } from 'lucide-react';
 import { getActiveProviderId, getAllTranslationProviders } from '../utils/translator';
 import { getProviderDisplayName } from './ProvidersPanel';
-import { useDialog } from '../utils/useDialog';
+import { useDialog } from '../utils/editor/useDialog';
 import { useT } from '../i18n/i18n';
 
 /** Not a real provider: opens the copy/paste (or file) flow through an external AI app. */

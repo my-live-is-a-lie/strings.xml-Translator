@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { dropPreviousSourceWhenSaved } from './editorState';
-import type { ResourceItem } from '../types';
+import type { ResourceItem } from '../../types';
 
 const mk = (o: Record<string, unknown>) => ({ id: 'a', name: 'a', type: 'string', source: 's', target: 't', ...o }) as unknown as ResourceItem;
 

@@ -1,4 +1,4 @@
-import { useDialog } from '../utils/useDialog';
+import { useDialog } from '../utils/editor/useDialog';
 import React, { useState, useMemo, useRef } from 'react';
 import { X, Search, Check, Plus, Pencil, Trash2 } from 'lucide-react';
 import {

@@ -5,7 +5,7 @@ import { SUPPORTED_LANGUAGES, getArabicLanguageName } from '../utils/language/la
 import { bulkTranslateItems, getActiveProviderId, getAllTranslationProviders, withTranslationProvider } from '../utils/translator';
 import { getProviderDisplayName } from './ProvidersPanel';
 import { blankItems, downloadZip, itemsForLanguage, needsTranslation, safeFileBase, valuesDirFor, xmlForLanguage } from '../utils/language/multiLang';
-import { useDialog } from '../utils/useDialog';
+import { useDialog } from '../utils/editor/useDialog';
 import { useT } from '../i18n/i18n';
 
 type LangStatus = { state: 'pending' | 'running' | 'done' | 'error'; done: number; total: number; message?: string };

@@ -1,6 +1,6 @@
 import { SourceChangeBadge } from './SourceChangeDiff';
 import React, { useState, useMemo, useRef, useEffect, useLayoutEffect } from 'react';
-import { scrollItemIntoView } from '../utils/scrollToItem';
+import { scrollItemIntoView } from '../utils/editor/scrollToItem';
 import { ResourceItem, FilterStatus, SourceFilter, SingleStringItem } from '../types';
 import { breakAfterUnderscores } from './keyBreaks';
 import { Search, X, CheckCircle2, AlertCircle, Check, Sparkles, CheckSquare, Square, Loader2, ChevronDown, ChevronUp, ArrowUpDown, ArrowUp } from 'lucide-react';

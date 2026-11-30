@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { isDocumentRtl } from '../utils/direction';
+import { isDocumentRtl } from '../utils/editor/direction';
 
 interface ShortcutHandlers {
   onUndo: () => void;

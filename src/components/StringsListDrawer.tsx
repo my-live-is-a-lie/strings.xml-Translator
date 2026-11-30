@@ -1,7 +1,7 @@
 import React, { useCallback, useRef, useState } from 'react';
 import { X, Search } from 'lucide-react';
 import { StringList } from './StringList';
-import { inlineSign } from '../utils/direction';
+import { inlineSign } from '../utils/editor/direction';
 import { ResourceItem, FilterStatus, SourceFilter } from '../types';
 import { useT } from '../i18n/i18n';
 

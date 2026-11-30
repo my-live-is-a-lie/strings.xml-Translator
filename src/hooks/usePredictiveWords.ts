@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { suggestTranslation } from '../utils/translator';
-import { currentPartial, extractWords, findSuggestion } from '../utils/wordPredictor';
+import { currentPartial, extractWords, findSuggestion } from '../utils/editor/wordPredictor';
 
 export interface PredictField {
   key: string;

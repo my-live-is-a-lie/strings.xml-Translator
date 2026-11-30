@@ -16,7 +16,7 @@ import { getPluralExamples } from '../utils/pluralCategories';
 import { fixItemEndings } from '../utils/endPunctuation';
 import { fixItemSyntax, FixNote } from '../utils/xml/syntaxFix';
 import { debugIgnored } from '../utils/debug';
-import { autoCloseOnDoubleSpace } from '../utils/autoCloseBracket';
+import { autoCloseOnDoubleSpace } from '../utils/editor/autoCloseBracket';
 import { usePredictiveWords, PredictField } from '../hooks/usePredictiveWords';
 import { useSuggest } from '../hooks/useSuggest';
 import {

@@ -1,4 +1,4 @@
-import { isRtlLanguageCode } from '../i18n/i18n';
+import { isRtlLanguageCode } from '../../i18n/i18n';
 export type AppLanguage = 'ar' | 'en';
 
 /** Languages whose UI should be laid out right-to-left. */

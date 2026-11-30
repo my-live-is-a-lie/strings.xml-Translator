@@ -2,7 +2,7 @@ import React from 'react';
 import { createPortal } from 'react-dom';
 import { Trash2, X } from 'lucide-react';
 import { TranslationProviderConfig } from '../../utils/translator';
-import { useDialog } from '../../utils/useDialog';
+import { useDialog } from '../../utils/editor/useDialog';
 import { useT } from '../../i18n/i18n';
 
 interface DeleteProviderDialogProps {

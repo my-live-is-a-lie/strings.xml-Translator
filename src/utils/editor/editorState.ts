@@ -1,11 +1,11 @@
 // Pure state transitions of the editor (project + undo history). Kept outside App so they can be tested
 // and App only wires them to React state.
-import { ResourceItem, TranslationProject } from '../types';
-import { mergeTargetXml, normalizePluralsForLanguage } from './xmlParser';
-import { SAMPLE_TARGET_ARABIC_XML, SAMPLE_TARGET_SPANISH_XML } from './xml/sampleData';
-import { getLanguageOption } from './language/languages';
-import { applySourceUpdate } from './xml/sourceDiff';
-import { blankItems } from './language/multiLang';
+import { ResourceItem, TranslationProject } from '../../types';
+import { mergeTargetXml, normalizePluralsForLanguage } from '../xmlParser';
+import { SAMPLE_TARGET_ARABIC_XML, SAMPLE_TARGET_SPANISH_XML } from '../xml/sampleData';
+import { getLanguageOption } from '../language/languages';
+import { applySourceUpdate } from '../xml/sourceDiff';
+import { blankItems } from '../language/multiLang';
 
 export interface HistorySnapshot {
   items: ResourceItem[];

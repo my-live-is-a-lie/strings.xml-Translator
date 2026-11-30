@@ -1,4 +1,4 @@
-import { useDialog } from '../utils/useDialog';
+import { useDialog } from '../utils/editor/useDialog';
 import React, { useState, useEffect } from 'react';
 import {
   X,

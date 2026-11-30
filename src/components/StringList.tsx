@@ -20,7 +20,7 @@ import { BulkProviderModal, EXTERNAL_AI_PROVIDER_ID } from './BulkProviderModal'
 import { ExternalAiModal } from './ExternalAiModal';
 import { filterProjectItems } from '../utils/xml/xmlExporter';
 import { analyzeProjectQa } from '../utils/placeholderCheck';
-import { scrollItemIntoView } from '../utils/scrollToItem';
+import { scrollItemIntoView } from '../utils/editor/scrollToItem';
 import { StringListRow } from './StringListRow';
 import { QuickFilterButton, QuickFilterBar } from './QuickFilters';
 import { applyQuickSnapshot, clearAllQuickFilters, toggleQuickFilter, useQuickFilters, QuickFilterId } from '../utils/quickFilters';

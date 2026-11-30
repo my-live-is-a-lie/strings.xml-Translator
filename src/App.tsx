@@ -3,7 +3,7 @@ import { upcomingUntranslatedSources } from './utils/suggestPrefetch';
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { Header } from './components/Header';
 import { applyAppTheme, getInitialAppTheme, AppTheme } from './utils/ui/theme';
-import { applyAppDirection } from './utils/direction';
+import { applyAppDirection } from './utils/editor/direction';
 import { StringList } from './components/StringList';
 import { StringsListDrawer } from './components/StringsListDrawer';
 import { TranslationEditor } from './components/TranslationEditor';
@@ -23,13 +23,13 @@ import {
   changeLanguage,
   saveLanguages,
   updateSource,
-} from './utils/editorState';
+} from './utils/editor/editorState';
 import { ExportModal } from './components/ExportModal';
 import { FilesModal } from './components/FilesModal';
 import { QuickFilterButton, QuickFilterBar } from './components/QuickFilters';
 import { SplitDivider } from './components/SplitDivider';
 import { useLandscapePhone, useHideStatusBar, useSplitState, useTextFieldFocused, useKeyboardCollapse, useSourceWindow } from './hooks/useLandscapeSplit';
-import { getPredictiveWordsEnabled, setPredictiveWordsEnabled } from './utils/wordPredictor';
+import { getPredictiveWordsEnabled, setPredictiveWordsEnabled } from './utils/editor/wordPredictor';
 import { getAutoCorrectEnabled, setAutoCorrectEnabled } from './utils/autoCorrectSetting';
 import { applyQuickSnapshot, resetQuickSnapshot, showOnlyNewStrings, useQuickFilters } from './utils/quickFilters';
 import { TranslationProject, ResourceItem, FilterStatus, SourceFilter, StoredXmlFile } from './types';
@@ -37,7 +37,7 @@ import { parseAndroidXml, mergeTargetXml, normalizePluralsForLanguage } from './
 import { SUPPORTED_LANGUAGES } from './utils/language/languages';
 import { SAMPLE_ANDROID_STRINGS_XML, SAMPLE_TARGET_ARABIC_XML } from './utils/xml/sampleData';
 import { saveCurrentProject, loadCurrentProject, getStoredItem, setStoredItem } from './utils/storage';
-import { getLastSelectedId, saveLastSelectedId } from './utils/lastPosition';
+import { getLastSelectedId, saveLastSelectedId } from './utils/editor/lastPosition';
 import { useMediaQuery } from './hooks/useMediaQuery';
 import { computeGroups, orderItems, startingId } from './utils/stringOrder';
 import {
