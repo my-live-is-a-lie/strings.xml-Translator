@@ -1,6 +1,6 @@
 import React from 'react';
 import { ResourceItem } from '../types';
-import { DiffSegment, diffWords } from '../utils/textDiff';
+import { DiffSegment, diffWords } from '../utils/xml/textDiff';
 import { useT } from '../i18n/i18n';
 
 function Segments({ segs }: { segs: DiffSegment[] }) {

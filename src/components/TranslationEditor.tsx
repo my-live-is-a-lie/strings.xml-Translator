@@ -14,7 +14,7 @@ import { getArabicLanguageName, getLanguageOption } from '../utils/language/lang
 import { normalizePluralsForLanguage } from '../utils/xmlParser';
 import { getPluralExamples } from '../utils/pluralCategories';
 import { fixItemEndings } from '../utils/endPunctuation';
-import { fixItemSyntax, FixNote } from '../utils/syntaxFix';
+import { fixItemSyntax, FixNote } from '../utils/xml/syntaxFix';
 import { debugIgnored } from '../utils/debug';
 import { autoCloseOnDoubleSpace } from '../utils/autoCloseBracket';
 import { usePredictiveWords, PredictField } from '../hooks/usePredictiveWords';

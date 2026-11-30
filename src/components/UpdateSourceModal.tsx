@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { X } from 'lucide-react';
 import { TranslationProject } from '../types';
 import { parseAndroidXml, normalizePluralsForLanguage } from '../utils/xmlParser';
-import { diffSources } from '../utils/sourceDiff';
+import { diffSources } from '../utils/xml/sourceDiff';
 import { useDialog } from '../utils/useDialog';
 import { useT } from '../i18n/i18n';
 

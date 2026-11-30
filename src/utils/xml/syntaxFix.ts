@@ -1,4 +1,4 @@
-import type { ResourceItem } from '../types';
+import type { ResourceItem } from '../../types';
 
 export interface FixNote {
   en: string;

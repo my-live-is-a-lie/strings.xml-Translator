@@ -2,9 +2,9 @@
 // and App only wires them to React state.
 import { ResourceItem, TranslationProject } from '../types';
 import { mergeTargetXml, normalizePluralsForLanguage } from './xmlParser';
-import { SAMPLE_TARGET_ARABIC_XML, SAMPLE_TARGET_SPANISH_XML } from './sampleData';
+import { SAMPLE_TARGET_ARABIC_XML, SAMPLE_TARGET_SPANISH_XML } from './xml/sampleData';
 import { getLanguageOption } from './language/languages';
-import { applySourceUpdate } from './sourceDiff';
+import { applySourceUpdate } from './xml/sourceDiff';
 import { blankItems } from './language/multiLang';
 
 export interface HistorySnapshot {

@@ -13,7 +13,7 @@ import {
   RepairIssue,
   RepairResult,
   RESOURCE_TAG_BY_TYPE,
-} from '../utils/xmlRepair';
+} from '../utils/xml/xmlRepair';
 import { TranslationProject } from '../types';
 import { getArabicLanguageName } from '../utils/language/languages';
 import { detectSourceLanguage, type SourceDetection } from '../utils/language/sourceLanguage';

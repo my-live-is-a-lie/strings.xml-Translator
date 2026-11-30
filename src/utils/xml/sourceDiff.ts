@@ -1,5 +1,5 @@
-import { ResourceItem, TranslationProject } from '../types';
-import { normalizePluralsForLanguage } from './xmlParser';
+import { ResourceItem, TranslationProject } from '../../types';
+import { normalizePluralsForLanguage } from '../xmlParser';
 
 export interface SourceDiff {
   added: string[]; // resource names that only exist in the new file

@@ -18,7 +18,7 @@ import { ResourceItem, FilterStatus, SourceFilter } from '../types';
 import { bulkTranslateItems, withTranslationProvider } from '../utils/translator';
 import { BulkProviderModal, EXTERNAL_AI_PROVIDER_ID } from './BulkProviderModal';
 import { ExternalAiModal } from './ExternalAiModal';
-import { filterProjectItems } from '../utils/xmlExporter';
+import { filterProjectItems } from '../utils/xml/xmlExporter';
 import { analyzeProjectQa } from '../utils/placeholderCheck';
 import { scrollItemIntoView } from '../utils/scrollToItem';
 import { StringListRow } from './StringListRow';
