@@ -1708,8 +1708,24 @@ export const TranslationEditor: React.FC<TranslationEditorProps> = ({
     return () => clearTimeout(t);
   }, [saveGuard]);
 
+  // Flag-only save: nothing typed but the review flag changed — persist just the
+  // status (the text is empty either way). Returns true when it saved.
+  const saveFlagOnlyIfChanged = React.useCallback((): boolean => {
+    if (!isNothingTyped() || draftItem.status === item.status) return false;
+    const savedItem = { ...item, status: draftItem.status };
+    lastDraftEditRef.current = { timestamp: 0 };
+    setDraftState(freshDraftState(savedItem));
+    onUpdateTranslation(savedItem);
+    return true;
+  }, [isNothingTyped, draftItem.status, item, onUpdateTranslation]);
+
   // Save without continuing (حفظ بدون متابعة / Save & Stay)
   const handleSaveWithoutContinuing = React.useCallback(() => {
+    if (saveFlagOnlyIfChanged()) {
+      setShowSavedFeedback(true);
+      setTimeout(() => setShowSavedFeedback(false), 2000);
+      return;
+    }
     if (blockIfNothingTyped() || blockIfLineBreaksDiffer() || blockIfIcuBroken() || blockIfIcuIncomplete() || blockIfNeedsFix()) return;
     // Saving settles the string: the old source text (diff) is no longer shown
     const savedItem = { ...buildSavedItemFromDraft(draftItem), previousSources: undefined };
@@ -1719,12 +1735,13 @@ export const TranslationEditor: React.FC<TranslationEditorProps> = ({
     onUpdateTranslation(savedItem, undoDeletesText ? { undoDeletesText: true } : undefined);
     setShowSavedFeedback(true);
     setTimeout(() => setShowSavedFeedback(false), 2000);
-  }, [blockIfNothingTyped, blockIfLineBreaksDiffer, blockIfIcuBroken, blockIfNeedsFix, blockIfIcuIncomplete, buildSavedItemFromDraft, draftItem, item.status, onUpdateTranslation]);
+  }, [saveFlagOnlyIfChanged, blockIfNothingTyped, blockIfLineBreaksDiffer, blockIfIcuBroken, blockIfNeedsFix, blockIfIcuIncomplete, buildSavedItemFromDraft, draftItem, item.status, onUpdateTranslation]);
 
   // Save and continue (حفظ ومتابعة / Save & Continue)
   const handleSaveAndContinue = React.useCallback(() => {
     if (isNothingTyped()) {
-      onNavigateNext(); // nothing typed: nothing is saved, just continue
+      saveFlagOnlyIfChanged(); // a flag-only change still persists before moving on
+      onNavigateNext();
       return;
     }
     if (blockIfLineBreaksDiffer() || blockIfIcuBroken() || blockIfIcuIncomplete() || blockIfNeedsFix()) return;
@@ -1735,7 +1752,7 @@ export const TranslationEditor: React.FC<TranslationEditorProps> = ({
     setDraftState(freshDraftState(savedItem));
     onUpdateTranslation(savedItem, undoDeletesText ? { undoDeletesText: true } : undefined);
     onNavigateNext();
-  }, [isNothingTyped, blockIfLineBreaksDiffer, blockIfIcuBroken, blockIfNeedsFix, blockIfIcuIncomplete, buildSavedItemFromDraft, draftItem, item.status, onUpdateTranslation, onNavigateNext]);
+  }, [isNothingTyped, saveFlagOnlyIfChanged, blockIfLineBreaksDiffer, blockIfIcuBroken, blockIfNeedsFix, blockIfIcuIncomplete, buildSavedItemFromDraft, draftItem, item.status, onUpdateTranslation, onNavigateNext]);
 
   // Editor keyboard shortcuts for Undo/Redo and Ctrl+Enter (Save & Continue)
   useEffect(() => {
