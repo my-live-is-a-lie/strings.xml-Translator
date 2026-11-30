@@ -1,5 +1,5 @@
 import { breakAfterUnderscores } from './keyBreaks';
-import { SourceChangeBadge, SourceChangeDiff } from './SourceChangeDiff';
+import { SourceChangeBadge, SourceChangeDiff, EditorReviewRow } from './SourceChangeDiff';
 import React, { useRef, useState, useEffect, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { Copy, Check, Sparkles, RotateCcw, Undo2, Redo2, Clipboard, AlertCircle } from 'lucide-react';
@@ -588,7 +588,7 @@ export const TranslationEditor: React.FC<TranslationEditorProps> = ({
     const updated: SingleStringItem = {
       ...draftItem,
       target: val,
-      status: isNowEmpty ? 'untranslated' : draftItem.status === 'untranslated' ? 'translated' : draftItem.status,
+      status: isNowEmpty ? 'untranslated' : 'translated', // any edit settles the review mark
       translationSource: isNowEmpty ? undefined : 'manual',
     };
     updateDraftItem(updated);
@@ -739,7 +739,7 @@ export const TranslationEditor: React.FC<TranslationEditorProps> = ({
     const updated: PluralStringItem = {
       ...draftItem,
       items: newItems,
-      status: anyFilled ? (draftItem.status === 'untranslated' ? 'translated' : draftItem.status) : 'untranslated',
+      status: anyFilled ? 'translated' : 'untranslated', // any edit settles the review mark
       translationSource: anyFilled ? 'manual' : undefined,
     };
     updateDraftItem(updated);
@@ -753,7 +753,7 @@ export const TranslationEditor: React.FC<TranslationEditorProps> = ({
     const updated: ArrayStringItem = {
       ...draftItem,
       items: newItems,
-      status: anyFilled ? (draftItem.status === 'untranslated' ? 'translated' : draftItem.status) : 'untranslated',
+      status: anyFilled ? 'translated' : 'untranslated', // any edit settles the review mark
       translationSource: anyFilled ? 'manual' : undefined,
     };
     updateDraftItem(updated);
@@ -1524,7 +1524,6 @@ export const TranslationEditor: React.FC<TranslationEditorProps> = ({
     }
   };
 
-  // Toggle "Needs editing / Needs review" (تحتاج إلى تعديل)
   // Build final ResourceItem to save when user clicks Save & Continue or Save & Stay
   const buildSavedItemFromDraft = React.useCallback(
     (draftToSave: ResourceItem): ResourceItem => {
@@ -2548,6 +2547,7 @@ export const TranslationEditor: React.FC<TranslationEditorProps> = ({
               </div>
             )}
 
+            <EditorReviewRow item={draftItem} pluralItems={normalizedPluralItems} onUpdate={updateDraftItem} />
             {/* Below-Textarea Status Bar */}
             <div dir="ltr" className="flex items-center justify-between gap-2 pt-0.5 text-xs flex-wrap">
               {/* Left: LTR / RTL Pill Switcher & Copy/Paste Buttons */}
