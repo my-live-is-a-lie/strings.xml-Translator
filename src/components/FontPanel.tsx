@@ -20,7 +20,7 @@ import {
   type FontTarget,
   type SpacingValue,
   type TextEffectKind,
-} from '../utils/fonts';
+} from '../utils/ui/fonts';
 
 type MenuState = { target: FontTarget; kind: 'family' | 'style' | 'spacing' } | null;
 

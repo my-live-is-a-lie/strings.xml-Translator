@@ -1,5 +1,5 @@
 // Static option lists for the header and provider settings.
-import type { AppTheme } from '../utils/theme';
+import type { AppTheme } from '../utils/ui/theme';
 
 export const APP_LANGUAGES = [
   { code: 'ar' as const, label: 'العربية' },

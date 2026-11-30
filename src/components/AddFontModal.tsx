@@ -10,7 +10,7 @@ import {
   setFontChoice,
   useFonts,
   type FontTarget,
-} from '../utils/fonts';
+} from '../utils/ui/fonts';
 
 type Props = { target: FontTarget; onClose: () => void };
 

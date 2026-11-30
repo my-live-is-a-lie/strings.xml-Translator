@@ -3,8 +3,8 @@
 //    registered with the browser through the FontFace API.
 //  - Metadata and the current choice live in `app_*` keys of the normal storage layer.
 import { useSyncExternalStore } from 'react';
-import { getStoredItem, setStoredItem } from './storage';
-import { debugIgnored } from './debug';
+import { getStoredItem, setStoredItem } from '../storage';
+import { debugIgnored } from '../debug';
 
 /** 'app' = whole app, 'source' = source text field, 'editor' = translation field. */
 export type FontTarget = 'app' | 'source' | 'editor';
