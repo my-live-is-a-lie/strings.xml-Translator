@@ -6,7 +6,7 @@ import React, { useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ResourceItem } from '../types';
 import { copyTextToClipboard } from '../utils/storage';
-import { useDialog } from '../utils/useDialog';
+import { useDialog } from '../utils/editor/useDialog';
 import {
   Checked,
   IssueKind,

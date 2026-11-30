@@ -1,4 +1,4 @@
-import { getStoredItem, setStoredItem } from './storage';
+import { getStoredItem, setStoredItem } from '../storage';
 
 const KEY = 'predictive_words_v1';
 

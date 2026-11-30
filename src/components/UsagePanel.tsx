@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { X } from 'lucide-react';
-import { useDialog } from '../utils/useDialog';
+import { useDialog } from '../utils/editor/useDialog';
 import { useT } from '../i18n/i18n';
 import { dailyUsageSink, formatCount, onOpenUsagePanel, useDailyUsage } from '../utils/usageMeter';
 

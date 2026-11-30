@@ -11,7 +11,7 @@ import {
 import { sweepGeminiModels } from '../../utils/providerModels';
 import { useT } from '../../i18n/i18n';
 import { SecretField } from '../SecretField';
-import { textDirection } from '../../utils/direction';
+import { textDirection } from '../../utils/editor/direction';
 import { useKeyTest } from './useKeyTest';
 import { inferEngineFromName } from './engineInference';
 import { testErrorText as testErrorTextFor } from './testErrorText';

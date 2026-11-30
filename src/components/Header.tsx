@@ -23,7 +23,7 @@ import { useT, useCustomLanguages } from '../i18n/i18n';
 import AddLanguageModal from './AddLanguageModal';
 import FontPanel from './FontPanel';
 import { FontIcon } from './FontIcon';
-import { ACCENT_VARIANTS, applyAccentVariant, getDefaultVariantIndex, AccentColorId } from '../utils/accentVariants';
+import { ACCENT_VARIANTS, applyAccentVariant, getDefaultVariantIndex, AccentColorId } from '../utils/editor/accentVariants';
 
 const ACCENT_COLORS = [
   { id: 'teal', label: 'Teal', labelAr: 'زمردي', swatchClass: 'bg-emerald-500' },

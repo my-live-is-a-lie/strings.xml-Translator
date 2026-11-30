@@ -1,7 +1,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { X, Upload, FileCode, AlertCircle, CheckCircle2, AlertTriangle, XCircle } from 'lucide-react';
-import { useDialog } from '../utils/useDialog';
+import { useDialog } from '../utils/editor/useDialog';
 import { mergeTargetXml, normalizePluralsForLanguage, parseAndroidXml, ParsedXmlResult } from '../utils/xmlParser';
 import {
   applyReviewDecisions,

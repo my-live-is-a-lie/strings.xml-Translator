@@ -3,7 +3,7 @@ import { X } from 'lucide-react';
 import { TranslationProject } from '../types';
 import { parseAndroidXml, normalizePluralsForLanguage } from '../utils/xmlParser';
 import { diffSources } from '../utils/xml/sourceDiff';
-import { useDialog } from '../utils/useDialog';
+import { useDialog } from '../utils/editor/useDialog';
 import { useT } from '../i18n/i18n';
 
 const MAX_BYTES = 5 * 1024 * 1024;
