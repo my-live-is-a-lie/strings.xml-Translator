@@ -126,7 +126,7 @@ The full user guide is available as a [documentation website](https://xml-transl
 
 ## Contributing
 
-Issues and pull requests are welcome. Please run `npm run lint` and `npm test` before submitting.
+Issues and pull requests are welcome. Please run `npm run lint` and `npm test` before submitting. [ARCHITECTURE.md](ARCHITECTURE.md) is a short map of where things are in the code.
 
 ## License
 
