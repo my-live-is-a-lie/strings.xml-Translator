@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { getStoredItem, setStoredItem } from '../utils/storage';
-import { sourceRatio } from '../utils/sourceSync';
+import { sourceRatio } from '../utils/xml/sourceSync';
 
 /** A phone held sideways: wider than tall and short. Tablets / desktops (taller viewports) keep the normal layout. */
 const MAX_LANDSCAPE_HEIGHT = 540;

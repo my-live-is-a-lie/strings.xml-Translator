@@ -35,7 +35,7 @@ import { applyQuickSnapshot, resetQuickSnapshot, showOnlyNewStrings, useQuickFil
 import { TranslationProject, ResourceItem, FilterStatus, SourceFilter, StoredXmlFile } from './types';
 import { parseAndroidXml, mergeTargetXml, normalizePluralsForLanguage } from './utils/xmlParser';
 import { SUPPORTED_LANGUAGES } from './utils/language/languages';
-import { SAMPLE_ANDROID_STRINGS_XML, SAMPLE_TARGET_ARABIC_XML } from './utils/sampleData';
+import { SAMPLE_ANDROID_STRINGS_XML, SAMPLE_TARGET_ARABIC_XML } from './utils/xml/sampleData';
 import { saveCurrentProject, loadCurrentProject, getStoredItem, setStoredItem } from './utils/storage';
 import { getLastSelectedId, saveLastSelectedId } from './utils/lastPosition';
 import { useMediaQuery } from './hooks/useMediaQuery';

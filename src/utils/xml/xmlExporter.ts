@@ -1,4 +1,4 @@
-import { saveFile } from './saveFile';
+import { saveFile } from '../saveFile';
 import {
   ResourceItem,
   SingleStringItem,
@@ -7,7 +7,7 @@ import {
   TranslationProject,
   FilterStatus,
   SourceFilter,
-} from '../types';
+} from '../../types';
 
 export interface ExportOptions {
   fallbackToSource: boolean; // If untranslated, use source string instead of skipping

@@ -1,7 +1,7 @@
 import { saveFile } from '../saveFile';
 import { ResourceItem, TranslationProject } from '../../types';
 import { normalizePluralsForLanguage } from '../xmlParser';
-import { generateAndroidXml, defaultExportOptions } from '../xmlExporter';
+import { generateAndroidXml, defaultExportOptions } from '../xml/xmlExporter';
 import { getLanguageOption } from './languages';
 
 /** Copy of the items with every translation cleared (source text only). */

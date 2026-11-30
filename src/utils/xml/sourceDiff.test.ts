@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
-import { parseAndroidXml } from './xmlParser';
+import { parseAndroidXml } from '../xmlParser';
 import { diffSources, mergeSourceUpdate } from './sourceDiff';
-import type { SingleStringItem } from '../types';
+import type { SingleStringItem } from '../../types';
 
 const parse = (body: string) => parseAndroidXml(`<resources>${body}</resources>`).items;
 

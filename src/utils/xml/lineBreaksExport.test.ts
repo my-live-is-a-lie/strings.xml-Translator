@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
-import { parseAndroidXml } from './xmlParser';
+import { parseAndroidXml } from '../xmlParser';
 import { generateAndroidXml, defaultExportOptions } from './xmlExporter';
-import { toEditorText, toStoredText } from './newlines';
-import { getLineBreakIssues } from './placeholderCheck';
-import type { ResourceItem } from '../types';
+import { toEditorText, toStoredText } from '../newlines';
+import { getLineBreakIssues } from '../placeholderCheck';
+import type { ResourceItem } from '../../types';
 
 // Line breaks written in the three habits found in real files: a real line break before every \n (formatting),
 // a plain \n, and an escaped backslash + n (not a line break).

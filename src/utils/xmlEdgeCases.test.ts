@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { parseAndroidXml } from './xmlParser';
-import { generateAndroidXml, defaultExportOptions } from './xmlExporter';
+import { generateAndroidXml, defaultExportOptions } from './xml/xmlExporter';
 import { getItemQaIssues, validatePlaceholders } from './placeholderCheck';
 import type { ResourceItem } from '../types';
 

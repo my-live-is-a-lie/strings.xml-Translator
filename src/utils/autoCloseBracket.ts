@@ -1,4 +1,4 @@
-import { scanBrackets } from './syntaxFix';
+import { scanBrackets } from './xml/syntaxFix';
 
 const OPENER_TO_CLOSER: Record<string, string> = { '(': ')', '[': ']', '{': '}', '«': '»', '“': '”', '﴿': '﴾', '‘': '’', '‹': '›' };
 

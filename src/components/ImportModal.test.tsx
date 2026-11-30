@@ -3,10 +3,10 @@ import { act } from 'react';
 import { createRoot, Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ImportModal } from './ImportModal';
-import { repairAndroidXml } from '../utils/xmlRepair';
+import { repairAndroidXml } from '../utils/xml/xmlRepair';
 
-vi.mock('../utils/xmlRepair', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../utils/xmlRepair')>();
+vi.mock('../utils/xml/xmlRepair', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../utils/xml/xmlRepair')>();
   return { ...actual, repairAndroidXml: vi.fn(actual.repairAndroidXml) };
 });
 
