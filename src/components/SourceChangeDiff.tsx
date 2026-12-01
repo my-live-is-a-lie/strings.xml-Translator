@@ -93,7 +93,8 @@ export const EditorReviewRow: React.FC<{
   item: ResourceItem;
   pluralItems: PluralStringItem['items'];
   onUpdate: (item: ResourceItem) => void;
-}> = ({ item, pluralItems, onUpdate }) => {
+  onFlagSet?: () => void;
+}> = ({ item, pluralItems, onUpdate, onFlagSet }) => {
   const { t } = useT();
   const { sourceCharCount, targetCharCount, anyFilled } = useMemo(() => {
     if (item.type === 'string') {
@@ -110,8 +111,15 @@ export const EditorReviewRow: React.FC<{
       anyFilled: fields.some((f) => f.target.trim() !== ''),
     };
   }, [item, pluralItems]);
-  const setFlag = (checked: boolean) =>
+  const setFlag = (checked: boolean) => {
+    // Checking commits at once through onFlagSet (silently survives navigation);
+    // unchecking stays a draft change that only a save persists.
+    if (checked && onFlagSet) {
+      onFlagSet();
+      return;
+    }
     onUpdate({ ...item, status: checked ? 'needs_review' : anyFilled ? 'translated' : 'untranslated' });
+  };
   // Chip construction mirrors Weblate's counter badge (hosted.weblate.org
   // span.badge.length): inline-block, bold, line-height 1, small symmetric
   // padding, radius 4px, 12px digits (source values). Fonts place glyph ink differently inside the line box (Roboto vs

@@ -1708,6 +1708,26 @@ export const TranslationEditor: React.FC<TranslationEditorProps> = ({
     return () => clearTimeout(t);
   }, [saveGuard]);
 
+  // Checking the review flag commits immediately and silently: navigating away
+  // (تخطي / التالي / السابق or picking another string) keeps it without pressing save.
+  // Clearing still stages in the draft and only persists on save. Unsaved typed text
+  // is untouched: only the flag baseline moves.
+  const handleReviewFlagSet = React.useCallback(() => {
+    if (item.status === 'needs_review') {
+      // Already persisted: just bring a staged uncheck back to checked.
+      setDraftState((curr) => ({ ...curr, draftItem: { ...curr.draftItem, status: 'needs_review' } }));
+      return;
+    }
+    const flagged: ResourceItem = { ...item, status: 'needs_review' };
+    lastDraftEditRef.current = { timestamp: 0 };
+    setDraftState((curr) => ({
+      ...curr,
+      baseItem: flagged,
+      draftItem: { ...curr.draftItem, status: 'needs_review' },
+    }));
+    onUpdateTranslation(flagged);
+  }, [item, onUpdateTranslation]);
+
   // Flag-only save: nothing typed but the review flag changed — persist just the
   // status (the text is empty either way). Returns true when it saved.
   const saveFlagOnlyIfChanged = React.useCallback((): boolean => {
@@ -2564,7 +2584,7 @@ export const TranslationEditor: React.FC<TranslationEditorProps> = ({
               </div>
             )}
 
-            <EditorReviewRow item={draftItem} pluralItems={normalizedPluralItems} onUpdate={updateDraftItem} />
+            <EditorReviewRow item={draftItem} pluralItems={normalizedPluralItems} onUpdate={updateDraftItem} onFlagSet={handleReviewFlagSet} />
             {/* Below-Textarea Status Bar */}
             <div dir="ltr" className="flex items-center justify-between gap-2 pt-0.5 text-xs flex-wrap">
               {/* Left: LTR / RTL Pill Switcher & Copy/Paste Buttons */}
