@@ -15,6 +15,8 @@ import { normalizePluralsForLanguage } from '../utils/xmlParser';
 import { getPluralExamples } from '../utils/pluralCategories';
 import { fixItemEndings } from '../utils/qa/endPunctuation';
 import { fixItemSyntax, FixNote } from '../utils/xml/syntaxFix';
+import { clearReviewOnEdit } from '../utils/editor/editorState';
+import { NeedsEditingRow } from './NeedsEditingRow';
 import { debugIgnored } from '../utils/debug';
 import { autoCloseOnDoubleSpace } from '../utils/editor/autoCloseBracket';
 import { usePredictiveWords, PredictField } from '../hooks/usePredictiveWords';
@@ -56,7 +58,6 @@ import { getStoredItem, setStoredItem, copyTextToClipboard, readTextFromClipboar
 import { useT } from '../i18n/i18n';
 import { SourceLanguagePicker } from './SourceLanguagePicker';
 import { sourceLangLabel } from '../shared/sourceLang';
-
 
 const PLURAL_QUANTITY_LABELS_AR: Record<string, string> = {
   zero: 'صفر (0)',
@@ -293,7 +294,6 @@ export const TranslationEditor: React.FC<TranslationEditorProps> = ({
   const [saveGuard, setSaveGuard] = useState<{ notes: FixNote[]; remaining: QaIssue[]; empty?: boolean; hard?: boolean; itemId?: string } | null>(null);
   const ackedIssuesRef = useRef('');
 
-
   // Local draft state so typing/pasting/suggesting in the input box is only saved when clicking Save & Continue or Save & Stay
   const [draftState, setDraftState] = useState<DraftState>(() => freshDraftState(item));
   const lastDraftEditRef = useRef<{ timestamp: number }>({ timestamp: 0 });
@@ -355,6 +355,7 @@ export const TranslationEditor: React.FC<TranslationEditorProps> = ({
           }
         }
         const oldItem = curr.draftItem;
+        updatedItem = clearReviewOnEdit(oldItem, updatedItem); // editing takes the "needs editing" mark off
         if (!options?.undoDeletesText && JSON.stringify(oldItem) === JSON.stringify(updatedItem)) {
           return curr;
         }
@@ -1524,7 +1525,6 @@ export const TranslationEditor: React.FC<TranslationEditorProps> = ({
     }
   };
 
-  // Toggle "Needs editing / Needs review" (تحتاج إلى تعديل)
   // Build final ResourceItem to save when user clicks Save & Continue or Save & Stay
   const buildSavedItemFromDraft = React.useCallback(
     (draftToSave: ResourceItem): ResourceItem => {
@@ -1766,8 +1766,6 @@ export const TranslationEditor: React.FC<TranslationEditorProps> = ({
     window.addEventListener('keydown', handleKeyDown, true);
     return () => window.removeEventListener('keydown', handleKeyDown, true);
   }, [handleEditorUndo, handleEditorRedo, handleSaveAndContinue]);
-
-
 
   // Tools Actions
   const handleClearText = () => {
@@ -2548,6 +2546,7 @@ export const TranslationEditor: React.FC<TranslationEditorProps> = ({
               </div>
             )}
 
+            <NeedsEditingRow item={draftItem} onChange={updateDraftItem} />
             {/* Below-Textarea Status Bar */}
             <div dir="ltr" className="flex items-center justify-between gap-2 pt-0.5 text-xs flex-wrap">
               {/* Left: LTR / RTL Pill Switcher & Copy/Paste Buttons */}

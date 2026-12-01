@@ -123,3 +123,18 @@ export function updateSource(
   const stillThere = next.items.some((i) => i.id === curr.selectedId);
   return withHistory(curr, next, stillThere ? curr.selectedId : next.items[0]?.id ?? '');
 }
+
+const itemTexts = (item: ResourceItem): string[] =>
+  item.type === 'string' ? [item.target] : item.items.map((p) => p.target);
+
+/**
+ * A string marked "needs review" is no longer in need of it once its text is edited:
+ * the edit takes the mark off. Ticking the box again afterwards (same text) keeps it.
+ */
+export function clearReviewOnEdit<T extends ResourceItem>(before: ResourceItem, after: T): T {
+  if (before.status !== 'needs_review' || after.status !== 'needs_review') return after;
+  const a = itemTexts(before);
+  const b = itemTexts(after);
+  const changed = a.length !== b.length || a.some((text, i) => text !== b[i]);
+  return changed ? { ...after, status: 'translated' } : after;
+}
