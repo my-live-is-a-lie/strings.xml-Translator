@@ -94,7 +94,8 @@ export const EditorReviewRow: React.FC<{
   pluralItems: PluralStringItem['items'];
   onUpdate: (item: ResourceItem) => void;
   onFlagSet?: () => void;
-}> = ({ item, pluralItems, onUpdate, onFlagSet }) => {
+  onFlagUnset?: () => void;
+}> = ({ item, pluralItems, onUpdate, onFlagSet, onFlagUnset }) => {
   const { t } = useT();
   const { sourceCharCount, targetCharCount, anyFilled } = useMemo(() => {
     if (item.type === 'string') {
@@ -112,10 +113,14 @@ export const EditorReviewRow: React.FC<{
     };
   }, [item, pluralItems]);
   const setFlag = (checked: boolean) => {
-    // Checking commits at once through onFlagSet (silently survives navigation);
-    // unchecking stays a draft change that only a save persists.
+    // Both directions commit at once through the handlers (silently survive
+    // navigation); without them the change stays a draft until a save.
     if (checked && onFlagSet) {
       onFlagSet();
+      return;
+    }
+    if (!checked && onFlagUnset) {
+      onFlagUnset();
       return;
     }
     onUpdate({ ...item, status: checked ? 'needs_review' : anyFilled ? 'translated' : 'untranslated' });

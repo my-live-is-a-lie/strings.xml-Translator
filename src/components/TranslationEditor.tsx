@@ -107,6 +107,18 @@ interface DraftState {
   hiddenIndents: FormattingIndents | null;
 }
 
+/** Same translatable text? Used by the content-based review-flag rule. */
+const itemTextEquals = (a: ResourceItem, b: ResourceItem): boolean => {
+  if (a.type === 'string' && b.type === 'string') return a.target === b.target;
+  if ((a.type === 'plural' || a.type === 'array') && (b.type === 'plural' || b.type === 'array')) {
+    return a.items.length === b.items.length && a.items.every((x, i) => x.target === b.items[i].target);
+  }
+  return false;
+};
+
+const hasAnyText = (it: ResourceItem): boolean =>
+  it.type === 'string' ? !!it.target.trim() : it.items.some((x) => !!x.target.trim());
+
 /**
  * A fresh draft for an item. The editor hides the raw-XML formatting whitespace at the edges of
  * the target (blank lines, indentation and their space markers) and keeps it in hiddenEdges, so
@@ -354,6 +366,22 @@ export const TranslationEditor: React.FC<TranslationEditorProps> = ({
             nextHiddenIndents = mergeFormattingIndents(curr.hiddenIndents, indents);
           }
         }
+        // Content-based review-flag rule: while the persisted flag is on, the draft's
+        // mark follows the text. A draft equal to the persisted (flagged) text keeps
+        // the mark; any difference previews that saving will clear it.
+        if (item.status === 'needs_review') {
+          let restored = updatedItem;
+          if (updatedItem.type === 'string' && (nextHiddenEdges || nextHiddenIndents)) {
+            const target = restoreFormattingEdges(restoreInteriorIndents(updatedItem.target, nextHiddenIndents), nextHiddenEdges);
+            restored = target === updatedItem.target ? updatedItem : { ...updatedItem, target };
+          }
+          const storedForm = toStoredItem(restored);
+          if (itemTextEquals(storedForm, item)) {
+            if (updatedItem.status !== 'needs_review') updatedItem = { ...updatedItem, status: 'needs_review' };
+          } else if (updatedItem.status === 'needs_review') {
+            updatedItem = { ...updatedItem, status: hasAnyText(storedForm) ? 'translated' : 'untranslated' };
+          }
+        }
         const oldItem = curr.draftItem;
         if (!options?.undoDeletesText && JSON.stringify(oldItem) === JSON.stringify(updatedItem)) {
           return curr;
@@ -418,7 +446,7 @@ export const TranslationEditor: React.FC<TranslationEditorProps> = ({
         };
       });
     },
-    []
+    [item]
   );
 
   const handleEditorUndo = React.useCallback(() => {
@@ -1529,9 +1557,10 @@ export const TranslationEditor: React.FC<TranslationEditorProps> = ({
     (draftToSave: ResourceItem): ResourceItem => {
       // the stored text writes every line break as `\n`
       const currentDraft = toStoredItem(withHiddenEdges(draftToSave));
+      let built: ResourceItem;
       if (currentDraft.type === 'string') {
         const isNowEmpty = !currentDraft.target.trim();
-        return {
+        built = {
           ...currentDraft,
           status: isNowEmpty
             ? 'untranslated'
@@ -1540,13 +1569,12 @@ export const TranslationEditor: React.FC<TranslationEditorProps> = ({
               : currentDraft.status,
           translationSource: isNowEmpty ? undefined : currentDraft.translationSource || 'manual',
         };
-      }
-      if (currentDraft.type === 'plural') {
+      } else if (currentDraft.type === 'plural') {
         const baseItems = (
           normalizePluralsForLanguage([currentDraft], targetLang)[0] as PluralStringItem
         ).items;
         const anyFilled = baseItems.some((pi) => pi.target.trim().length > 0);
-        return {
+        built = {
           ...currentDraft,
           items: baseItems,
           status: anyFilled
@@ -1556,10 +1584,9 @@ export const TranslationEditor: React.FC<TranslationEditorProps> = ({
             : 'untranslated',
           translationSource: anyFilled ? currentDraft.translationSource || 'manual' : undefined,
         };
-      }
-      if (currentDraft.type === 'array') {
+      } else if (currentDraft.type === 'array') {
         const anyFilled = currentDraft.items.some((ai) => ai.target.trim().length > 0);
-        return {
+        built = {
           ...currentDraft,
           status: anyFilled
             ? currentDraft.status === 'untranslated'
@@ -1568,10 +1595,18 @@ export const TranslationEditor: React.FC<TranslationEditorProps> = ({
             : 'untranslated',
           translationSource: anyFilled ? currentDraft.translationSource || 'manual' : undefined,
         };
+      } else {
+        built = currentDraft;
       }
-      return currentDraft;
+      // Content-based clearing: a save clears the review mark only when the text
+      // actually differs from what was persisted (flagged). An edit that was
+      // reverted back to the exact flagged text keeps the mark.
+      if (built.status === 'needs_review' && !itemTextEquals(built, item)) {
+        built = { ...built, status: hasAnyText(built) ? 'translated' : 'untranslated' };
+      }
+      return built;
     },
-    [targetLang, withHiddenEdges]
+    [targetLang, withHiddenEdges, item]
   );
 
   // Nothing typed: saving an untouched empty translation does nothing (no status change, no navigation)
@@ -1710,7 +1745,7 @@ export const TranslationEditor: React.FC<TranslationEditorProps> = ({
 
   // Checking the review flag commits immediately and silently: navigating away
   // (تخطي / التالي / السابق or picking another string) keeps it without pressing save.
-  // Clearing still stages in the draft and only persists on save. Unsaved typed text
+  // Unchecking commits the same way. Unsaved typed text
   // is untouched: only the flag baseline moves.
   const handleReviewFlagSet = React.useCallback(() => {
     if (item.status === 'needs_review') {
@@ -1726,6 +1761,25 @@ export const TranslationEditor: React.FC<TranslationEditorProps> = ({
       draftItem: { ...curr.draftItem, status: 'needs_review' },
     }));
     onUpdateTranslation(flagged);
+  }, [item, onUpdateTranslation]);
+
+  // Unchecking commits immediately too (symmetric): navigating away keeps the
+  // string unflagged without pressing save.
+  const handleReviewFlagUnset = React.useCallback(() => {
+    const settledStatus = (it: ResourceItem) => (hasAnyText(it) ? 'translated' : 'untranslated');
+    if (item.status !== 'needs_review') {
+      // Nothing persisted to clear: just settle a staged re-check in the draft.
+      setDraftState((curr) => ({ ...curr, draftItem: { ...curr.draftItem, status: settledStatus(curr.draftItem) } }));
+      return;
+    }
+    const unflagged: ResourceItem = { ...item, status: settledStatus(item) };
+    lastDraftEditRef.current = { timestamp: 0 };
+    setDraftState((curr) => ({
+      ...curr,
+      baseItem: unflagged,
+      draftItem: { ...curr.draftItem, status: unflagged.status },
+    }));
+    onUpdateTranslation(unflagged);
   }, [item, onUpdateTranslation]);
 
   // Flag-only save: nothing typed but the review flag changed — persist just the
@@ -2584,7 +2638,7 @@ export const TranslationEditor: React.FC<TranslationEditorProps> = ({
               </div>
             )}
 
-            <EditorReviewRow item={draftItem} pluralItems={normalizedPluralItems} onUpdate={updateDraftItem} onFlagSet={handleReviewFlagSet} />
+            <EditorReviewRow item={draftItem} pluralItems={normalizedPluralItems} onUpdate={updateDraftItem} onFlagSet={handleReviewFlagSet} onFlagUnset={handleReviewFlagUnset} />
             {/* Below-Textarea Status Bar */}
             <div dir="ltr" className="flex items-center justify-between gap-2 pt-0.5 text-xs flex-wrap">
               {/* Left: LTR / RTL Pill Switcher & Copy/Paste Buttons */}
