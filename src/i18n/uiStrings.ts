@@ -625,4 +625,10 @@ export const UI_STRINGS: Record<string, { en: string; ar: string }> = {
     en: "A <%1$s> has no \"name\" attribute, so it can't be imported.",
     ar: "يوجد عنصر ⁦<%1$s>⁩ بلا سمة ⁦\"name\"⁩، لذا يتعذّر استيراده.",
   },
+  "needs_editing": { en: "Needs editing", ar: "تحتاج إلى تعديل" },
+  "needs_editing_hint": {
+    en: "Marks this string so you can find it later with the Needs Review filter. Editing the text clears the mark.",
+    ar: "علّم هذه السلسلة لتجدها لاحقًا بفلتر «يحتاج مراجعة». تعديل النص يزيل العلامة.",
+  },
+  "char_counts_hint": { en: "Translation characters / source characters", ar: "عدد حروف الترجمة / عدد حروف الأصل" },
 };
