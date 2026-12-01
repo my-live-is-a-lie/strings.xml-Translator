@@ -105,6 +105,11 @@ interface DraftState {
   // The interior twin: pretty-print indentation at line starts (see splitInteriorIndents),
   // hidden from the raw text view and re-attached the same way.
   hiddenIndents: FormattingIndents | null;
+  // Stored form of the text that was on screen when the review flag was (re)set: the
+  // baseline of the content-based rule. The flag can be set over unsaved edits (paste or
+  // type, then flag without saving), so the baseline is what the user saw, not only the
+  // persisted item. Null/absent once that session is gone (save or navigation).
+  flagBaseline?: ResourceItem | null;
 }
 
 /** Same translatable text? Used by the content-based review-flag rule. */
@@ -118,6 +123,16 @@ const itemTextEquals = (a: ResourceItem, b: ResourceItem): boolean => {
 
 const hasAnyText = (it: ResourceItem): boolean =>
   it.type === 'string' ? !!it.target.trim() : it.items.some((x) => !!x.target.trim());
+
+/** Stored form of what a draft session shows: the baseline a freshly set flag refers to. */
+const draftStoredBaseline = (curr: DraftState): ResourceItem => {
+  const d = curr.draftItem;
+  if (d.type === 'string' && (curr.hiddenEdges || curr.hiddenIndents)) {
+    const target = restoreFormattingEdges(restoreInteriorIndents(d.target, curr.hiddenIndents), curr.hiddenEdges);
+    return toStoredItem(target === d.target ? d : { ...d, target });
+  }
+  return toStoredItem(d);
+};
 
 /**
  * A fresh draft for an item. The editor hides the raw-XML formatting whitespace at the edges of
@@ -321,6 +336,7 @@ export const TranslationEditor: React.FC<TranslationEditorProps> = ({
   const draftFuture = currentDraftState.future;
   const hiddenEdges = currentDraftState.hiddenEdges;
   const hiddenIndents = currentDraftState.hiddenIndents;
+  const flagBaseline = currentDraftState.flagBaseline ?? null;
 
   // The draft of a plain string holds only the translatable core: put the hidden formatting
   // whitespace back for anything that looks at the real string (saving, and every QA check
@@ -376,7 +392,9 @@ export const TranslationEditor: React.FC<TranslationEditorProps> = ({
             restored = target === updatedItem.target ? updatedItem : { ...updatedItem, target };
           }
           const storedForm = toStoredItem(restored);
-          if (itemTextEquals(storedForm, item)) {
+          // Baseline: the text on screen when the flag was set (unsaved edits count),
+          // falling back to the persisted item once that session is gone.
+          if (itemTextEquals(storedForm, curr.flagBaseline ?? item)) {
             if (updatedItem.status !== 'needs_review') updatedItem = { ...updatedItem, status: 'needs_review' };
           } else if (updatedItem.status === 'needs_review') {
             updatedItem = { ...updatedItem, status: hasAnyText(storedForm) ? 'translated' : 'untranslated' };
@@ -1599,14 +1617,15 @@ export const TranslationEditor: React.FC<TranslationEditorProps> = ({
         built = currentDraft;
       }
       // Content-based clearing: a save clears the review mark only when the text
-      // actually differs from what was persisted (flagged). An edit that was
-      // reverted back to the exact flagged text keeps the mark.
-      if (built.status === 'needs_review' && !itemTextEquals(built, item)) {
+      // actually differs from what was on screen when the flag was set (unsaved edits
+      // count, falling back to the persisted item). An edit that was reverted back to
+      // the exact flagged text keeps the mark.
+      if (built.status === 'needs_review' && !itemTextEquals(built, flagBaseline ?? item)) {
         built = { ...built, status: hasAnyText(built) ? 'translated' : 'untranslated' };
       }
       return built;
     },
-    [targetLang, withHiddenEdges, item]
+    [targetLang, withHiddenEdges, item, flagBaseline]
   );
 
   // Nothing typed: saving an untouched empty translation does nothing (no status change, no navigation)
@@ -1750,7 +1769,11 @@ export const TranslationEditor: React.FC<TranslationEditorProps> = ({
   const handleReviewFlagSet = React.useCallback(() => {
     if (item.status === 'needs_review') {
       // Already persisted: just bring a staged uncheck back to checked.
-      setDraftState((curr) => ({ ...curr, draftItem: { ...curr.draftItem, status: 'needs_review' } }));
+      setDraftState((curr) => ({
+        ...curr,
+        flagBaseline: draftStoredBaseline(curr),
+        draftItem: { ...curr.draftItem, status: 'needs_review' },
+      }));
       return;
     }
     const flagged: ResourceItem = { ...item, status: 'needs_review' };
@@ -1758,6 +1781,7 @@ export const TranslationEditor: React.FC<TranslationEditorProps> = ({
     setDraftState((curr) => ({
       ...curr,
       baseItem: flagged,
+      flagBaseline: draftStoredBaseline(curr),
       draftItem: { ...curr.draftItem, status: 'needs_review' },
     }));
     onUpdateTranslation(flagged);
@@ -1769,7 +1793,11 @@ export const TranslationEditor: React.FC<TranslationEditorProps> = ({
     const settledStatus = (it: ResourceItem) => (hasAnyText(it) ? 'translated' : 'untranslated');
     if (item.status !== 'needs_review') {
       // Nothing persisted to clear: just settle a staged re-check in the draft.
-      setDraftState((curr) => ({ ...curr, draftItem: { ...curr.draftItem, status: settledStatus(curr.draftItem) } }));
+      setDraftState((curr) => ({
+        ...curr,
+        flagBaseline: null,
+        draftItem: { ...curr.draftItem, status: settledStatus(curr.draftItem) },
+      }));
       return;
     }
     const unflagged: ResourceItem = { ...item, status: settledStatus(item) };
@@ -1777,6 +1805,7 @@ export const TranslationEditor: React.FC<TranslationEditorProps> = ({
     setDraftState((curr) => ({
       ...curr,
       baseItem: unflagged,
+      flagBaseline: null,
       draftItem: { ...curr.draftItem, status: unflagged.status },
     }));
     onUpdateTranslation(unflagged);
