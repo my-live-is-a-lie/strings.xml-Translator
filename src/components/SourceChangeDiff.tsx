@@ -220,8 +220,9 @@ export const EditorReviewRow: React.FC<{
           <input
             type="checkbox"
             checked={item.status === 'needs_review'}
+            disabled={!anyFilled}
             onChange={(e) => setFlag(e.target.checked)}
-            className="peer appearance-none w-[13px] h-[13px] rounded-[3px] border-[0.75px] border-[#8AB4F8] dark:border-[#89AEE4] bg-transparent cursor-pointer transition-colors duration-100 ease-out shadow-[0_0_0_2.75px_rgba(13,110,253,0.25)] checked:bg-[var(--accent-primary)] checked:border-transparent"
+            className="peer appearance-none w-[13px] h-[13px] rounded-[3px] border-[0.75px] border-[#8AB4F8] dark:border-[#89AEE4] bg-transparent cursor-pointer transition-colors duration-100 ease-out shadow-[0_0_0_2.75px_rgba(13,110,253,0.25)] checked:bg-[var(--accent-primary)] checked:border-transparent disabled:opacity-40 disabled:cursor-not-allowed"
           />
           <Check
             className="pointer-events-none absolute inset-0 m-auto w-[8px] h-[8px] text-white opacity-0 peer-checked:opacity-100 transition-opacity duration-100 ease-out"

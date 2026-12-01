@@ -382,10 +382,11 @@ export const TranslationEditor: React.FC<TranslationEditorProps> = ({
             nextHiddenIndents = mergeFormattingIndents(curr.hiddenIndents, indents);
           }
         }
-        // Content-based review-flag rule: while the persisted flag is on, the draft's
-        // mark follows the text. A draft equal to the persisted (flagged) text keeps
-        // the mark; any difference previews that saving will clear it.
-        if (item.status === 'needs_review') {
+        // Content-based review-flag rule: while the flag is on (persisted, or a draft-only
+        // mark over an empty string via its baseline), the draft's mark follows the text.
+        // A draft equal to the flagged text keeps the mark; any difference previews that
+        // saving will clear it.
+        if (item.status === 'needs_review' || curr.flagBaseline != null) {
           let restored = updatedItem;
           if (updatedItem.type === 'string' && (nextHiddenEdges || nextHiddenIndents)) {
             const target = restoreFormattingEdges(restoreInteriorIndents(updatedItem.target, nextHiddenIndents), nextHiddenEdges);
@@ -1776,6 +1777,17 @@ export const TranslationEditor: React.FC<TranslationEditorProps> = ({
       }));
       return;
     }
+    if (!hasAnyText(item)) {
+      // Flagging over unsaved text on an empty string: keep the mark draft-only so an
+      // empty string can never stay flagged. Saving keeps it when the saved text matches
+      // this baseline; navigating away drops it silently.
+      setDraftState((curr) => ({
+        ...curr,
+        flagBaseline: draftStoredBaseline(curr),
+        draftItem: { ...curr.draftItem, status: 'needs_review' },
+      }));
+      return;
+    }
     const flagged: ResourceItem = { ...item, status: 'needs_review' };
     lastDraftEditRef.current = { timestamp: 0 };
     setDraftState((curr) => ({
@@ -1811,11 +1823,21 @@ export const TranslationEditor: React.FC<TranslationEditorProps> = ({
     onUpdateTranslation(unflagged);
   }, [item, onUpdateTranslation]);
 
+  // An empty string can never stay flagged: a stray flag on an empty string (persisted
+  // before the draft-only rule) is cleared silently as soon as it shows up.
+  useEffect(() => {
+    if (item.status === 'needs_review' && !hasAnyText(item)) {
+      onUpdateTranslation({ ...item, status: 'untranslated' });
+    }
+  }, [item, onUpdateTranslation]);
+
   // Flag-only save: nothing typed but the review flag changed — persist just the
   // status (the text is empty either way). Returns true when it saved.
   const saveFlagOnlyIfChanged = React.useCallback((): boolean => {
     if (!isNothingTyped() || draftItem.status === item.status) return false;
-    const savedItem = { ...item, status: draftItem.status };
+    // An empty string never keeps the mark: settle a staged flag to plain untranslated.
+    const status = draftItem.status === 'needs_review' ? 'untranslated' : draftItem.status;
+    const savedItem = { ...item, status };
     lastDraftEditRef.current = { timestamp: 0 };
     setDraftState(freshDraftState(savedItem));
     onUpdateTranslation(savedItem);
