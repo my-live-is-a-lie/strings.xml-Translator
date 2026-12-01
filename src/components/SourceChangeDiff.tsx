@@ -199,7 +199,9 @@ export const EditorReviewRow: React.FC<{
           <span ref={chipStrutRef} aria-hidden="true" className="inline-block h-0 w-0" />
         </span>
       </span>
-      <label className="flex items-center gap-[7px] cursor-pointer select-none">
+      {/* The whole group dims when the box is empty (checkbox disabled), so the
+          control reads as inactive at a glance */}
+      <label className={`flex items-center gap-[7px] select-none transition-opacity duration-100 ease-out ${anyFilled ? 'cursor-pointer' : 'cursor-not-allowed opacity-40'}`}>
         <span className="inline-flex items-center gap-1 rounded-md bg-black/[0.03] dark:bg-transparent px-1 py-0.5">
           <span title={t('needs_editing_hint')} className="inline-flex items-center" onClick={(e) => e.preventDefault()}>
             {/* Weblate's own info icon (weblate/static/icons/info.svg), verbatim path: an
@@ -222,7 +224,7 @@ export const EditorReviewRow: React.FC<{
             checked={item.status === 'needs_review'}
             disabled={!anyFilled}
             onChange={(e) => setFlag(e.target.checked)}
-            className="peer appearance-none w-[13px] h-[13px] rounded-[3px] border-[0.75px] border-[#8AB4F8] dark:border-[#89AEE4] bg-transparent cursor-pointer transition-colors duration-100 ease-out shadow-[0_0_0_2.75px_rgba(13,110,253,0.25)] checked:bg-[var(--accent-primary)] checked:border-transparent disabled:opacity-40 disabled:cursor-not-allowed"
+            className="peer appearance-none w-[13px] h-[13px] rounded-[3px] border-[0.75px] border-[#8AB4F8] dark:border-[#89AEE4] bg-transparent cursor-pointer transition-colors duration-100 ease-out shadow-[0_0_0_2.75px_rgba(13,110,253,0.25)] checked:bg-[var(--accent-primary)] checked:border-transparent disabled:cursor-not-allowed"
           />
           <Check
             className="pointer-events-none absolute inset-0 m-auto w-[8px] h-[8px] text-white opacity-0 peer-checked:opacity-100 transition-opacity duration-100 ease-out"
