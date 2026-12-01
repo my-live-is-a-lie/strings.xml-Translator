@@ -199,18 +199,19 @@ export const EditorReviewRow: React.FC<{
           <span ref={chipStrutRef} aria-hidden="true" className="inline-block h-0 w-0" />
         </span>
       </span>
-      {/* The whole group dims when the box is empty (checkbox disabled), so the
-          control reads as inactive at a glance */}
-      <label className={`flex items-center gap-[7px] select-none transition-opacity duration-100 ease-out ${anyFilled ? 'cursor-pointer' : 'cursor-not-allowed opacity-40'}`}>
+      {/* Disabled (empty box): the group takes the picked muted gray #8A8F98 - label,
+          info icon and checkbox border alike (halo stays) - so the control reads as
+          inactive at a glance */}
+      <label className={`group flex items-center gap-[7px] select-none ${anyFilled ? 'cursor-pointer' : 'cursor-not-allowed disabled-row'}`}>
         <span className="inline-flex items-center gap-1 rounded-md bg-black/[0.03] dark:bg-transparent px-1 py-0.5">
           <span title={t('needs_editing_hint')} className="inline-flex items-center" onClick={(e) => e.preventDefault()}>
             {/* Weblate's own info icon (weblate/static/icons/info.svg), verbatim path: an
                 outlined ring with an "i", fill only, no stroke */}
-            <svg width="11" height="11" viewBox="0 0 14 14" fill="currentColor" aria-hidden="true" className="text-slate-400 dark:text-[#BFC3C7]">
+            <svg width="11" height="11" viewBox="0 0 14 14" fill="currentColor" aria-hidden="true" className="text-slate-400 dark:text-[#BFC3C7] group-[.disabled-row]:text-[#8A8F98] transition-colors duration-100 ease-out">
               <path d="m7 14c-3.92 0-7-3.08-7-7s3.08-7 7-7 7 3.08 7 7-3.08 7-7 7zm0-2c2.8 0 5-2.2 5-5s-2.2-5-5-5-5 2.2-5 5 2.2 5 5 5zm1-7h-2v-2h2zm0 6h-2v-5h2z" />
             </svg>
           </span>
-          <span className="text-[12px] font-bold text-slate-700 dark:text-[#FFFDFA]">
+          <span className="text-[12px] font-bold text-slate-700 dark:text-[#FFFDFA] group-[.disabled-row]:text-[#8A8F98] transition-colors duration-100 ease-out">
             {t('needs_editing')}
           </span>
         </span>
@@ -224,7 +225,7 @@ export const EditorReviewRow: React.FC<{
             checked={item.status === 'needs_review'}
             disabled={!anyFilled}
             onChange={(e) => setFlag(e.target.checked)}
-            className="peer appearance-none w-[13px] h-[13px] rounded-[3px] border-[0.75px] border-[#8AB4F8] dark:border-[#89AEE4] bg-transparent cursor-pointer transition-colors duration-100 ease-out shadow-[0_0_0_2.75px_rgba(13,110,253,0.25)] checked:bg-[var(--accent-primary)] checked:border-transparent disabled:cursor-not-allowed"
+            className="peer appearance-none w-[13px] h-[13px] rounded-[3px] border-[0.75px] border-[#8AB4F8] dark:border-[#89AEE4] group-[.disabled-row]:border-[#8A8F98] bg-transparent cursor-pointer transition-colors duration-100 ease-out shadow-[0_0_0_2.75px_rgba(13,110,253,0.25)] checked:bg-[var(--accent-primary)] checked:border-transparent disabled:cursor-not-allowed"
           />
           <Check
             className="pointer-events-none absolute inset-0 m-auto w-[8px] h-[8px] text-white opacity-0 peer-checked:opacity-100 transition-opacity duration-100 ease-out"
