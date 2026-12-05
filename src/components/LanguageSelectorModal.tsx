@@ -96,7 +96,7 @@ export const LanguageSelectorModal: React.FC<LanguageSelectorModalProps> = ({
                 aria-label={search ? (isAr ? 'مسح النص' : 'Clear search') : (isAr ? 'إغلاق البحث' : 'Close search')}
                 // keep the field focused while the button is pressed
                 onMouseDown={(e) => e.preventDefault()}
-                onClick={() => { if (search) { setSearch(''); searchRef.current?.focus(); } else { onClose(); } }}
+                onClick={() => { if (search) { setSearch(''); searchRef.current?.focus(); } else { searchRef.current?.blur(); } }}
                 className="me-2 shrink-0 -ms-1 p-0.5 rounded-full text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
               ><X className="w-4 h-4" /></button>
             ) : (
