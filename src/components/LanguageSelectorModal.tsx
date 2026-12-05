@@ -105,7 +105,7 @@ export const LanguageSelectorModal: React.FC<LanguageSelectorModalProps> = ({
             <input ref={searchRef} type="search" aria-label={t('search_by_language_name_or')} placeholder={t('search_by_language_name_or')} value={search} onChange={(e) => setSearch(e.target.value)} onFocus={() => setSearchFocused(true)} onBlur={() => setSearchFocused(false)} className="min-w-0 w-full text-xs bg-transparent text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none [&::-webkit-search-cancel-button]:appearance-none" />
           </div>
         </div>
-        <div className="flex-1 min-h-0 overflow-y-auto p-3 space-y-1">
+        <div dir="ltr" className="flex-1 min-h-0 overflow-y-auto p-3 space-y-1">
           {filteredLanguages.length === 0 && <div className="py-8 text-center text-xs text-slate-400">{t('no_matching_languages_found_you')}</div>}
           {filteredLanguages.map((lang) => {
             const isSelected = currentLang.toLowerCase() === lang.code.toLowerCase();
@@ -115,8 +115,8 @@ export const LanguageSelectorModal: React.FC<LanguageSelectorModalProps> = ({
                 <div className="flex items-center gap-1 pe-2">
                   <button type="button" onClick={() => handleSelect(lang)} aria-pressed={isSelected} className="flex-1 min-w-0 text-start px-3.5 py-2.5 rounded-2xl hover:bg-slate-100/60 dark:hover:bg-white/5 transition cursor-pointer flex items-center justify-between gap-3">
                     <span className="min-w-0 block">
-                      <span dir="auto" className="block text-xs sm:text-sm font-semibold truncate">{lang.name}</span>
-                      <span dir="auto" className="block text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">{isCustom ? (isAr ? 'لغة مخصصة' : 'Custom language') : lang.nativeName}</span>
+                      <span dir="ltr" className="block text-xs sm:text-sm font-semibold truncate">{lang.name}</span>
+                      <span dir="ltr" className="block text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">{isCustom ? (isAr ? 'لغة مخصصة' : 'Custom language') : lang.nativeName}</span>
                     </span>
                   </button>
                   {isCustom && <div className="flex items-center shrink-0">

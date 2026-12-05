@@ -21,6 +21,8 @@ test('language dialog: search X clears then closes the search only, not the dial
   const dialog = page.getByRole('dialog');
   await expect(dialog).toBeVisible();
   const input = dialog.getByRole('searchbox');
+  await expect(dialog.locator('[data-locale="fr"]')).toHaveCSS('direction', 'ltr');
+  await expect(dialog.getByRole('heading').first()).toHaveCSS('direction', 'rtl');
   await input.tap();
   await input.fill('fr');
   await dialog.getByRole('button', { name: /مسح النص|Clear search/ }).tap();
