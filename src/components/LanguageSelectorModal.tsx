@@ -96,7 +96,7 @@ export const LanguageSelectorModal: React.FC<LanguageSelectorModalProps> = ({
                 aria-label={search ? (isAr ? 'مسح النص' : 'Clear search') : (isAr ? 'إغلاق البحث' : 'Close search')}
                 // keep the field focused while the button is pressed
                 onMouseDown={(e) => e.preventDefault()}
-                onClick={() => { if (search) { setSearch(''); searchRef.current?.focus(); } else { onClose(); } }}
+                onClick={() => { if (search) { setSearch(''); searchRef.current?.focus(); } else { searchRef.current?.blur(); } }}
                 className="me-2 shrink-0 -ms-1 p-0.5 rounded-full text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
               ><X className="w-4 h-4" /></button>
             ) : (
@@ -105,7 +105,7 @@ export const LanguageSelectorModal: React.FC<LanguageSelectorModalProps> = ({
             <input ref={searchRef} type="search" aria-label={t('search_by_language_name_or')} placeholder={t('search_by_language_name_or')} value={search} onChange={(e) => setSearch(e.target.value)} onFocus={() => setSearchFocused(true)} onBlur={() => setSearchFocused(false)} className="min-w-0 w-full text-xs bg-transparent text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none [&::-webkit-search-cancel-button]:appearance-none" />
           </div>
         </div>
-        <div className="flex-1 min-h-0 overflow-y-auto p-3 space-y-1">
+        <div dir="ltr" className="flex-1 min-h-0 overflow-y-auto p-3 space-y-1">
           {filteredLanguages.length === 0 && <div className="py-8 text-center text-xs text-slate-400">{t('no_matching_languages_found_you')}</div>}
           {filteredLanguages.map((lang) => {
             const isSelected = currentLang.toLowerCase() === lang.code.toLowerCase();
@@ -115,8 +115,8 @@ export const LanguageSelectorModal: React.FC<LanguageSelectorModalProps> = ({
                 <div className="flex items-center gap-1 pe-2">
                   <button type="button" onClick={() => handleSelect(lang)} aria-pressed={isSelected} className="flex-1 min-w-0 text-start px-3.5 py-2.5 rounded-2xl hover:bg-slate-100/60 dark:hover:bg-white/5 transition cursor-pointer flex items-center justify-between gap-3">
                     <span className="min-w-0 block">
-                      <span dir="auto" className="block text-xs sm:text-sm font-semibold truncate">{lang.name}</span>
-                      <span dir="auto" className="block text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">{isCustom ? (isAr ? 'لغة مخصصة' : 'Custom language') : lang.nativeName}</span>
+                      <span dir="auto" className="block text-left text-xs sm:text-sm font-semibold truncate">{lang.name}</span>
+                      <span dir="auto" className="block text-left text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">{isCustom ? (isAr ? 'لغة مخصصة' : 'Custom language') : lang.nativeName}</span>
                     </span>
                   </button>
                   {isCustom && <div className="flex items-center shrink-0">
@@ -130,7 +130,7 @@ export const LanguageSelectorModal: React.FC<LanguageSelectorModalProps> = ({
                     </span>
                   </button>
                 </div>
-                {deletingCode === lang.code && <div className="px-3 pb-3 text-xs space-y-2">
+                {deletingCode === lang.code && <div dir={isAr ? 'rtl' : 'ltr'} className="px-3 pb-3 text-xs space-y-2">
                   <p className="text-slate-500 dark:text-slate-400">{isAr ? 'حذف من القائمة فقط؟ ترجماتك المحفوظة لن تُحذف.' : 'Remove from the list only? Saved translations will be kept.'}</p>
                   <div className="flex gap-2"><button type="button" onClick={() => { persist(customLanguages.filter((l) => l.code !== lang.code)); setDeletingCode(null); if (editingCode === lang.code) resetForm(); }} className="px-3 py-1.5 bg-red-500/15 text-red-500 rounded-lg cursor-pointer">{isAr ? 'حذف' : 'Delete'}</button><button type="button" onClick={() => setDeletingCode(null)} className="px-3 py-1.5 text-slate-400 cursor-pointer">{isAr ? 'إلغاء' : 'Cancel'}</button></div>
                 </div>}

@@ -446,7 +446,6 @@ const HeaderBase: React.FC<HeaderProps> = ({
                 <span className="max-w-[90px] truncate font-mono text-slate-600 dark:text-slate-400" dir="ltr">({currentFileName})</span>
               )}
               {savedFilesCount > 0 && <span className="font-bold tabular-nums">{savedFilesCount}</span>}
-              <ChevronDown className="w-3 h-3 text-slate-400 shrink-0" />
             </button>
             <QuickFilterButton appLang={appLang} className="h-9 shrink-0 text-xs" />
             <button
@@ -514,11 +513,10 @@ const HeaderBase: React.FC<HeaderProps> = ({
                 )}
               </div>
               {savedFilesCount > 0 && (
-                <span className="text-[11px] font-bold text-white tabular-nums px-0.5">
+                <span className="text-[11px] font-bold text-slate-900 dark:text-white tabular-nums px-0.5">
                   {savedFilesCount}
                 </span>
               )}
-              <ChevronDown className="w-3 h-3 text-slate-400 group-hover:text-slate-200 transition-transform shrink-0" />
             </button>
           </div>
 

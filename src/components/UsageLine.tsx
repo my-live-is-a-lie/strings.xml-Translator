@@ -83,7 +83,7 @@ export const UsageLine: React.FC = () => {
         onClick={openUsagePanel}
         aria-label={t('usage_details')}
         title={t('usage_details')}
-        className="absolute end-3 top-0 bottom-0 my-auto w-7 h-7 flex items-center justify-center rounded-lg text-[#1EB996] bg-[#1EB996]/15 ring-1 ring-inset ring-[#1EB996]/25 hover:bg-[#1EB996]/25 active:scale-95 transition cursor-pointer"
+        className="absolute end-3 top-0 bottom-0 my-auto w-7 h-7 flex items-center justify-center rounded-lg text-[#1EB996] bg-[var(--accent-soft)] ring-1 ring-inset ring-[var(--accent-ring)] hover:bg-[var(--accent-ring)] active:scale-95 transition cursor-pointer"
       >
         <Clock className="w-4 h-4" aria-hidden="true" />
       </button>
