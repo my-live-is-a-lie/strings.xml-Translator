@@ -6,6 +6,7 @@ import { TranslationProject } from '../types';
 import { getArabicLanguageName } from '../utils/language/languages';
 import { getStoredItem, setStoredItem } from '../utils/storage/storage';
 import { applyAppTheme, getInitialAppTheme, AppTheme } from '../utils/ui/theme';
+import { translationPercent } from '../utils/ui/translationPercent';
 import { ProvidersPanel, getProviderDisplayName } from './ProvidersPanel';
 import { TranslationStatsSection } from './TranslationStatsSection';
 import { QaSection } from './QaSection';
@@ -406,7 +407,7 @@ const HeaderBase: React.FC<HeaderProps> = ({
     }
   }
 
-  const translatedPercent = totalItems > 0 ? Math.round((translatedCount / totalItems) * 100) : 0;
+  const translatedPercent = translationPercent(translatedCount, totalItems);
   const reviewPercent = totalItems > 0 ? Math.round((needsReviewCount / totalItems) * 100) : 0;
   const untranslatedPercent = totalItems > 0 ? Math.max(0, 100 - translatedPercent - reviewPercent) : 0;
   // The orange band uses a vivid orange so the color change is unmistakable;

@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { StoredXmlFile, TranslationProject } from '../types';
 import { extractAppNameFromItems } from '../utils/storage/filesStorage';
+import { translationPercent } from '../utils/ui/translationPercent';
 import { useT } from '../i18n/i18n';
 
 interface FilesModalProps {
@@ -127,7 +128,7 @@ export const FilesModal: React.FC<FilesModalProps> = ({
         translated++;
       }
     }
-    const percent = total > 0 ? Math.round((translated / total) * 100) : 0;
+    const percent = translationPercent(translated, total);
     return { total, translated, percent };
   };
 
