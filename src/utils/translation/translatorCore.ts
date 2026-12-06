@@ -533,6 +533,10 @@ export function flushPendingSecretDeletes(): void {
   const ids = readPendingSecretDeletes();
   if (!ids.length) return;
   ids.forEach((id) => deleteSecret(id));
+  // Clearing the ids even when the stored delete itself fails is deliberate. deleteSecret fires the
+  // IndexedDB delete without awaiting it and swallows the error, this only runs once the vault is
+  // ready, and widening deleteSecret to return a promise is out of scope here. A key left behind
+  // costs storage, not safety: no card points at it, so nothing ever reads it.
   setPendingSecretDeletes([]);
 }
 
