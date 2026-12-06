@@ -195,7 +195,7 @@ export const AddProviderForm: React.FC<AddProviderFormProps> = ({ open, isAr, on
                       <div
                         id="provider-swipe-list"
                         onTouchMove={(e) => e.stopPropagation()}
-                        className="flex flex-col gap-1 max-h-36 overflow-y-auto overscroll-contain touch-pan-y p-1.5 rounded-lg bg-slate-50 dark:bg-[#1B212E] border border-slate-200 dark:border-[#2E384D]"
+                        className="flex flex-col gap-1 max-h-48 overflow-y-auto overscroll-contain touch-pan-y p-1.5 rounded-lg bg-slate-50 dark:bg-[#1B212E] border border-slate-200 dark:border-[#2E384D]"
                       >
                         {ENGINE_OPTIONS.map((opt) => {
                           const isSelectedEngine = newProviderEngine === opt.value;
