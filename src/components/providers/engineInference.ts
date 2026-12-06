@@ -6,6 +6,5 @@ export function inferEngineFromName(typedName: string, selectedEngine: string): 
   if (lower.includes('lara') || lower.includes('لارا') || lower.includes('translated')) return 'lara';
   if (lower.includes('deepl') || lower.includes('ديب')) return 'deepl';
   if (lower.includes('gemini') || lower.includes('جيميني')) return 'gemini';
-  if (lower.includes('openai') || lower.includes('gpt') || lower.includes('chatgpt')) return 'openai';
   return 'auto';
 }

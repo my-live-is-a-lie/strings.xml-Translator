@@ -1,30 +1,21 @@
 // Server-side calls to third-party translation APIs using the key the user supplied for a single request.
 // Keys are never logged or stored here.
-import { runBatchGroups } from '../src/utils/translation/batchCore';
-import { OPENAI_BATCH_TIMEOUT_MS, openAiTranslateBatch as openAiTranslateBatchShared } from '../src/utils/translation/openAiBatch';
 import { AccessKey, AuthToken, Translator as LaraTranslator } from '@translated/lara';
 import { parseSafeBaseUrl, safeJsonPost } from './safeHttp';
 import {
   fetchGoogleGtxRaw,
   fetchWithTimeout,
   normalizeForComparison,
-  openAiSingleRequestBody,
   providerHttpError,
   stripMetadataWrappers,
 } from '../src/shared/translateCore';
-import { validatePlaceholders } from '../src/utils/qa/placeholderCheck';
-import {
-  isBatchSafe,
-  splitIntoBatches,
-} from '../src/utils/translation/batchCore';
 import { classifyLaraError, ProviderKeyError, type LaraKeyProblem } from '../src/shared/providerErrors';
 import { deeplRequestFields, type DeeplOptions } from '../src/shared/deeplOptions';
-import { normalizeSourceLang, sourceLangName, deeplSourceCode, laraSourceCode } from '../src/shared/sourceLang';
+import { normalizeSourceLang, deeplSourceCode, laraSourceCode } from '../src/shared/sourceLang';
 
 export const PROVIDER_TYPES = [
   'lara',
   'deepl',
-  'openai',
   'libretranslate',
 ] as const;
 // Providers that can be tried against an unknown key; LibreTranslate needs a server URL so it is never probed.
@@ -163,27 +154,6 @@ export async function callProviderWithKey(
     return stripMetadataWrappers(text, sourceText);
   };
 
-  const tryOpenAI = async (): Promise<string> => {
-    const res = await fetchWithTimeout('https://api.openai.com/v1/chat/completions', {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${trimmedKey}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify(openAiSingleRequestBody(sourceText, sourceLangName(src), targetLang, targetLocaleName, pluralQuantity)),
-    });
-    if (!res.ok) throw providerHttpError('OpenAI', res.status);
-    const data = (await res.json()) as { choices?: Array<{ message?: { content?: string } }> };
-    const content = data.choices?.[0]?.message?.content;
-    if (!content) throw new Error('OpenAI: استجابة فارغة / Empty response');
-    const cleaned = stripMetadataWrappers(content, sourceText);
-    // Same guard as the Gemini path: never return a reply that breaks the ICU structure.
-    if (!validatePlaceholders(sourceText, cleaned, targetLang).valid) {
-      throw Object.assign(
-          new Error('OpenAI: الردّ يخالف بنية ICU / The AI reply damaged the ICU MessageFormat structure'),
-          { name: 'StructuralError' }
-        );
-    }
-    return cleaned;
-  };
-
   const tryLara = async (): Promise<string> => {
     const laraTarget = laraTargetFor(targetLang);
     const creds = parseLaraCredentials(trimmedKey);
@@ -293,7 +263,6 @@ export async function callProviderWithKey(
   const runners: Record<ProviderType, { type: string; fn: () => Promise<string> }> = {
     lara: { type: 'lara', fn: tryLara },
     deepl: { type: 'deepl', fn: tryDeepL },
-    openai: { type: 'openai', fn: tryOpenAI },
     libretranslate: { type: 'libretranslate', fn: tryLibre },
   };
 
@@ -305,8 +274,7 @@ export async function callProviderWithKey(
   // Auto-detect: order the probes by the key's shape, then run them in parallel.
   // The first success in priority order wins, so the total time is bounded by the slowest probe, not the sum.
   let order: ProviderType[] = [...AUTO_PROBE_TYPES];
-  if (trimmedKey.startsWith('sk-')) order = ['openai', ...order.filter((t) => t !== 'openai')];
-  else if (trimmedKey.endsWith(':fx')) order = ['deepl', ...order.filter((t) => t !== 'deepl')];
+  if (trimmedKey.endsWith(':fx')) order = ['deepl', ...order.filter((t) => t !== 'deepl')];
   else if ((trimmedKey.includes(':') && !trimmedKey.endsWith(':fx')) || trimmedKey.toLowerCase().includes('lara'))
     order = ['lara', ...order.filter((t) => t !== 'lara')];
 
@@ -346,12 +314,9 @@ export function outputMatchesReference(providerOutput: string, reference: string
   return candidates.has(normProvider);
 }
 
-// The browser gives up on a batch call after 60 s (translator.ts), so no group starts that could end later than this.
-const BATCH_CALL_BUDGET_MS = 55000;
-
 /**
  * Translates several English texts in as few requests as the provider allows.
- * DeepL accepts arrays, and OpenAI gets one request per group of plain strings; other providers are called once per text.
+ * DeepL accepts arrays; other providers are called once per text.
  * Returns one entry per input (null where that text could not be translated).
  */
 export async function translateBatch(
@@ -403,50 +368,7 @@ export async function translateBatch(
 
   const results: Array<string | null> = new Array(texts.length).fill(null);
   // Indexes that still need a one-by-one call.
-  let remaining = texts.map((_, i) => i);
-
-  // OpenAI has no batch endpoint, but a chat request can carry a whole list: plain strings go 25 at a time
-  // (or 5,000 characters) in one request each. Anything else, or a call with only one plain string in all,
-  // keeps the one-by-one path. The same rule as the browser's Gemini batch: the first failed group stops
-  // the rest, the groups that already answered are kept, and the strings left over come back null (the app
-  // handles them on its per-string path). With nothing answered yet the error is thrown so the app shows it.
-  if (providerType === 'openai') {
-    const safe = texts.map((_, i) => i).filter((i) => isBatchSafe(texts[i]));
-    if (safe.length >= 2) {
-      const groups = splitIntoBatches(safe.map((i) => texts[i]));
-      let at = 0;
-      await runBatchGroups({
-        groups,
-        timeoutMs: OPENAI_BATCH_TIMEOUT_MS,
-        budgetMs: BATCH_CALL_BUDGET_MS,
-        send: (group) =>
-          openAiTranslateBatchShared(
-            async (body) => {
-              const res = await fetchWithTimeout(
-                'https://api.openai.com/v1/chat/completions',
-                { method: 'POST', headers: { Authorization: `Bearer ${trimmedKey}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body) },
-                OPENAI_BATCH_TIMEOUT_MS
-              );
-              return { ok: res.ok, status: res.status, data: res.ok ? await res.json() : null };
-            },
-            group,
-            targetLang,
-            src,
-            'OpenAI'
-          ),
-        onAnswer: (group, out) => {
-          const idxs = safe.slice(at, at + group.length);
-          at += group.length;
-          idxs.forEach((idx, k) => {
-            results[idx] = out.translations[k];
-          });
-        },
-      });
-      // Every plain string is settled here, answered or null: none goes one by one after a stop.
-      const done = new Set(safe);
-      remaining = remaining.filter((i) => !done.has(i));
-    }
-  }
+  const remaining = texts.map((_, i) => i);
 
   // Providers without a batch endpoint: per-text calls, 4 at a time
   let next = 0;

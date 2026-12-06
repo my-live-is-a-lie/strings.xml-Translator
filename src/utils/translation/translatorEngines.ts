@@ -24,7 +24,6 @@ const ENGINE_LABELS: Record<string, string> = {
   mymemory: 'MyMemory',
   lara: 'Lara Translate',
   deepl: 'DeepL API',
-  openai: 'OpenAI API',
   libretranslate: 'LibreTranslate',
   glossary: 'Glossary',
   heuristic: 'Heuristic',
@@ -418,7 +417,7 @@ async function translateSingleSegmentUncached(
     return false;
   };
 
-  // Helper for custom API key providers (DeepL, OpenAI, Lara, ...). Always needs the user's key.
+  // Helper for custom API key providers (DeepL, Lara, ...). Always needs the user's key.
   const tryCustomProvider = async (): Promise<string | null> => {
     if (!activeProvider.apiKey) {
       return null;
@@ -510,8 +509,7 @@ async function translateSingleSegmentUncached(
         if (cleaned && !isPollutedTranslation(cleaned)) {
           const restored = postProcess(restoreSegmentSyntax(cleaned, tokens, usesEscapedDoubleQuotes));
           if (!breaksIcuStructure(restored) && !changesLineBreaks(restored) && !isEchoReply(coreText, restored, baseLang)) {
-            // OpenAI records its own tokens when the reply arrives; the others (characters only) count a usable reply
-            if (activeProvider.type !== 'openai') recordUsage({ providerType: activeProvider.type, chars: coreText.length, ms: Date.now() - directStartedAt });
+            recordUsage({ providerType: activeProvider.type, chars: coreText.length, ms: Date.now() - directStartedAt });
             clearProviderRuntimeErrorOnSuccess(activeProvider.id);
             return restored;
           }

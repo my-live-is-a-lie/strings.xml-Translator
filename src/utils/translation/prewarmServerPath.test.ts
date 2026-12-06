@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// Pins how the client sends bulk strings through the translation server (DeepL, OpenAI on the web, ...).
+// Pins how the client sends bulk strings through the translation server (DeepL, LibreTranslate, ...).
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   clearTranslationCache,

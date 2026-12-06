@@ -98,40 +98,6 @@ describe('directCallProviderWithKey: DeepL', () => {
   });
 });
 
-describe('directCallProviderWithKey: OpenAI', () => {
-  const reply = (content: string) => () => json(200, { choices: [{ message: { content } }] });
-
-  it('names the source and target language and the plural form in the prompt', async () => {
-    const fn = stubFetch(reply('x'));
-    await directCallProviderWithKey('openai', 'sk-1', 'Hello', 'ar', 'Arabic', 'few', undefined, undefined, 'fr');
-    const prompt: string = call(0, fn).body.messages[1].content;
-    expect(prompt).toContain('from French');
-    expect(prompt).toContain('Arabic (ar)');
-    expect(prompt).toContain('CLDR plural form: few');
-    expect(call(0, fn).init.headers).toMatchObject({ Authorization: 'Bearer sk-1' });
-  });
-
-  it('trims the key before using it', async () => {
-    const fn = stubFetch(reply('x'));
-    await directCallProviderWithKey('openai', '  sk-1  ', 'Hello', 'ar');
-    expect(call(0, fn).init.headers).toMatchObject({ Authorization: 'Bearer sk-1' });
-  });
-
-  it('rejects a reply that breaks the placeholders', async () => {
-    stubFetch(reply('مرحبا'));
-    await expect(directCallProviderWithKey('openai', 'sk-1', 'Hello %1$s', 'ar')).rejects.toMatchObject({
-      name: 'StructuralError',
-    });
-  });
-
-  it('fails on an empty reply and on an HTTP error', async () => {
-    stubFetch(() => json(200, { choices: [] }));
-    await expect(directCallProviderWithKey('openai', 'sk-1', 'Hello', 'ar')).rejects.toThrow(/OpenAI/);
-    stubFetch(() => json(401, {}));
-    await expect(directCallProviderWithKey('openai', 'sk-1', 'Hello', 'ar')).rejects.toThrow(/OpenAI/);
-  });
-});
-
 describe('directCallProviderWithKey: LibreTranslate', () => {
   it('LibreTranslate defaults to the public host and leaves out a missing or "none" key', async () => {
     const fn = stubFetch(() => json(200, { translatedText: 'hallo' }));
@@ -165,17 +131,16 @@ describe('directCallProviderWithKey: auto-detect', () => {
   };
 
   it('tries the provider that matches the key shape first', async () => {
-    expect(await firstUrl('sk-abc')).toContain('api.openai.com');
     expect(await firstUrl('abc:fx')).toContain('api-free.deepl.com');
     expect(await firstUrl('AIzaabc')).toContain('generativelanguage.googleapis.com');
   });
 
   it('returns the first provider that answers and reports its type', async () => {
     stubFetch((url) =>
-      url.includes('openai') ? json(200, { choices: [{ message: { content: 'مرحبا' } }] }) : json(500, {})
+      url.includes('deepl') ? json(200, { translations: [{ text: 'مرحبا' }] }) : json(500, {})
     );
-    const r = await directCallProviderWithKey('auto', 'sk-abc', 'Hello', 'ar');
-    expect(r).toEqual({ translatedText: 'مرحبا', detectedType: 'openai' });
+    const r = await directCallProviderWithKey('auto', 'abc:fx', 'Hello', 'ar');
+    expect(r).toEqual({ translatedText: 'مرحبا', detectedType: 'deepl' });
   });
 
   it('never tries LibreTranslate on its own', async () => {
@@ -190,10 +155,8 @@ describe('directCallProviderWithKey: auto-detect', () => {
   });
 
   it('treats an unknown provider type like auto', async () => {
-    stubFetch((url) =>
-      url.includes('openai') ? json(200, { choices: [{ message: { content: 'ok' } }] }) : json(500, {})
-    );
-    const r = await directCallProviderWithKey('something-else', 'sk-abc', 'Hello', 'ar');
-    expect(r.detectedType).toBe('openai');
+    stubFetch((url) => (url.includes('deepl') ? json(200, { translations: [{ text: 'ok' }] }) : json(500, {})));
+    const r = await directCallProviderWithKey('something-else', 'abc:fx', 'Hello', 'ar');
+    expect(r.detectedType).toBe('deepl');
   });
 });

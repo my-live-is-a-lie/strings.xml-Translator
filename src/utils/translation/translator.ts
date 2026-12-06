@@ -5,13 +5,11 @@ import { normalizePluralsForLanguage } from '../xmlParser';
 import { recordUsage } from './usageMeter';
 import { fetchWithTimeout } from '../../shared/translateCore';
 import { hasMultilineIcuBlock, validatePlaceholders } from '../qa/placeholderCheck';
-import { API_BASE, SuggestionResult, TranslationEngine, activeSourceLang, getActiveProvider, directProvidersAvailable, logFallback, serverProvidersAvailable, stripMetadataLabels } from './translatorCore';
+import { API_BASE, SuggestionResult, TranslationEngine, activeSourceLang, getActiveProvider, logFallback, stripMetadataLabels } from './translatorCore';
 import { cacheKeyFor, cacheSegmentResult, cachedSegmentLookup } from './translatorCache';
 import { glossaryMatch, isEchoReply, normalizeEngineReply, translateSingleSegment } from './translatorEngines';
 import { GEMINI_BATCH_MAX_CHARS, GEMINI_BATCH_MAX_TEXTS, geminiTranslateBatch } from './geminiBatch';
-import { BATCH_MAX_CHARS, BATCH_MAX_TEXTS, POLLUTED_RESULT, runBatchGroups, selectBatchable, splitIntoBatches } from './batchCore';
-import { OPENAI_BATCH_TIMEOUT_MS, openAiTranslateBatch } from './openAiBatch';
-import { nativeFetch } from './nativeHttp';
+import { POLLUTED_RESULT, runBatchGroups, selectBatchable, splitIntoBatches } from './batchCore';
 import { GeminiHttpError } from '../../shared/providerErrors';
 import { clearProviderRuntimeErrorOnSuccess, recordModelRuntimeSuccess, reportProviderKeyProblem } from './providerModels';
 // Public surface of the translation engine. The implementation lives in translatorCore, translatorCache and translatorEngines.
@@ -133,8 +131,8 @@ export async function suggestTranslation(
 // Plain strings (no format tokens, markup, quotes or line breaks) are sent in groups, so a large file costs a
 // few requests instead of one per string. Results go into the same cache the per-string path reads, so
 // nothing else changes. Anything not batch-safe keeps the normal path. One function serves every provider;
-// a "sender" says how one group is sent (Gemini from the browser, OpenAI from the app, the rest through the
-// server). The first failed group stops the rest (see runBatchGroups); the per-string path reports errors.
+// a "sender" says how one group is sent (Gemini from the browser, the rest through the server). The first
+// failed group stops the rest (see runBatchGroups); the per-string path reports errors.
 
 interface BatchSender {
   /** Fewer strings than this are left to the per-string path (a batch of one has no advantage there). */
@@ -201,38 +199,6 @@ function batchSenderFor(
         // A definite key problem stays on the provider card, as in the per-string path.
         if (err instanceof GeminiHttpError && err.keyProblem) reportProviderKeyProblem(provider.id, err.keyProblem);
       },
-    };
-  }
-
-  if (!serverProvidersAvailable()) {
-    // The app without a server: OpenAI is called straight from the device, like the per-string path does.
-    if (provider.type !== 'openai' || !directProvidersAvailable()) return null;
-    return {
-      minTexts: 2,
-      maxTexts: BATCH_MAX_TEXTS,
-      maxChars: BATCH_MAX_CHARS,
-      timeoutMs: OPENAI_BATCH_TIMEOUT_MS,
-      budgetMs: 55000,
-      send: async (group, { startedAt }) => {
-        const out = await openAiTranslateBatch(
-          async (body) => {
-            const res = await nativeFetch<unknown>('https://api.openai.com/v1/chat/completions', {
-              method: 'POST',
-              headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
-              data: body,
-              timeoutMs: OPENAI_BATCH_TIMEOUT_MS,
-            });
-            return { ok: res.ok, status: res.status, data: res.data };
-          },
-          group,
-          directLang,
-          sourceLang,
-          'OpenAI API'
-        );
-        if (out.usage) usage('openai', group, startedAt, out.usage);
-        return { translations: out.translations };
-      },
-      onFailure: (err) => logFallback('openai batch', err),
     };
   }
 

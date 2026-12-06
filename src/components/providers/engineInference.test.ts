@@ -9,7 +9,6 @@ describe('providers offered when adding one', () => {
       'gemini',
       'lara',
       'deepl',
-      'openai',
       'libretranslate',
     ]);
   });
@@ -24,7 +23,6 @@ describe('providers offered when adding one', () => {
     expect(inferEngineFromName('Gemini API', 'auto')).toBe('gemini');
     expect(inferEngineFromName('Lara Translate', 'auto')).toBe('lara');
     expect(inferEngineFromName('DeepL API', 'auto')).toBe('deepl');
-    expect(inferEngineFromName('OpenAI API', 'auto')).toBe('openai');
     expect(inferEngineFromName('LibreTranslate', 'auto')).toBe('libretranslate');
   });
 

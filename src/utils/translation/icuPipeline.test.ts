@@ -113,7 +113,7 @@ describe('a structurally damaged reply is not retried', () => {
     // A plain error without a retryable status is not retried, and the structural
     // rejection must behave the same way (it used to fall through to `false` only by luck).
     expect(isRetryableError(new Error('Gemini: damaged ICU'))).toBe(false);
-    const structural = new Error('OpenAI: الردّ يخالف بنية ICU');
+    const structural = new Error('Gemini: الردّ يخالف بنية ICU');
     structural.name = 'StructuralError';
     expect(isRetryableError(structural)).toBe(false);
   });

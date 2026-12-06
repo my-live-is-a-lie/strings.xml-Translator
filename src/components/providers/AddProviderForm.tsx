@@ -100,7 +100,6 @@ export const AddProviderForm: React.FC<AddProviderFormProps> = ({ open, isAr, on
         lara: 'Lara Translate',
         deepl: 'DeepL API',
         gemini: 'Gemini API',
-        openai: 'OpenAI API',
         libretranslate: 'LibreTranslate',
       };
 

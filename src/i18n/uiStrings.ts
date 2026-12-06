@@ -213,7 +213,6 @@ export const UI_STRINGS: Record<string, { en: string; ar: string }> = {
   "gemini_ai_engine": { en: "Gemini API", ar: "Gemini API" },
   "google_neural_translate": { en: "Google Neural Translate", ar: "الترجمة العصبية من جوجل" },
   "deepl_neural_mt": { en: "DeepL API", ar: "DeepL API" },
-  "openai_gpt_translator": { en: "OpenAI API", ar: "OpenAI API" },
   "mymemory_tm": { en: "MyMemory TM", ar: "ذاكرة الترجمة التشاركية" },
   "edit_name_or_api_key": { en: "Edit name or API key", ar: "تعديل الاسم أو مفتاح API" },
   "delete_provider": { en: "Delete provider", ar: "حذف مزود الترجمة" },

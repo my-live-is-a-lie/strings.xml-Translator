@@ -1,6 +1,6 @@
 // Pieces of a one-request batch that do not depend on the provider: which strings may go in, how they are
 // grouped, how the JSON reply is read and which reply texts are accepted. Used by the Gemini batch in the
-// browser and by the OpenAI batch on the server, so both apply the same rules.
+// browser and by the bulk requests to the translation server, so both apply the same rules.
 import { sourceLangName } from '../../shared/sourceLang';
 import { noTranslationNeeded } from '../qa/noTranslationNeeded';
 import { validatePlaceholders } from '../qa/placeholderCheck';
@@ -151,8 +151,8 @@ export interface RunBatchGroupsOptions<R> {
 }
 
 /**
- * The one rule for sending groups, used by every batch (browser Gemini and OpenAI, the server's OpenAI,
- * and the bulk requests to the translation server). Groups go one at a time, in order. The first failed
+ * The one rule for sending groups, used by every batch (the browser's Gemini batch and the bulk requests
+ * to the translation server). Groups go one at a time, in order. The first failed
  * group stops the rest and keeps the groups that already answered; if nothing answered yet the error is
  * thrown so the caller can show it. The strings left over are the caller's to handle (the per-string path).
  */

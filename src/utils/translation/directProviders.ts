@@ -6,21 +6,17 @@ import { deeplRequestFields, type DeeplOptions } from '../../shared/deeplOptions
 import {
   fetchGoogleGtxRaw,
   normalizeForComparison,
-  openAiSingleRequestBody,
   providerHttpError,
   stripMetadataWrappers,
 } from '../../shared/translateCore';
 import { abortable, nativeFetch } from './nativeHttp';
-import { recordUsage } from './usageMeter';
-import { validatePlaceholders } from '../qa/placeholderCheck';
 import { geminiTranslateDirect } from './geminiDirect';
 import { classifyLaraError, ProviderKeyError, type LaraKeyProblem } from '../../shared/providerErrors';
-import { normalizeSourceLang, sourceLangName, deeplSourceCode, laraSourceCode } from '../../shared/sourceLang';
+import { normalizeSourceLang, deeplSourceCode, laraSourceCode } from '../../shared/sourceLang';
 
 export const DIRECT_PROVIDER_TYPES = [
   'lara',
   'deepl',
-  'openai',
   'gemini',
   'libretranslate',
 ] as const;
@@ -198,40 +194,6 @@ export async function directCallProviderWithKey(
     return stripMetadataWrappers(text, sourceText);
   };
 
-  const tryOpenAI = async (): Promise<string> => {
-    const startedAt = Date.now();
-    const res = await nativeFetch<{
-      choices?: Array<{ message?: { content?: string } }>;
-      usage?: { prompt_tokens?: number; completion_tokens?: number };
-    }>('https://api.openai.com/v1/chat/completions', {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${trimmedKey}`, 'Content-Type': 'application/json' },
-      data: openAiSingleRequestBody(sourceText, sourceLangName(src), targetLang, targetLocaleName, pluralQuantity),
-    });
-    if (!res.ok) throw providerHttpError('OpenAI API', res.status);
-    // Tokens are billed for every reply that arrives, even one rejected below, so they are counted here.
-    if (res.data?.usage) {
-      recordUsage({
-        providerType: 'openai',
-        chars: sourceText.length,
-        inputTokens: res.data.usage.prompt_tokens,
-        outputTokens: res.data.usage.completion_tokens,
-        ms: Date.now() - startedAt,
-      });
-    }
-    const content = res.data?.choices?.[0]?.message?.content;
-    if (!content) throw new Error('OpenAI API: استجابة فارغة / Empty response');
-    const cleaned = stripMetadataWrappers(content, sourceText);
-    // Never return a reply that breaks the ICU structure (it throws at runtime).
-    if (!validatePlaceholders(sourceText, cleaned, targetLang).valid) {
-      throw Object.assign(
-          new Error('OpenAI API: الردّ يخالف بنية ICU / The AI reply damaged the ICU MessageFormat structure'),
-          { name: 'StructuralError' }
-        );
-    }
-    return cleaned;
-  };
-
   const tryLara = async (): Promise<string> => {
     const { AccessKey, AuthToken, Translator: LaraTranslator } = await loadLara();
     const laraTarget = laraTargetFor(targetLang);
@@ -371,7 +333,6 @@ export async function directCallProviderWithKey(
   const runners: Record<DirectProviderType, { type: string; fn: () => Promise<string> }> = {
     lara: { type: 'lara', fn: tryLara },
     deepl: { type: 'deepl', fn: tryDeepL },
-    openai: { type: 'openai', fn: tryOpenAI },
     gemini: { type: 'gemini', fn: tryGemini },
     libretranslate: { type: 'libretranslate', fn: tryLibre },
   };
@@ -387,7 +348,6 @@ export async function directCallProviderWithKey(
   // AI Studio Gemini keys (AIza... and the newer AQ.. format) are the common Google shape here.
   if (trimmedKey.startsWith('AIza') || trimmedKey.startsWith('AQ.'))
     order = ['gemini', ...order.filter((t) => t !== 'gemini')];
-  else if (trimmedKey.startsWith('sk-')) order = ['openai', ...order.filter((t) => t !== 'openai')];
   else if (trimmedKey.endsWith(':fx')) order = ['deepl', ...order.filter((t) => t !== 'deepl')];
   else if ((trimmedKey.includes(':') && !trimmedKey.endsWith(':fx')) || trimmedKey.toLowerCase().includes('lara'))
     order = ['lara', ...order.filter((t) => t !== 'lara')];

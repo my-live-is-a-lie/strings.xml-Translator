@@ -22,9 +22,9 @@ const oldSignature = (id: string, type: string) => new RegExp(`^${id}:${type}:[^
 
 describe('translation cache key', () => {
   it('keeps the old format for a provider that is not DeepL', () => {
-    const p = addCustomProvider({ name: 'OpenAI', type: 'openai', apiKey: 'sk-x' });
+    const p = addCustomProvider({ name: 'Lara', type: 'lara', apiKey: 'id:secret' });
     setActiveProviderId(p.id);
-    expect(keyFor()).toMatch(oldSignature(p.id, 'openai'));
+    expect(keyFor()).toMatch(oldSignature(p.id, 'lara'));
   });
 
   it('keeps the old format for DeepL without options', () => {
@@ -56,10 +56,10 @@ describe('translation cache key', () => {
 
 describe('translation cache key and source language', () => {
   it('keeps the old key for an English source and differs for another source language', () => {
-    const p = addCustomProvider({ name: 'OpenAI', type: 'openai', apiKey: 'sk-x' });
+    const p = addCustomProvider({ name: 'Lara', type: 'lara', apiKey: 'id:secret' });
     setActiveProviderId(p.id);
     const en = keyFor();
-    expect(en).toMatch(oldSignature(p.id, 'openai'));
+    expect(en).toMatch(oldSignature(p.id, 'lara'));
     setActiveSourceLang('fr');
     const fr = keyFor();
     expect(fr).not.toBe(en);

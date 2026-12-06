@@ -6,7 +6,6 @@ import { dailyUsageSink, formatCount, onOpenUsagePanel, useDailyUsage } from '..
 
 const NAMES: Record<string, string> = {
   gemini: 'Gemini',
-  openai: 'OpenAI',
   deepl: 'DeepL',
   lara: 'Lara',
   libretranslate: 'LibreTranslate',

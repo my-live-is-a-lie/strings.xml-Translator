@@ -287,7 +287,6 @@ export type ProviderEngineType =
   | 'mymemory'
   | 'lara'
   | 'deepl'
-  | 'openai'
   | 'libretranslate';
 
 export interface TranslationProviderConfig {

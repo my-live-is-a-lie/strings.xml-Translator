@@ -70,9 +70,7 @@ export const ProviderListItem: React.FC<ProviderListItemProps> = ({
                     ? t('google_neural_translate')
                     : prov.type === 'deepl'
                       ? t('deepl_neural_mt')
-                      : prov.type === 'openai'
-                        ? t('openai_gpt_translator')
-                        : t('mymemory_tm')}
+                      : t('mymemory_tm')}
             </span>
           </div>
           {isSelected && <Check className="w-4 h-4 text-[#1EB996] shrink-0" />}

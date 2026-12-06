@@ -215,7 +215,7 @@ The **Auto Translate** switch (settings drawer) translates each **untranslated**
 
 ### Providers
 
-Open **Translate Providers** in the settings drawer. Supported: **Gemini, OpenAI GPT, DeepL, Lara Translate, LibreTranslate** and the built-in **Google Translate**.
+Open **Translate Providers** in the settings drawer. Supported: **Gemini, DeepL, Lara Translate, LibreTranslate** and the built-in **Google Translate**.
 
 - Tap **Add Translator API Key**, type a name or pick an engine from the list (or *Auto-Detect Provider* to recognise it from the key), paste the key, then **Verify & Add to Providers**. The key is tested first.
 - Keys are **encrypted on your device** and sent only to the provider you chose. Restrict the key in the provider's console.

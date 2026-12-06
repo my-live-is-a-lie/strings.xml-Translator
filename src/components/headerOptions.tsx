@@ -19,7 +19,6 @@ export const ENGINE_OPTIONS: Array<{ value: string; nameEn: string; nameAr: stri
   { value: 'gemini', nameEn: 'Gemini API', nameAr: 'Gemini API', labelAr: 'Gemini API', labelEn: 'Gemini API' },
   { value: 'lara', nameEn: 'Lara Translate', nameAr: 'Lara Translate', labelAr: 'Lara Translate', labelEn: 'Lara Translate' },
   { value: 'deepl', nameEn: 'DeepL API', nameAr: 'DeepL API', labelAr: 'DeepL API', labelEn: 'DeepL API' },
-  { value: 'openai', nameEn: 'OpenAI API', nameAr: 'OpenAI API', labelAr: 'OpenAI API', labelEn: 'OpenAI API' },
   { value: 'libretranslate', nameEn: 'LibreTranslate', nameAr: 'LibreTranslate', labelAr: 'LibreTranslate', labelEn: 'LibreTranslate' },
 ];
 

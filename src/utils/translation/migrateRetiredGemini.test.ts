@@ -59,7 +59,7 @@ describe('migrateRetiredGeminiModels', () => {
       gem({ id: 'a', model: 'gemini-2.5-flash-lite' }),
       gem({ id: 'b', model: 'gemini-3.1-flash-lite', thinkingLevel: 'minimal' }),
       gem({ id: 'c' }),
-      { id: 'd', name: 'Other', type: 'openai', model: 'gemini-2.5-pro' } as TranslationProviderConfig,
+      { id: 'd', name: 'Other', type: 'deepl', model: 'gemini-2.5-pro' } as TranslationProviderConfig,
     ];
     saveCustomProviders(list);
     const before = localStorage.getItem('custom_translation_providers_v1');
