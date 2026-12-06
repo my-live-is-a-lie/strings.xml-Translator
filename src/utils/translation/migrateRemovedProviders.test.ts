@@ -30,6 +30,7 @@ describe('migrateRemovedProviders', () => {
       prov({ id: 'y', name: 'Yandex Cloud Translate', type: oldType('yandex') }),
       prov({ id: 'a', name: 'Microsoft Azure Translator', type: oldType('microsoft') }),
       prov({ id: 'g', name: 'Google Cloud', type: oldType('google_cloud') }),
+      prov({ id: 'o', name: 'OpenAI', type: oldType('openai') }),
       prov({ id: 'd', name: 'DeepL API', type: 'deepl' }),
     ]);
     migrateRemovedProviders();
@@ -45,6 +46,13 @@ describe('migrateRemovedProviders', () => {
   it('falls back to the built-in engine when the selected provider is gone', () => {
     saveCustomProviders([prov({ id: 'y', type: oldType('yandex') })]);
     setActiveProviderId('y');
+    migrateRemovedProviders();
+    expect(getActiveProviderId()).toBe('google');
+  });
+
+  it('clears the selection when the saved OpenAI provider is gone', () => {
+    saveCustomProviders([prov({ id: 'o', name: 'OpenAI', type: oldType('openai') })]);
+    setActiveProviderId('o');
     migrateRemovedProviders();
     expect(getActiveProviderId()).toBe('google');
   });

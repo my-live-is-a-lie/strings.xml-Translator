@@ -487,7 +487,7 @@ export function migrateRetiredGeminiModels(): void {
  * Engines that are no longer part of the app. A setup saved while they existed is cleaned up once on
  * launch: nothing can call them any more, so their card would only fail.
  */
-const REMOVED_PROVIDER_TYPES: readonly string[] = ['yandex', 'google_cloud', 'microsoft'];
+const REMOVED_PROVIDER_TYPES: readonly string[] = ['yandex', 'google_cloud', 'microsoft', 'openai'];
 
 /** Pure: the saved providers that are still part of the app. */
 export function dropRemovedProviders(list: TranslationProviderConfig[]): TranslationProviderConfig[] {

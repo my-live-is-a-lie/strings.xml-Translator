@@ -154,9 +154,13 @@ describe('directCallProviderWithKey: auto-detect', () => {
     await expect(directCallProviderWithKey('auto', 'sk-abc', 'Hello', 'ar')).rejects.toThrow(/could not be verified/);
   });
 
-  it('treats an unknown provider type like auto', async () => {
-    stubFetch((url) => (url.includes('deepl') ? json(200, { translations: [{ text: 'ok' }] }) : json(500, {})));
-    const r = await directCallProviderWithKey('something-else', 'abc:fx', 'Hello', 'ar');
-    expect(r.detectedType).toBe('deepl');
+  it('refuses a removed provider type instead of probing the key elsewhere', async () => {
+    const fn = stubFetch((url) =>
+      url.includes('deepl') ? json(200, { translations: [{ text: 'ok' }] }) : json(500, {})
+    );
+    await expect(directCallProviderWithKey('openai', 'sk-abc', 'Hello', 'ar')).rejects.toThrow(
+      /Unknown provider/
+    );
+    expect(fn).not.toHaveBeenCalled();
   });
 });

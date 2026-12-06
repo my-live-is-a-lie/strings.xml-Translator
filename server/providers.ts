@@ -271,6 +271,11 @@ export async function callProviderWithKey(
     return { translatedText: await runner.fn(), detectedType: runner.type };
   }
 
+  // Only Auto-Detect tries the key against every provider. Any other type the app does not know is a
+  // saved provider that was removed: refuse it, so its key is never spent on the remaining services.
+  if (providerType !== 'auto')
+    throw new Error('Unknown provider. / مزود غير معروف.');
+
   // Auto-detect: order the probes by the key's shape, then run them in parallel.
   // The first success in priority order wins, so the total time is bounded by the slowest probe, not the sum.
   let order: ProviderType[] = [...AUTO_PROBE_TYPES];

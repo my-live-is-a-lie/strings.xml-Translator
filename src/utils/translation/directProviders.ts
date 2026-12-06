@@ -343,6 +343,10 @@ export async function directCallProviderWithKey(
     return { translatedText, detectedType: runner.type };
   }
 
+  // Only Auto-Detect tries the key against every provider. Any other type the app does not know is a
+  // saved provider that was removed: refuse it, so its key is never spent on the remaining services.
+  if (providerType !== 'auto') throw new Error(`Unknown provider "${providerType}".`);
+
   // Auto-detect based on key pattern
   let order: DirectProviderType[] = [...DIRECT_PROVIDER_TYPES.filter((t) => t !== 'libretranslate')];
   // AI Studio Gemini keys (AIza... and the newer AQ.. format) are the common Google shape here.

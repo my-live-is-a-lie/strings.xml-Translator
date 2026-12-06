@@ -85,3 +85,11 @@ describe('DeepL options from untrusted input', () => {
   });
 
 });
+
+describe('Removed provider types', () => {
+  it('refuses a type the app no longer has instead of probing the key elsewhere', async () => {
+    const fn = stubFetch(['مرحبا']);
+    await expect(callProviderWithKey('openai', 'sk-abc', 'Hello', 'ar')).rejects.toThrow(/Unknown provider/);
+    expect(fn).not.toHaveBeenCalled();
+  });
+});
