@@ -513,7 +513,7 @@ const HeaderBase: React.FC<HeaderProps> = ({
                 )}
               </div>
               {savedFilesCount > 0 && (
-                <span className="text-[11px] font-bold text-white tabular-nums px-0.5">
+                <span className="text-[11px] font-bold text-slate-900 dark:text-white tabular-nums px-0.5">
                   {savedFilesCount}
                 </span>
               )}

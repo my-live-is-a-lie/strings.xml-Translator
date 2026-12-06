@@ -2923,7 +2923,7 @@ export const TranslationEditor: React.FC<TranslationEditorProps> = ({
           </>)}
         </div>
 
-        {slot('r3', '', <div className="rounded-2xl overflow-hidden empty:hidden"><UsageLine /></div>)}
+        {slot('r3', '', <div className="rounded-2xl overflow-hidden border border-slate-200/80 dark:border-transparent empty:hidden"><UsageLine /></div>)}
         {slot('r4', '', <DemoBanner isAr={isAr} placement="editor" className="mt-2" />)}
       </div>
 

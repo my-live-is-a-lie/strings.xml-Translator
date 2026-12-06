@@ -20,7 +20,7 @@ export const EditorNavFooter: React.FC<EditorNavFooterProps> = ({
 }) => {
   const { t, tb } = useT();
   return (
-    <div className="flex items-center gap-3 text-[11px] text-slate-500 dark:text-slate-400 px-4 py-0.5">
+    <div className="kb-nav flex items-center gap-3 text-[11px] text-slate-500 dark:text-slate-400 px-4 py-0.5">
       <div className="flex items-center gap-1.5">
         <button
           onClick={() => onPrevious()}
