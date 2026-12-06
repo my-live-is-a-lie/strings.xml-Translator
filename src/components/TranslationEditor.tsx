@@ -2912,18 +2912,18 @@ export const TranslationEditor: React.FC<TranslationEditorProps> = ({
             onSuggest={handleSuggest}
             onOpenLanguageModal={() => setShowLangModal(true)}
           />
-          <UsageLine />
+          <EditorNavFooter
+            isAr={isAr}
+            currentIndex={currentIndex}
+            totalCount={totalCount}
+            onPrevious={() => discardDraftAndNavigate(onNavigatePrevious)}
+            onNext={() => discardDraftAndNavigate(onNavigateNext)}
+            onNextUntranslated={() => discardDraftAndNavigate(onNavigateNextUntranslated)}
+          />
           </>)}
         </div>
 
-        {slot('r3', '', <EditorNavFooter
-          isAr={isAr}
-          currentIndex={currentIndex}
-          totalCount={totalCount}
-          onPrevious={() => discardDraftAndNavigate(onNavigatePrevious)}
-          onNext={() => discardDraftAndNavigate(onNavigateNext)}
-          onNextUntranslated={() => discardDraftAndNavigate(onNavigateNextUntranslated)}
-        />)}
+        {slot('r3', '', <div className="rounded-2xl overflow-hidden empty:hidden"><UsageLine /></div>)}
         {slot('r4', '', <DemoBanner isAr={isAr} placement="editor" className="mt-2" />)}
       </div>
 
