@@ -46,7 +46,7 @@ export const EditorNavFooter: React.FC<EditorNavFooterProps> = ({
 
       <button
         onClick={onNextUntranslated}
-        className="ms-auto me-4 text-[#1EB996] hover:underline cursor-pointer"
+        className="ms-auto me-2 text-[#1EB996] hover:underline cursor-pointer"
       >
         {tb('next_untranslated')}
       </button>
