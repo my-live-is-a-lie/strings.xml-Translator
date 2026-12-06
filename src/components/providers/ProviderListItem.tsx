@@ -64,21 +64,15 @@ export const ProviderListItem: React.FC<ProviderListItemProps> = ({
             <span className="text-[10px] text-slate-600 dark:text-slate-400 truncate">
               {prov.type === 'lara'
                 ? t('lara_translate_ai')
-                : prov.type === 'yandex'
-                  ? t('yandex_ai_translator')
-                  : prov.type === 'gemini'
-                    ? t('gemini_ai_engine')
-                    : prov.type === 'google_cloud'
-                      ? 'Google Cloud'
-                    : prov.type === 'google'
-                      ? t('google_neural_translate')
-                      : prov.type === 'deepl'
-                        ? t('deepl_neural_mt')
-                        : prov.type === 'openai'
-                          ? t('openai_gpt_translator')
-                          : prov.type === 'microsoft'
-                            ? t('microsoft_azure_mt')
-                            : t('mymemory_tm')}
+                : prov.type === 'gemini'
+                  ? t('gemini_ai_engine')
+                  : prov.type === 'google'
+                    ? t('google_neural_translate')
+                    : prov.type === 'deepl'
+                      ? t('deepl_neural_mt')
+                      : prov.type === 'openai'
+                        ? t('openai_gpt_translator')
+                        : t('mymemory_tm')}
             </span>
           </div>
           {isSelected && <Check className="w-4 h-4 text-[#1EB996] shrink-0" />}

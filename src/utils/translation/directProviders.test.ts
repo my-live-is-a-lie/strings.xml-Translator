@@ -132,53 +132,7 @@ describe('directCallProviderWithKey: OpenAI', () => {
   });
 });
 
-describe('directCallProviderWithKey: Google Cloud, Microsoft, Yandex, LibreTranslate', () => {
-  it('Google Cloud sends the key in a header, not the URL, with base target code', async () => {
-    const fn = stubFetch(() => json(200, { data: { translations: [{ translatedText: 'bonjour' }] } }));
-    await directCallProviderWithKey('google_cloud', 'gkey', 'Hello', 'pt-rBR', undefined, undefined, undefined, undefined, 'de');
-    const c = call(0, fn);
-    expect(c.url).not.toContain('gkey');
-    expect(c.init.headers).toMatchObject({ 'X-goog-api-key': 'gkey' });
-    expect(c.body).toMatchObject({ q: 'Hello', source: 'de', target: 'pt' });
-  });
-
-  it('Microsoft puts from/to in the URL and the text in the body', async () => {
-    const fn = stubFetch(() => json(200, [{ translations: [{ text: 'hola' }] }]));
-    await directCallProviderWithKey('microsoft', 'mkey', 'Hello', 'es', undefined, undefined, undefined, undefined, 'fr');
-    const c = call(0, fn);
-    expect(c.url).toContain('from=fr');
-    expect(c.url).toContain('to=es');
-    expect(c.body).toEqual([{ Text: 'Hello' }]);
-  });
-
-  it('Yandex uses an Api-Key header, or Bearer for t1. tokens, and sends the folder id', async () => {
-    const fn = stubFetch(() => json(200, { translations: [{ text: 'привет' }] }));
-    await directCallProviderWithKey('yandex', 'AQVNkey', 'Hello', 'ru', undefined, undefined, 'folder1');
-    await directCallProviderWithKey('yandex', 't1.token', 'Hello', 'ru');
-    expect(call(0, fn).init.headers).toMatchObject({ Authorization: 'Api-Key AQVNkey' });
-    expect(call(0, fn).body).toMatchObject({ folderId: 'folder1', targetLanguageCode: 'ru', texts: ['Hello'] });
-    expect(call(1, fn).init.headers).toMatchObject({ Authorization: 'Bearer t1.token' });
-    expect(call(1, fn).body.folderId).toBeUndefined();
-  });
-
-  it('Yandex falls back to YandexGPT when the translate call fails, naming the source language', async () => {
-    const fn = stubFetch((url) =>
-      url.includes('translate/v2')
-        ? json(403, {})
-        : json(200, { result: { alternatives: [{ message: { text: 'привет' } }] } })
-    );
-    const r = await directCallProviderWithKey('yandex', 'AQVNkey', 'Hello', 'ru', undefined, undefined, 'f1', undefined, 'fr');
-    expect(r.translatedText).toBe('привет');
-    expect(call(1, fn).url).toContain('llm.api.cloud.yandex.net');
-    expect(call(1, fn).body.modelUri).toBe('gpt://f1/yandexgpt-lite/latest');
-    expect(call(1, fn).body.messages[1].text).toContain('from French');
-  });
-
-  it('Yandex fails when both calls fail', async () => {
-    stubFetch(() => json(403, {}));
-    await expect(directCallProviderWithKey('yandex', 'AQVNkey', 'Hello', 'ru')).rejects.toThrow(/Yandex/);
-  });
-
+describe('directCallProviderWithKey: LibreTranslate', () => {
   it('LibreTranslate defaults to the public host and leaves out a missing or "none" key', async () => {
     const fn = stubFetch(() => json(200, { translatedText: 'hallo' }));
     await directCallProviderWithKey('libretranslate', 'none', 'Hello', 'de');
@@ -213,8 +167,7 @@ describe('directCallProviderWithKey: auto-detect', () => {
   it('tries the provider that matches the key shape first', async () => {
     expect(await firstUrl('sk-abc')).toContain('api.openai.com');
     expect(await firstUrl('abc:fx')).toContain('api-free.deepl.com');
-    expect(await firstUrl('AQVNxyz')).toContain('translate.api.cloud.yandex.net');
-    expect(await firstUrl('trnsl.1.1.abc')).toContain('translate.api.cloud.yandex.net');
+    expect(await firstUrl('AIzaabc')).toContain('generativelanguage.googleapis.com');
   });
 
   it('returns the first provider that answers and reports its type', async () => {

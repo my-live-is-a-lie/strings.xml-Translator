@@ -15,7 +15,7 @@ import { nativeFetch } from './nativeHttp';
 import { GeminiHttpError } from '../../shared/providerErrors';
 import { clearProviderRuntimeErrorOnSuccess, recordModelRuntimeSuccess, reportProviderKeyProblem } from './providerModels';
 // Public surface of the translation engine. The implementation lives in translatorCore, translatorCache and translatorEngines.
-export { LARA_INSTRUCTION_MAX_WORDS, addCustomProvider, getActiveProviderId, getActiveSourceLang, getAllTranslationProviders, getAutoTranslateEnabled, getCustomProviders, isRetryableError, migrateCustomProviderKeys, migrateRetiredGeminiModels, parseLaraInstructions, removeCustomProvider, saveCustomProviders, setActiveProviderId, setActiveSourceLang, setAutoTranslateEnabled, testProviderApiKey, updateCustomProvider, withRetry, withTranslationProvider } from './translatorCore';
+export { LARA_INSTRUCTION_MAX_WORDS, addCustomProvider, getActiveProviderId, getActiveSourceLang, getAllTranslationProviders, getAutoTranslateEnabled, getCustomProviders, isRetryableError, migrateCustomProviderKeys, migrateRemovedProviders, migrateRetiredGeminiModels, parseLaraInstructions, removeCustomProvider, saveCustomProviders, setActiveProviderId, setActiveSourceLang, setAutoTranslateEnabled, testProviderApiKey, updateCustomProvider, withRetry, withTranslationProvider } from './translatorCore';
 export type { ProviderEngineType, ProviderTestResult, TranslationProviderConfig } from './translatorCore';
 export { cacheKeyFor, clearTranslationCache } from './translatorCache';
 export { GTX_STATUS_EVENT, engineLabel, gtxLooksUnavailable, isEchoReply, normalizeEngineReply } from './translatorEngines';

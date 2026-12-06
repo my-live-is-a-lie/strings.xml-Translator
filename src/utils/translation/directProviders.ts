@@ -4,7 +4,6 @@
 
 import { deeplRequestFields, type DeeplOptions } from '../../shared/deeplOptions';
 import {
-  SYSTEM_INSTRUCTION,
   fetchGoogleGtxRaw,
   normalizeForComparison,
   openAiSingleRequestBody,
@@ -19,13 +18,10 @@ import { classifyLaraError, ProviderKeyError, type LaraKeyProblem } from '../../
 import { normalizeSourceLang, sourceLangName, deeplSourceCode, laraSourceCode } from '../../shared/sourceLang';
 
 export const DIRECT_PROVIDER_TYPES = [
-  'yandex',
   'lara',
   'deepl',
   'openai',
-  'google_cloud',
   'gemini',
-  'microsoft',
   'libretranslate',
 ] as const;
 
@@ -179,62 +175,6 @@ export async function directCallProviderWithKey(
   const trimmedKey = apiKey.trim();
   const trimmedFolderId = folderId?.trim() || '';
 
-  const tryYandex = async (): Promise<string> => {
-    const authHeader = trimmedKey.startsWith('t1.') ? `Bearer ${trimmedKey}` : `Api-Key ${trimmedKey}`;
-    const cloudRes = await nativeFetch<{ translations?: Array<{ text?: string }> }>(
-      'https://translate.api.cloud.yandex.net/translate/v2/translate',
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: authHeader },
-        data: {
-          sourceLanguageCode: src,
-          targetLanguageCode: baseLang,
-          texts: [sourceText],
-          ...(trimmedFolderId ? { folderId: trimmedFolderId } : {}),
-        },
-      }
-    );
-    if (cloudRes.ok && cloudRes.data?.translations?.[0]?.text) {
-      return stripMetadataWrappers(cloudRes.data.translations[0].text, sourceText);
-    }
-
-    // Fallback: YandexGPT
-    const aiRes = await nativeFetch<{
-      result?: { alternatives?: Array<{ message?: { text?: string } }> };
-    }>('https://llm.api.cloud.yandex.net/foundationModels/v1/completion', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: authHeader,
-        ...(trimmedFolderId ? { 'x-folder-id': trimmedFolderId } : {}),
-      },
-      data: {
-        modelUri: `gpt://${trimmedFolderId || 'b1g'}/yandexgpt-lite/latest`,
-        completionOptions: { stream: false, temperature: 0.1, maxTokens: '200' },
-        messages: [
-          { role: 'system', text: SYSTEM_INSTRUCTION },
-          {
-            role: 'user',
-            text: `Translate from ${sourceLangName(src)} to ${targetLocaleName || baseLang}. Return ONLY the translated text:\n${sourceText}`,
-          },
-        ],
-      },
-    });
-    if (aiRes.ok && aiRes.data?.result?.alternatives?.[0]?.message?.text) {
-      const cleaned = stripMetadataWrappers(aiRes.data.result.alternatives[0].message.text, sourceText);
-      // Never return a reply that breaks the ICU structure (it throws at runtime).
-      if (!validatePlaceholders(sourceText, cleaned, targetLang).valid) {
-        throw Object.assign(
-          new Error('Yandex Cloud Translate: الردّ يخالف بنية ICU / The AI reply damaged the ICU MessageFormat structure'),
-          { name: 'StructuralError' }
-        );
-      }
-      return cleaned;
-    }
-
-    throw new Error('Yandex Cloud Translate: فشل التحقق من المفتاح / Authentication failed: check key and folder ID.');
-  };
-
   const tryDeepL = async (): Promise<string> => {
     const host = trimmedKey.endsWith(':fx') ? 'api-free.deepl.com' : 'api.deepl.com';
     const deeplTarget =
@@ -290,37 +230,6 @@ export async function directCallProviderWithKey(
         );
     }
     return cleaned;
-  };
-
-  const tryGoogleCloudKey = async (): Promise<string> => {
-    const res = await nativeFetch<{ data?: { translations?: Array<{ translatedText?: string }> } }>(
-      'https://translation.googleapis.com/language/translate/v2',
-      {
-        method: 'POST',
-        // Key in a header, not the URL, so it never lands in URLs/logs.
-        headers: { 'Content-Type': 'application/json', 'X-goog-api-key': trimmedKey },
-        data: { q: sourceText, source: src, target: baseLang, format: 'text' },
-      }
-    );
-    if (!res.ok) throw providerHttpError('Google Cloud', res.status);
-    const t = res.data?.data?.translations?.[0]?.translatedText;
-    if (!t) throw new Error('Google Cloud: استجابة فارغة / Empty response');
-    return stripMetadataWrappers(t, sourceText);
-  };
-
-  const tryMicrosoft = async (): Promise<string> => {
-    const res = await nativeFetch<Array<{ translations?: Array<{ text?: string }> }>>(
-      `https://api.cognitive.microsofttranslator.com/translate?api-version=3.0&from=${encodeURIComponent(src)}&to=${encodeURIComponent(baseLang)}`,
-      {
-        method: 'POST',
-        headers: { 'Ocp-Apim-Subscription-Key': trimmedKey, 'Content-Type': 'application/json' },
-        data: [{ Text: sourceText }],
-      }
-    );
-    if (!res.ok) throw providerHttpError('Microsoft Azure Translator', res.status);
-    const text = res.data?.[0]?.translations?.[0]?.text;
-    if (!text) throw new Error('Microsoft Azure Translator: استجابة فارغة / Empty response');
-    return stripMetadataWrappers(text, sourceText);
   };
 
   const tryLara = async (): Promise<string> => {
@@ -460,13 +369,10 @@ export async function directCallProviderWithKey(
     });
 
   const runners: Record<DirectProviderType, { type: string; fn: () => Promise<string> }> = {
-    yandex: { type: 'yandex', fn: tryYandex },
     lara: { type: 'lara', fn: tryLara },
     deepl: { type: 'deepl', fn: tryDeepL },
     openai: { type: 'openai', fn: tryOpenAI },
-    google_cloud: { type: 'google_cloud', fn: tryGoogleCloudKey },
     gemini: { type: 'gemini', fn: tryGemini },
-    microsoft: { type: 'microsoft', fn: tryMicrosoft },
     libretranslate: { type: 'libretranslate', fn: tryLibre },
   };
 
@@ -478,15 +384,11 @@ export async function directCallProviderWithKey(
 
   // Auto-detect based on key pattern
   let order: DirectProviderType[] = [...DIRECT_PROVIDER_TYPES.filter((t) => t !== 'libretranslate')];
-  // AI Studio Gemini keys (AIza... and the newer AQ.. format) are far more common here than
-  // Cloud Translation keys, and Cloud Translation rejects Gemini keys anyway, so Gemini goes first.
-  if (trimmedKey.startsWith('AIza'))
-    order = ['gemini', 'google_cloud', ...order.filter((t) => t !== 'google_cloud' && t !== 'gemini')];
-  else if (trimmedKey.startsWith('AQ.')) order = ['gemini', ...order.filter((t) => t !== 'gemini')];
+  // AI Studio Gemini keys (AIza... and the newer AQ.. format) are the common Google shape here.
+  if (trimmedKey.startsWith('AIza') || trimmedKey.startsWith('AQ.'))
+    order = ['gemini', ...order.filter((t) => t !== 'gemini')];
   else if (trimmedKey.startsWith('sk-')) order = ['openai', ...order.filter((t) => t !== 'openai')];
   else if (trimmedKey.endsWith(':fx')) order = ['deepl', ...order.filter((t) => t !== 'deepl')];
-  else if (trimmedKey.startsWith('AQVN') || trimmedKey.startsWith('trnsl.') || trimmedKey.startsWith('t1.'))
-    order = ['yandex', ...order.filter((t) => t !== 'yandex')];
   else if ((trimmedKey.includes(':') && !trimmedKey.endsWith(':fx')) || trimmedKey.toLowerCase().includes('lara'))
     order = ['lara', ...order.filter((t) => t !== 'lara')];
 

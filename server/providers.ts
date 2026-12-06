@@ -5,7 +5,6 @@ import { OPENAI_BATCH_TIMEOUT_MS, openAiTranslateBatch as openAiTranslateBatchSh
 import { AccessKey, AuthToken, Translator as LaraTranslator } from '@translated/lara';
 import { parseSafeBaseUrl, safeJsonPost } from './safeHttp';
 import {
-  SYSTEM_INSTRUCTION,
   fetchGoogleGtxRaw,
   fetchWithTimeout,
   normalizeForComparison,
@@ -23,12 +22,9 @@ import { deeplRequestFields, type DeeplOptions } from '../src/shared/deeplOption
 import { normalizeSourceLang, sourceLangName, deeplSourceCode, laraSourceCode } from '../src/shared/sourceLang';
 
 export const PROVIDER_TYPES = [
-  'yandex',
   'lara',
   'deepl',
   'openai',
-  'google_cloud',
-  'microsoft',
   'libretranslate',
 ] as const;
 // Providers that can be tried against an unknown key; LibreTranslate needs a server URL so it is never probed.
@@ -151,73 +147,6 @@ export async function callProviderWithKey(
   const trimmedKey = apiKey.trim();
   const trimmedFolderId = folderId?.trim() || '';
 
-  const tryYandex = async (): Promise<string> => {
-    // Yandex Cloud Translate v2 (Api-Key or IAM token). The deprecated v1.5 endpoint, which put the key
-    // in the URL where it could be written to logs, has been removed.
-    const authHeader = trimmedKey.startsWith('t1.') ? `Bearer ${trimmedKey}` : `Api-Key ${trimmedKey}`;
-    const cloudRes = await fetchWithTimeout('https://translate.api.cloud.yandex.net/translate/v2/translate', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: authHeader },
-      body: JSON.stringify({
-        sourceLanguageCode: src,
-        targetLanguageCode: baseLang,
-        texts: [sourceText],
-        // Required with an IAM token (personal Yandex account); a service-account API key already knows its folder.
-        ...(trimmedFolderId ? { folderId: trimmedFolderId } : {}),
-      }),
-    });
-    if (cloudRes.ok) {
-      const data = (await cloudRes.json()) as { translations?: Array<{ text?: string }> };
-      const text = data.translations?.[0]?.text;
-      if (text) return stripMetadataWrappers(text, sourceText);
-    }
-
-    // Fallback: YandexGPT completion endpoint (only tried when the translate endpoint did not answer).
-    const aiRes = await fetchWithTimeout('https://llm.api.cloud.yandex.net/foundationModels/v1/completion', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: authHeader,
-        ...(trimmedFolderId ? { 'x-folder-id': trimmedFolderId } : {}),
-      },
-      body: JSON.stringify({
-        modelUri: `gpt://${trimmedFolderId || 'b1g'}/yandexgpt-lite/latest`,
-        completionOptions: { stream: false, temperature: 0.1, maxTokens: '200' },
-        messages: [
-          { role: 'system', text: SYSTEM_INSTRUCTION },
-          {
-            role: 'user',
-            text: `Translate from ${sourceLangName(src)} to ${targetLocaleName || baseLang}. Return ONLY the translated text:\n${sourceText}`,
-          },
-        ],
-      }),
-    });
-    if (aiRes.ok) {
-      const yData = (await aiRes.json()) as {
-        result?: { alternatives?: Array<{ message?: { text?: string } }> };
-      };
-      const yText = yData.result?.alternatives?.[0]?.message?.text;
-      if (yText) {
-        const cleaned = stripMetadataWrappers(yText, sourceText);
-        // Same guard as the Gemini path: an AI reply that breaks the ICU structure is
-        // unusable (it throws at runtime), so it is rejected instead of returned.
-        if (!validatePlaceholders(sourceText, cleaned, targetLang).valid) {
-          throw Object.assign(
-          new Error('Yandex: الردّ يخالف بنية ICU / The AI reply damaged the ICU MessageFormat structure'),
-          { name: 'StructuralError' }
-        );
-        }
-        return cleaned;
-      }
-    }
-
-    throw new Error(
-      trimmedFolderId
-        ? 'Yandex: فشل التحقق من المفتاح أو معرّف المجلد / Authentication failed: check the key/IAM token and folder ID.'
-        : 'Yandex: فشل التحقق من المفتاح. مع حساب شخصي (IAM token) يلزم معرّف المجلد / Authentication failed; an IAM token needs a folder ID.'
-    );
-  };
-
   const tryDeepL = async (): Promise<string> => {
     const host = trimmedKey.endsWith(':fx') ? 'api-free.deepl.com' : 'api.deepl.com';
     const deeplTarget =
@@ -253,38 +182,6 @@ export async function callProviderWithKey(
         );
     }
     return cleaned;
-  };
-
-  const tryGoogleCloudKey = async (): Promise<string> => {
-    const res = await fetchWithTimeout(
-      `https://translation.googleapis.com/language/translate/v2?key=${encodeURIComponent(trimmedKey)}`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ q: sourceText, source: src, target: baseLang, format: 'text' }),
-      }
-    );
-    if (!res.ok) throw providerHttpError('Google Cloud Translation', res.status);
-    const data = (await res.json()) as { data?: { translations?: Array<{ translatedText?: string }> } };
-    const t = data.data?.translations?.[0]?.translatedText;
-    if (!t) throw new Error('Google Cloud Translation: استجابة فارغة / Empty response');
-    return stripMetadataWrappers(t, sourceText);
-  };
-
-  const tryMicrosoft = async (): Promise<string> => {
-    const res = await fetchWithTimeout(
-      `https://api.cognitive.microsofttranslator.com/translate?api-version=3.0&from=${encodeURIComponent(src)}&to=${encodeURIComponent(baseLang)}`,
-      {
-        method: 'POST',
-        headers: { 'Ocp-Apim-Subscription-Key': trimmedKey, 'Content-Type': 'application/json' },
-        body: JSON.stringify([{ Text: sourceText }]),
-      }
-    );
-    if (!res.ok) throw providerHttpError('Microsoft Translator', res.status);
-    const data = (await res.json()) as Array<{ translations?: Array<{ text?: string }> }>;
-    const text = data?.[0]?.translations?.[0]?.text;
-    if (!text) throw new Error('Microsoft Translator: استجابة فارغة / Empty response');
-    return stripMetadataWrappers(text, sourceText);
   };
 
   const tryLara = async (): Promise<string> => {
@@ -394,12 +291,9 @@ export async function callProviderWithKey(
   };
 
   const runners: Record<ProviderType, { type: string; fn: () => Promise<string> }> = {
-    yandex: { type: 'yandex', fn: tryYandex },
     lara: { type: 'lara', fn: tryLara },
     deepl: { type: 'deepl', fn: tryDeepL },
     openai: { type: 'openai', fn: tryOpenAI },
-    google_cloud: { type: 'google_cloud', fn: tryGoogleCloudKey },
-    microsoft: { type: 'microsoft', fn: tryMicrosoft },
     libretranslate: { type: 'libretranslate', fn: tryLibre },
   };
 
@@ -411,11 +305,8 @@ export async function callProviderWithKey(
   // Auto-detect: order the probes by the key's shape, then run them in parallel.
   // The first success in priority order wins, so the total time is bounded by the slowest probe, not the sum.
   let order: ProviderType[] = [...AUTO_PROBE_TYPES];
-  if (trimmedKey.startsWith('AIza')) order = ['google_cloud', ...order.filter((t) => t !== 'google_cloud')];
-  else if (trimmedKey.startsWith('sk-')) order = ['openai', ...order.filter((t) => t !== 'openai')];
+  if (trimmedKey.startsWith('sk-')) order = ['openai', ...order.filter((t) => t !== 'openai')];
   else if (trimmedKey.endsWith(':fx')) order = ['deepl', ...order.filter((t) => t !== 'deepl')];
-  else if (trimmedKey.startsWith('AQVN') || trimmedKey.startsWith('trnsl.') || trimmedKey.startsWith('t1.'))
-    order = ['yandex', ...order.filter((t) => t !== 'yandex')];
   else if ((trimmedKey.includes(':') && !trimmedKey.endsWith(':fx')) || trimmedKey.toLowerCase().includes('lara'))
     order = ['lara', ...order.filter((t) => t !== 'lara')];
 
@@ -460,7 +351,7 @@ const BATCH_CALL_BUDGET_MS = 55000;
 
 /**
  * Translates several English texts in as few requests as the provider allows.
- * Yandex, DeepL, Microsoft and Google Cloud accept arrays, and OpenAI gets one request per group of plain strings; other providers are called once per text.
+ * DeepL accepts arrays, and OpenAI gets one request per group of plain strings; other providers are called once per text.
  * Returns one entry per input (null where that text could not be translated).
  */
 export async function translateBatch(
@@ -490,42 +381,6 @@ export async function translateBatch(
     return texts.map((_, i) => data.translations?.[i]?.text ?? null);
   }
 
-  if (providerType === 'yandex' && (trimmedKey.startsWith('t1.') || !trimmedKey.includes(':'))) {
-    const res = await fetchWithTimeout('https://translate.api.cloud.yandex.net/translate/v2/translate', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: trimmedKey.startsWith('t1.') ? `Bearer ${trimmedKey}` : `Api-Key ${trimmedKey}`,
-      },
-      body: JSON.stringify({
-        sourceLanguageCode: src,
-        targetLanguageCode: baseLang,
-        texts,
-        ...(folderId ? { folderId } : {}),
-      }),
-    }, 30000);
-    if (res.ok) {
-      const data = (await res.json()) as { translations?: Array<{ text?: string }> };
-      return texts.map((_, i) => data.translations?.[i]?.text ?? null);
-    }
-    // Fall through to per-text calls, which also try the YandexGPT fallback
-  }
-
-  if (providerType === 'microsoft') {
-    const res = await fetchWithTimeout(
-      `https://api.cognitive.microsofttranslator.com/translate?api-version=3.0&from=${encodeURIComponent(src)}&to=${encodeURIComponent(baseLang)}`,
-      {
-        method: 'POST',
-        headers: { 'Ocp-Apim-Subscription-Key': trimmedKey, 'Content-Type': 'application/json' },
-        body: JSON.stringify(texts.map((Text) => ({ Text }))),
-      },
-      30000
-    );
-    if (!res.ok) throw providerHttpError('Microsoft Translator', res.status);
-    const data = (await res.json()) as Array<{ translations?: Array<{ text?: string }> }>;
-    return texts.map((_, i) => data?.[i]?.translations?.[0]?.text ?? null);
-  }
-
   if (providerType === 'libretranslate') {
     const base = parseSafeBaseUrl(folderId || '');
     const { status, json } = await safeJsonPost(
@@ -544,21 +399,6 @@ export async function translateBatch(
     const out = (json as { translatedText?: string[] | string } | null)?.translatedText;
     if (!Array.isArray(out)) return texts.map(() => null);
     return texts.map((_, i) => out[i] ?? null);
-  }
-
-  if (providerType === 'google_cloud') {
-    const res = await fetchWithTimeout(
-      `https://translation.googleapis.com/language/translate/v2?key=${encodeURIComponent(trimmedKey)}`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ q: texts, source: src, target: baseLang, format: 'text' }),
-      },
-      30000
-    );
-    if (!res.ok) throw providerHttpError('Google Cloud Translation', res.status);
-    const data = (await res.json()) as { data?: { translations?: Array<{ translatedText?: string }> } };
-    return texts.map((_, i) => data.data?.translations?.[i]?.translatedText ?? null);
   }
 
   const results: Array<string | null> = new Array(texts.length).fill(null);
@@ -608,7 +448,7 @@ export async function translateBatch(
     }
   }
 
-  // Providers without batch endpoints (or Yandex keys that need the fallback): per-text calls, 4 at a time
+  // Providers without a batch endpoint: per-text calls, 4 at a time
   let next = 0;
   const worker = async () => {
     while (next < remaining.length) {

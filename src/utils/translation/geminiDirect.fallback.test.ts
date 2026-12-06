@@ -118,7 +118,7 @@ describe('looksLikeGeminiKey', () => {
 
   it('rejects other providers\' key shapes', () => {
     expect(looksLikeGeminiKey('sk-proj-abc123')).toBe(false);
-    expect(looksLikeGeminiKey('AQVN0123456789')).toBe(false); // Yandex IAM
+    expect(looksLikeGeminiKey('AQVN0123456789')).toBe(false); // AQVN is not a Gemini prefix
     expect(looksLikeGeminiKey('trnsl.1.1.20240101T000000Z.abc')).toBe(false);
     expect(looksLikeGeminiKey('abcdef123:fx')).toBe(false); // DeepL
     expect(looksLikeGeminiKey('')).toBe(false);

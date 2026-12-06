@@ -9,9 +9,6 @@ const NAMES: Record<string, string> = {
   openai: 'OpenAI',
   deepl: 'DeepL',
   lara: 'Lara',
-  yandex: 'Yandex',
-  google_cloud: 'Google Cloud',
-  microsoft: 'Azure',
   libretranslate: 'LibreTranslate',
 };
 

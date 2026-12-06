@@ -22,12 +22,9 @@ const ENGINE_LABELS: Record<string, string> = {
   google: 'Google',
   gemini: 'Gemini API',
   mymemory: 'MyMemory',
-  yandex: 'Yandex Cloud Translate',
   lara: 'Lara Translate',
   deepl: 'DeepL API',
   openai: 'OpenAI API',
-  google_cloud: 'Google Cloud',
-  microsoft: 'Microsoft Azure Translator',
   libretranslate: 'LibreTranslate',
   glossary: 'Glossary',
   heuristic: 'Heuristic',
@@ -421,7 +418,7 @@ async function translateSingleSegmentUncached(
     return false;
   };
 
-  // Helper for custom API key providers (Yandex, DeepL, OpenAI, Lara, ...). Always needs the user's key.
+  // Helper for custom API key providers (DeepL, OpenAI, Lara, ...). Always needs the user's key.
   const tryCustomProvider = async (): Promise<string | null> => {
     if (!activeProvider.apiKey) {
       return null;
