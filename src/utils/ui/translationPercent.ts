@@ -8,5 +8,6 @@
 export function translationPercent(translated: number, total: number): number {
   if (total <= 0) return 0;
   if (translated >= total) return 100;
-  return Math.floor((translated / total) * 100);
+  // Multiply first: (29 / 100) * 100 is 28.999999999999996 in floating point and would floor to 28.
+  return Math.floor((translated * 100) / total);
 }

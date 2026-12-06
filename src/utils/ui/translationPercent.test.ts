@@ -15,8 +15,20 @@ describe('translationPercent', () => {
     for (let total = 1; total <= 50; total++) {
       for (let translated = 0; translated <= total; translated++) {
         const percent = translationPercent(translated, total);
-        expect(percent).toBeLessThanOrEqual((translated / total) * 100);
+        // integer comparison: percent <= translated / total * 100, without floating point
+        expect(percent * total).toBeLessThanOrEqual(translated * 100);
         if (percent === 100) expect(translated).toBe(total);
+      }
+    }
+  });
+
+  it('is exact for shares that are not representable in floating point', () => {
+    expect(translationPercent(29, 100)).toBe(29);
+    expect(translationPercent(57, 100)).toBe(57);
+    expect(translationPercent(29, 50)).toBe(58);
+    for (let total = 1; total <= 300; total++) {
+      for (let translated = 0; translated < total; translated++) {
+        expect(translationPercent(translated, total)).toBe(Math.floor((translated * 100) / total));
       }
     }
   });
