@@ -489,9 +489,55 @@ export function migrateRetiredGeminiModels(): void {
  */
 const REMOVED_PROVIDER_TYPES: readonly string[] = ['yandex', 'google_cloud', 'microsoft', 'openai'];
 
+/**
+ * Provider ids whose key could not be deleted when their card was dropped, because the vault was not
+ * ready yet. They wait in storage so a later launch finishes the job. Capped: a vault that never
+ * becomes ready must not grow this list without bound.
+ */
+const PENDING_SECRET_DELETES_KEY = 'pending_provider_secret_deletes_v1';
+const PENDING_SECRET_DELETES_MAX = 50;
+
 /** Pure: the saved providers that are still part of the app. */
 export function dropRemovedProviders(list: TranslationProviderConfig[]): TranslationProviderConfig[] {
   return list.filter((p) => !REMOVED_PROVIDER_TYPES.includes(p.type));
+}
+
+/** Pure: the ids still waiting for a delete, newest last, without duplicates, capped. */
+export function pendingSecretDeletes(existing: string[], dropped: string[]): string[] {
+  return [...new Set([...existing, ...dropped])].slice(-PENDING_SECRET_DELETES_MAX);
+}
+
+/** The ids recorded by an earlier launch that could not delete their key yet. */
+export function readPendingSecretDeletes(): string[] {
+  try {
+    const raw = getStoredItem(PENDING_SECRET_DELETES_KEY);
+    const parsed: unknown = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+function setPendingSecretDeletes(ids: string[]): void {
+  if (ids.length) setStoredItem(PENDING_SECRET_DELETES_KEY, JSON.stringify(ids));
+  else removeStoredItem(PENDING_SECRET_DELETES_KEY);
+}
+
+/**
+ * Deletes the keys of providers removed while the vault was not ready, now that it is. Safe to
+ * repeat: the ids are cleared only once the vault can take the deletes, and deleting a key twice
+ * costs nothing.
+ */
+export function flushPendingSecretDeletes(): void {
+  if (!isSecretVaultReady()) return;
+  const ids = readPendingSecretDeletes();
+  if (!ids.length) return;
+  ids.forEach((id) => deleteSecret(id));
+  // Clearing the ids even when the stored delete itself fails is deliberate. deleteSecret fires the
+  // IndexedDB delete without awaiting it and swallows the error, this only runs once the vault is
+  // ready, and widening deleteSecret to return a promise is out of scope here. A key left behind
+  // costs storage, not safety: no card points at it, so nothing ever reads it.
+  setPendingSecretDeletes([]);
 }
 
 /**
@@ -504,13 +550,19 @@ export function migrateRemovedProviders(): void {
   try {
     const list = getCustomProviders();
     const next = dropRemovedProviders(list);
-    if (next.length === list.length) return;
-    // The key of a dropped provider is never read again, so it goes with its card.
-    if (isSecretVaultReady()) list.filter((p) => !next.includes(p)).forEach((p) => deleteSecret(p.id));
-    saveCustomProviders(next);
-    const activeId = getStoredItem(ACTIVE_PROVIDER_STORAGE_KEY);
-    const known = new Set([...BUILTIN_TRANSLATION_PROVIDERS.map((p) => p.id), ...next.map((p) => p.id)]);
-    if (activeId && !known.has(activeId)) removeStoredItem(ACTIVE_PROVIDER_STORAGE_KEY);
+    const dropped = list.filter((p) => !next.includes(p)).map((p) => p.id);
+    if (dropped.length) {
+      // The key of a dropped provider is never read again, so it goes with its card. When the vault
+      // cannot delete it yet, the ids are recorded and the next launch that can finishes the job.
+      if (isSecretVaultReady()) dropped.forEach((id) => deleteSecret(id));
+      else setPendingSecretDeletes(pendingSecretDeletes(readPendingSecretDeletes(), dropped));
+      saveCustomProviders(next);
+      const activeId = getStoredItem(ACTIVE_PROVIDER_STORAGE_KEY);
+      const known = new Set([...BUILTIN_TRANSLATION_PROVIDERS.map((p) => p.id), ...next.map((p) => p.id)]);
+      if (activeId && !known.has(activeId)) removeStoredItem(ACTIVE_PROVIDER_STORAGE_KEY);
+    }
+    // Keys left behind by a removal that ran before the vault was ready.
+    flushPendingSecretDeletes();
   } catch (e) {
     console.error('Failed to drop removed providers:', e);
   }

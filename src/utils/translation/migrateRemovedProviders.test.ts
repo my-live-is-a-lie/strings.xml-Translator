@@ -6,6 +6,7 @@ import {
   getActiveProviderId,
   getCustomProviders,
   migrateRemovedProviders,
+  pendingSecretDeletes,
   saveCustomProviders,
   setActiveProviderId,
 } from './translatorCore';
@@ -55,6 +56,18 @@ describe('migrateRemovedProviders', () => {
     setActiveProviderId('o');
     migrateRemovedProviders();
     expect(getActiveProviderId()).toBe('google');
+  });
+
+  it('caps the pending ids and keeps the newest', () => {
+    const many = Array.from({ length: 60 }, (_, i) => `id${i}`);
+    const kept = pendingSecretDeletes([], many);
+    expect(kept).toHaveLength(50);
+    expect(kept[kept.length - 1]).toBe('id59');
+    expect(kept).not.toContain('id0');
+  });
+
+  it('never records the same id twice', () => {
+    expect(pendingSecretDeletes(['a', 'b'], ['b', 'c'])).toEqual(['a', 'b', 'c']);
   });
 
   it('is pure over the list it is given', () => {
