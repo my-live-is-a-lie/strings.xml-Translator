@@ -86,7 +86,7 @@ export const UsagePanel: React.FC = () => {
           {summary.map(([label, value, accent], i) => (
             <div key={label} className={`px-0.5 py-2.5 text-center ${i > 0 ? 'border-s border-slate-200/70 dark:border-[#232a38]' : ''}`}>
               <div data-i18n className="text-[10px] text-slate-500 dark:text-[#8b95a7]">{label}</div>
-              <bdi className={`mt-1 block text-[11px] font-semibold tabular-nums ${accent ? 'text-[#1EB996]' : 'text-slate-900 dark:text-slate-100'}`}>{value}</bdi>
+              <bdi className={`mt-1 block text-[11px] font-semibold tabular-nums ${accent ? 'text-[var(--accent-primary)]' : 'text-slate-900 dark:text-slate-100'}`}>{value}</bdi>
             </div>
           ))}
         </div>
@@ -149,7 +149,7 @@ export const UsagePanel: React.FC = () => {
                     dailyUsageSink.reset();
                     setConfirming(false);
                   }}
-                  className="px-2.5 py-2 text-[11px] font-semibold text-[#1EB996] hover:underline cursor-pointer"
+                  className="px-2.5 py-2 text-[11px] font-semibold text-[var(--accent-primary)] hover:underline cursor-pointer"
                 >
                   <span data-i18n>{t('usage_reset_confirm')}</span>
                 </button>
@@ -165,7 +165,7 @@ export const UsagePanel: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setConfirming(true)}
-                className="shrink-0 px-1 py-2 text-[11px] text-[#1EB996] hover:underline cursor-pointer"
+                className="shrink-0 px-1 py-2 text-[11px] text-[var(--accent-primary)] hover:underline cursor-pointer"
               >
                 <span data-i18n>{t('usage_reset')}</span>
               </button>
