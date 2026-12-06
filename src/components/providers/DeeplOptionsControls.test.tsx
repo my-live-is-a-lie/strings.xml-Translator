@@ -43,7 +43,7 @@ afterEach(() => {
 
 describe('DeepL options on the provider card', () => {
   it('shows only for a DeepL provider', () => {
-    const other = addCustomProvider({ name: 'OpenAI', type: 'openai', apiKey: 'sk-x' });
+    const other = addCustomProvider({ name: 'Gemini', type: 'gemini', apiKey: 'AIza-x' });
     setActiveProviderId(other.id);
     render();
     expect(byId('active-deepl-options')).toBeNull();

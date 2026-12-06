@@ -68,32 +68,6 @@ export function fetchWithTimeout(
   return fetch(url, { ...init, signal: combined }).finally(cleanup);
 }
 
-/** The OpenAI model every OpenAI request uses (single strings and batches, server and app). */
-export const OPENAI_MODEL = 'gpt-4o-mini';
-
-/** The chat request body for ONE string, shared by the server and the app's direct OpenAI call. */
-export function openAiSingleRequestBody(
-  sourceText: string,
-  sourceLangLabel: string,
-  targetLang: string,
-  targetLocaleName?: string,
-  pluralQuantity?: string
-): { model: string; temperature: number; messages: Array<{ role: string; content: string }> } {
-  const langLabel = targetLocaleName ? `${targetLocaleName} (${targetLang})` : targetLang;
-  const pluralContext = pluralQuantity ? ` (CLDR plural form: ${pluralQuantity})` : '';
-  return {
-    model: OPENAI_MODEL,
-    temperature: 0.1,
-    messages: [
-      { role: 'system', content: SYSTEM_INSTRUCTION },
-      {
-        role: 'user',
-        content: `Translate the following Android strings.xml value from ${sourceLangLabel} to ${langLabel}${pluralContext}. Return ONLY the translated text:\n${sourceText}`,
-      },
-    ],
-  };
-}
-
 /** Maps an HTTP status from a provider to a message the user can act on (Arabic first). */
 export function providerHttpError(providerName: string, status: number): Error {
   if (status === 401 || status === 403) {

@@ -215,12 +215,11 @@ The **Auto Translate** switch (settings drawer) translates each **untranslated**
 
 ### Providers
 
-Open **Translate Providers** in the settings drawer. Supported: **Gemini, OpenAI GPT, DeepL, Google Cloud Translate, Microsoft Azure Translator, Yandex, Lara Translate, LibreTranslate** and the built-in **Google Translate**.
+Open **Translate Providers** in the settings drawer. Supported: **Gemini, DeepL, Lara Translate, LibreTranslate** and the built-in **Google Translate**.
 
 - Tap **Add Translator API Key**, type a name or pick an engine from the list (or *Auto-Detect Provider* to recognise it from the key), paste the key, then **Verify & Add to Providers**. The key is tested first.
 - Keys are **encrypted on your device** and sent only to the provider you chose. Restrict the key in the provider's console.
 - **LibreTranslate:** enter your server address (must start with `https`); the key is optional.
-- **Yandex:** a service-account API key works directly; with a personal-account IAM token (starts with `t1.`, valid for at most 12 hours) a folder ID is required.
 - Key providers are called **directly from the device**.
 - The active provider is shown on the card. Edit or remove providers with the pencil and trash buttons.
 

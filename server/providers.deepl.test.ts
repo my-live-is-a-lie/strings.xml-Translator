@@ -84,15 +84,12 @@ describe('DeepL options from untrusted input', () => {
     expect(sentBody(fn)).toEqual({ text: ['Hello'], source_lang: 'EN', target_lang: 'AR' });
   });
 
-  it('does not put DeepL options in the request of another provider', async () => {
-    const fn = vi.fn(async () => new Response(JSON.stringify({ choices: [{ message: { content: 'Bonjour' } }] }), { status: 200 }));
-    vi.stubGlobal('fetch', fn);
-    await callProviderWithKey('openai', 'sk-x', 'Hello', 'fr', undefined, undefined, undefined, undefined, 'en', {
-      formality: 'more',
-      context: 'secret note',
-    });
-    const raw = String(((fn.mock.calls[0] as unknown[])[1] as { body: string }).body);
-    expect(raw).not.toContain('secret note');
-    expect(raw).not.toContain('formality');
+});
+
+describe('Removed provider types', () => {
+  it('refuses a type the app no longer has instead of probing the key elsewhere', async () => {
+    const fn = stubFetch(['مرحبا']);
+    await expect(callProviderWithKey('openai', 'sk-abc', 'Hello', 'ar')).rejects.toThrow(/Unknown provider/);
+    expect(fn).not.toHaveBeenCalled();
   });
 });

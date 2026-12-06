@@ -285,12 +285,8 @@ export type ProviderEngineType =
   | 'google'
   | 'gemini'
   | 'mymemory'
-  | 'yandex'
   | 'lara'
   | 'deepl'
-  | 'openai'
-  | 'google_cloud'
-  | 'microsoft'
   | 'libretranslate';
 
 export interface TranslationProviderConfig {
@@ -298,7 +294,7 @@ export interface TranslationProviderConfig {
   name: string;
   type: ProviderEngineType;
   apiKey?: string;
-  /** Yandex Cloud folder ID (needed with an IAM token). For LibreTranslate this field holds the instance URL. */
+  /** LibreTranslate only: the instance URL. */
   folderId?: string;
   isBuiltIn?: boolean;
   verifiedAt?: number;
@@ -484,6 +480,39 @@ export function migrateRetiredGeminiModels(): void {
     if (next.some((p, i) => p !== list[i])) saveCustomProviders(next);
   } catch (e) {
     console.error('Failed to migrate retired Gemini models:', e);
+  }
+}
+
+/**
+ * Engines that are no longer part of the app. A setup saved while they existed is cleaned up once on
+ * launch: nothing can call them any more, so their card would only fail.
+ */
+const REMOVED_PROVIDER_TYPES: readonly string[] = ['yandex', 'google_cloud', 'microsoft', 'openai'];
+
+/** Pure: the saved providers that are still part of the app. */
+export function dropRemovedProviders(list: TranslationProviderConfig[]): TranslationProviderConfig[] {
+  return list.filter((p) => !REMOVED_PROVIDER_TYPES.includes(p.type));
+}
+
+/**
+ * Drops saved providers whose engine is gone, and clears the active provider when it pointed at one.
+ * Safe to repeat. Waits for storage like migrateRetiredGeminiModels: before that the provider list may
+ * be a stale localStorage copy, and saving it would win over the newer one in IndexedDB.
+ */
+export function migrateRemovedProviders(): void {
+  if (!isStorageInitialized()) return;
+  try {
+    const list = getCustomProviders();
+    const next = dropRemovedProviders(list);
+    if (next.length === list.length) return;
+    // The key of a dropped provider is never read again, so it goes with its card.
+    if (isSecretVaultReady()) list.filter((p) => !next.includes(p)).forEach((p) => deleteSecret(p.id));
+    saveCustomProviders(next);
+    const activeId = getStoredItem(ACTIVE_PROVIDER_STORAGE_KEY);
+    const known = new Set([...BUILTIN_TRANSLATION_PROVIDERS.map((p) => p.id), ...next.map((p) => p.id)]);
+    if (activeId && !known.has(activeId)) removeStoredItem(ACTIVE_PROVIDER_STORAGE_KEY);
+  } catch (e) {
+    console.error('Failed to drop removed providers:', e);
   }
 }
 

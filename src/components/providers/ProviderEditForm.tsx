@@ -61,7 +61,7 @@ export const ProviderEditForm: React.FC<ProviderEditFormProps> = ({ provider: pr
     const editedFolderId = editFolderId.trim();
     const keyChanged =
       combinedKey !== (prov.apiKey || '').trim() ||
-      ((targetEngine === 'yandex' || targetEngine === 'libretranslate') && editedFolderId !== (prov.folderId || '').trim());
+      (targetEngine === 'libretranslate' && editedFolderId !== (prov.folderId || '').trim());
     const sig = JSON.stringify([prov.id, targetEngine, combinedKey, editedFolderId]);
     return { trimmedName, rawKey, targetEngine, combinedKey, editedFolderId, keyChanged, sig };
   };
@@ -111,7 +111,7 @@ export const ProviderEditForm: React.FC<ProviderEditFormProps> = ({ provider: pr
       name: trimmedName,
       apiKey: combinedKey,
       type: detectedType,
-      folderId: detectedType === 'yandex' || detectedType === 'libretranslate' ? editedFolderId : '',
+      folderId: detectedType === 'libretranslate' ? editedFolderId : '',
       // A changed key may have different model availability than the old one.
       ...(result.workingModel ? { model: result.workingModel } : {}),
     });
@@ -269,32 +269,6 @@ export const ProviderEditForm: React.FC<ProviderEditFormProps> = ({ provider: pr
             onKeyDown={(e) => e.stopPropagation()}
             onTouchStart={(e) => e.stopPropagation()}
             placeholder="https://libretranslate.example.com"
-            className="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-[#1B212E] border border-slate-300 dark:border-[#2E384D] text-xs font-mono text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#1EB996]/30 focus:border-[#1EB996]"
-          />
-        </div>
-      )}
-
-      {(prov.type === 'yandex' ||
-        inferEngineFromName(editProviderName, 'auto') === 'yandex' ||
-        editApiKey.trim().startsWith('t1.')) && (
-        <div className="flex flex-col gap-1">
-          <label data-i18n className="text-[10px] font-semibold text-slate-600 dark:text-slate-300">
-            {t('folder_id')}
-          </label>
-          <input
-            type="text"
-            dir="ltr"
-            autoComplete="off"
-            value={editFolderId}
-            onChange={(e) => {
-              editTest.setResult(null);
-              setEditFolderId(e.target.value);
-            }}
-            onKeyDown={(e) => e.stopPropagation()}
-            onTouchStart={(e) => e.stopPropagation()}
-            placeholder={
-              t('b1g_with_a_personal_account')
-            }
             className="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-[#1B212E] border border-slate-300 dark:border-[#2E384D] text-xs font-mono text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#1EB996]/30 focus:border-[#1EB996]"
           />
         </div>

@@ -17,7 +17,7 @@ A short map of the repo: where things are and where to put new things. For what 
 | A translation provider (the browser side) | `src/utils/translation/` (`translatorEngines.ts`, `directProviders.ts`, `geminiDirect.ts`) |
 | A translation provider (the server side) | `server/providers.ts` |
 | The provider settings screen | `src/components/ProvidersPanel.tsx` and `src/components/providers/` |
-| Batch translation and Suggest prefetch | `src/utils/translation/batchCore.ts`, `geminiBatch.ts`, `openAiBatch.ts`, `suggestPrefetch.ts` |
+| Batch translation and Suggest prefetch | `src/utils/translation/batchCore.ts`, `geminiBatch.ts`, `suggestPrefetch.ts` |
 | The "External AI" copy and paste flow | `src/utils/translation/externalAi.ts`, `src/components/ExternalAiModal.tsx` |
 | The daily API usage meter | `src/utils/translation/usageMeter.ts`, `src/components/UsagePanel.tsx` |
 | The list of supported languages, multi-language ZIP | `src/utils/language/languages.ts`, `src/utils/language/multiLang.ts` |

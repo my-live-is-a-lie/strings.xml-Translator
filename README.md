@@ -52,7 +52,7 @@ It was built for translators who work from a phone as comfortably as from a desk
 - **Multiple projects** – keep several files side by side and switch between them instantly; progress is saved automatically.
 
 ### Machine translation, your way
-- Bring your own key for **Gemini, OpenAI GPT, DeepL, Google Cloud Translate, Microsoft Azure Translator, Yandex, Lara Translate** or **LibreTranslate**.
+- Bring your own key for **Gemini, DeepL, Lara Translate** or **LibreTranslate**.
 - **Auto-detect provider** from the key you paste.
 - **Offline Android glossary** for instant, consistent translations of common UI terms before any provider is called.
 - **Multi-language ZIP** – translate untranslated strings into several languages at once and download one `values-xx` folder per language.

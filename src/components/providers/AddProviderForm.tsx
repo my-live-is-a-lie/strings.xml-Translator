@@ -93,19 +93,14 @@ export const AddProviderForm: React.FC<AddProviderFormProps> = ({ open, isAr, on
     if (!result) return; // cancelled: the user already moved on
 
     if (result.success && result.matched) {
-      const detectedType: ProviderEngineType =
-        result.detectedType ||
-        (effectiveEngine !== 'auto' ? (effectiveEngine as ProviderEngineType) : 'yandex');
+      // A successful test always names the provider that answered, auto-detect included.
+      const detectedType = result.detectedType as ProviderEngineType;
 
       const defaultNameMap: Record<string, string> = {
         lara: 'Lara Translate',
-        yandex: 'Yandex Cloud Translate',
         deepl: 'DeepL API',
         gemini: 'Gemini API',
-        openai: 'OpenAI API',
-        google_cloud: 'Google Cloud',
         libretranslate: 'LibreTranslate',
-        microsoft: 'Microsoft Azure Translator',
       };
 
       const finalName =
@@ -115,7 +110,7 @@ export const AddProviderForm: React.FC<AddProviderFormProps> = ({ open, isAr, on
         name: finalName,
         type: detectedType,
         apiKey: combinedApiKey,
-        folderId: detectedType === 'yandex' || detectedType === 'libretranslate' ? folderId : undefined,
+        folderId: detectedType === 'libretranslate' ? folderId : undefined,
       });
 
       // The verification already found a model that answers on this plan: make it the default
@@ -291,34 +286,6 @@ export const AddProviderForm: React.FC<AddProviderFormProps> = ({ open, isAr, on
                         />
                         <p data-i18n className="text-[10px] leading-snug text-slate-600 dark:text-slate-400">
                           {t('must_start_with_https_the')}
-                        </p>
-                      </div>
-                    )}
-
-                    {/* Yandex Cloud folder ID: needed with an IAM token (personal account) */}
-                    {(inferEngineFromName(newProviderName, newProviderEngine) === 'yandex' ||
-                      newApiKey.trim().startsWith('t1.')) && (
-                      <div className="flex flex-col gap-1.5">
-                        <label data-i18n
-                          htmlFor="provider-folder-id-input"
-                          className="text-[11px] font-semibold text-slate-700 dark:text-slate-300"
-                        >
-                          {t('folder_id')}
-                        </label>
-                        <input
-                          id="provider-folder-id-input"
-                          type="text"
-                          dir="ltr"
-                          autoComplete="off"
-                          value={newFolderId}
-                          onChange={(e) => setNewFolderId(e.target.value)}
-                          onKeyDown={(e) => e.stopPropagation()}
-                          onTouchStart={(e) => e.stopPropagation()}
-                          placeholder="b1g..."
-                          className="w-full px-3 py-2 rounded-lg bg-slate-50 dark:bg-[#1B212E] border border-slate-300 dark:border-[#2E384D] text-xs font-mono text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#1EB996]/30 focus:border-[#1EB996]"
-                        />
-                        <p data-i18n className="text-[10px] leading-snug text-slate-600 dark:text-slate-400">
-                          {t('required_with_an_iam_token')}
                         </p>
                       </div>
                     )}

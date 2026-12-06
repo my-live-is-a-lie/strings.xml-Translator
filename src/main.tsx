@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client';
 import App from './App.tsx';
 import './index.css';
 import { initStorage } from './utils/storage/storage';
-import { migrateCustomProviderKeys, migrateRetiredGeminiModels } from './utils/translation/translator';
+import { migrateCustomProviderKeys, migrateRemovedProviders, migrateRetiredGeminiModels } from './utils/translation/translator';
 import { initFonts } from './utils/ui/fonts';
 
 if (typeof window !== 'undefined') {
@@ -70,6 +70,7 @@ const storageReady = Promise.race([
   initFonts();
   migrateCustomProviderKeys();
   migrateRetiredGeminiModels();
+  migrateRemovedProviders();
 });
 
 storageReady.finally(() => {
