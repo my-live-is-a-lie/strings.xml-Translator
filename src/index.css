@@ -945,3 +945,6 @@ html.dark .tv-bg { box-shadow: none; }
 .ring-\[\#0B57D0\]\/30 { --tw-ring-color: color-mix(in srgb, var(--accent-primary) 30%, transparent) !important; }
 .ring-\[\#1EB996\]\/30 { --tw-ring-color: color-mix(in srgb, var(--accent-primary) 30%, transparent) !important; }
 .ring-\[\#1EB996\]\/40 { --tw-ring-color: color-mix(in srgb, var(--accent-primary) 40%, transparent) !important; }
+.border-\[\#1EB996\]\/60 { border-color: color-mix(in srgb, var(--accent-primary) 60%, transparent) !important; }
+.dark .dark\:hover\:border-t-\[\#1EB996\]\/60:hover { border-top-color: color-mix(in srgb, var(--accent-primary) 60%, transparent) !important; }
+.hover\:border-t-\[\#0B57D0\]\/60:hover { border-top-color: color-mix(in srgb, var(--accent-primary) 60%, transparent) !important; }
