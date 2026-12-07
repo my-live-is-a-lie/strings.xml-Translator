@@ -294,6 +294,28 @@
 .xml-preview::-webkit-scrollbar-corner {
   background: transparent;
 }
+/* Syntax colouring inside the XML preview. Display only: the spans hold the same characters the
+   preview always rendered, so selection, copy and the exported file keep the plain text. Colour
+   is the only difference - no weight, size, style or bidi change - so glyph metrics, wrapping
+   and line breaks stay exactly where they were. */
+.xml-preview .xml-tok-punct {
+  color: #7b8798;
+}
+.xml-preview .xml-tok-tag {
+  color: #a8c7fa;
+}
+.xml-preview .xml-tok-attr {
+  color: #c4b5fd;
+}
+.xml-preview .xml-tok-string {
+  color: #7ee0b8;
+}
+.xml-preview .xml-tok-comment {
+  color: #6b7684;
+}
+.xml-preview .xml-tok-decl {
+  color: #e2b878;
+}
 .xml-preview-corner {
   position: absolute;
   right: 8px;

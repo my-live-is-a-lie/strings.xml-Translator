@@ -1,0 +1,157 @@
+import { useMemo } from 'react';
+
+/**
+ * Display-only syntax colouring for the XML preview.
+ *
+ * The tokens concatenate back to the exact input string, so the rendered <pre> holds the same
+ * characters it always did: selection, copy and the generated file are unaffected. Colour is the
+ * only thing added - no weights, no italics, no isolation - so glyph metrics, wrapping and bidi
+ * order stay put.
+ */
+
+type TokenType = 'text' | 'punct' | 'tag' | 'attr' | 'string' | 'comment' | 'decl';
+
+type Token = { type: TokenType; value: string };
+
+const NAME = /[A-Za-z_:][\w.:-]*/y;
+
+export function tokenizeXml(xml: string): Token[] {
+  const tokens: Token[] = [];
+  const push = (type: TokenType, value: string) => {
+    if (value) tokens.push({ type, value });
+  };
+
+  let i = 0;
+  while (i < xml.length) {
+    const nextTag = xml.indexOf('<', i);
+    if (nextTag === -1) {
+      push('text', xml.slice(i));
+      break;
+    }
+    if (nextTag > i) push('text', xml.slice(i, nextTag));
+    i = nextTag;
+
+    if (xml.startsWith('<!--', i)) {
+      const close = xml.indexOf('-->', i + 4);
+      const end = close === -1 ? xml.length : close + 3;
+      push('comment', xml.slice(i, end));
+      i = end;
+      continue;
+    }
+
+    if (xml.startsWith('<![CDATA[', i)) {
+      const close = xml.indexOf(']]>', i + 9);
+      const end = close === -1 ? xml.length : close + 3;
+      push('string', xml.slice(i, end));
+      i = end;
+      continue;
+    }
+
+    if (xml.startsWith('<?', i)) {
+      const close = xml.indexOf('?>', i + 2);
+      const end = close === -1 ? xml.length : close + 2;
+      push('punct', '<?');
+      push('decl', xml.slice(i + 2, close === -1 ? xml.length : close));
+      if (close !== -1) push('punct', '?>');
+      i = end;
+      continue;
+    }
+
+    if (xml.startsWith('</', i)) {
+      push('punct', '</');
+      i += 2;
+      NAME.lastIndex = i;
+      const name = NAME.exec(xml);
+      if (name) {
+        push('tag', name[0]);
+        i += name[0].length;
+      }
+      const close = xml.indexOf('>', i);
+      const end = close === -1 ? xml.length : close + 1;
+      push('punct', xml.slice(i, end));
+      i = end;
+      continue;
+    }
+
+    // Opening tag: `<`, name, then attributes until `>` or `/>`.
+    push('punct', '<');
+    i += 1;
+    NAME.lastIndex = i;
+    const name = NAME.exec(xml);
+    if (name) {
+      push('tag', name[0]);
+      i += name[0].length;
+    }
+
+    while (i < xml.length) {
+      const space = /^[\s]+/.exec(xml.slice(i));
+      if (space) {
+        push('text', space[0]);
+        i += space[0].length;
+        continue;
+      }
+      if (xml.startsWith('/>', i)) {
+        push('punct', '/>');
+        i += 2;
+        break;
+      }
+      if (xml[i] === '>') {
+        push('punct', '>');
+        i += 1;
+        break;
+      }
+      NAME.lastIndex = i;
+      const attr = NAME.exec(xml);
+      if (!attr) {
+        push('punct', xml[i]);
+        i += 1;
+        continue;
+      }
+      push('attr', attr[0]);
+      i += attr[0].length;
+      const eq = /^\s*=\s*/.exec(xml.slice(i));
+      if (eq) {
+        push('punct', eq[0]);
+        i += eq[0].length;
+      }
+      const quote = xml[i];
+      if (quote === '"' || quote === "'") {
+        const close = xml.indexOf(quote, i + 1);
+        const end = close === -1 ? xml.length : close + 1;
+        push('string', xml.slice(i, end));
+        i = end;
+      }
+    }
+  }
+
+  return tokens;
+}
+
+const CLASS: Record<TokenType, string | null> = {
+  text: null,
+  punct: 'xml-tok-punct',
+  tag: 'xml-tok-tag',
+  attr: 'xml-tok-attr',
+  string: 'xml-tok-string',
+  comment: 'xml-tok-comment',
+  decl: 'xml-tok-decl',
+};
+
+const HighlightedXml = ({ xml }: { xml: string }) => {
+  const tokens = useMemo(() => tokenizeXml(xml), [xml]);
+  return (
+    <>
+      {tokens.map((token, index) => {
+        const className = CLASS[token.type];
+        if (!className) return token.value;
+        return (
+          <span key={index} className={className}>
+            {token.value}
+          </span>
+        );
+      })}
+    </>
+  );
+};
+
+export default HighlightedXml;

@@ -14,6 +14,7 @@ import {
 import { exportZipName, makeZipBlob } from '../utils/language/multiLang';
 import { saveToDevice, shareFile } from '../utils/storage/saveFile';
 import { useT } from '../i18n/i18n';
+import HighlightedXml from './HighlightedXml';
 
 interface ExportModalProps {
   isOpen: boolean;
@@ -422,7 +423,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                 aria-label={t('xml_preview')}
                 className={`xml-preview max-h-60 overflow-y-auto rounded-2xl border border-slate-200 dark:border-slate-800 bg-[#111318] text-slate-100 p-4 font-mono text-[11px] leading-relaxed select-all${previewScrolling ? ' is-scrolling' : ''}`}
               >
-                <pre className="whitespace-pre">{generatedXml}</pre>
+                <pre className="whitespace-pre"><HighlightedXml xml={generatedXml} /></pre>
               </div>
               {previewAtEnd && <span aria-hidden="true" className="xml-preview-corner" />}
             </div>
