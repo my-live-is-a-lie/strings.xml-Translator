@@ -300,8 +300,9 @@
    the plain text. Colour is the only difference - no weight, size, style or bidi change - so glyph
    metrics, wrapping and line breaks stay exactly where they were. */
 .xml-preview {
-  background: #ffffff;
+  background: #f6f8fa;
   color: #1f2328;
+  border-color: #d0d7de;
 }
 .xml-preview .xml-tok-punct {
   color: #24292f;
@@ -324,6 +325,10 @@
 .dark .xml-preview {
   background: #111318;
   color: #e6edf3;
+  border-color: #1e293b;
+}
+html[data-theme="black-hole"] .xml-preview {
+  border-color: #171b22;
 }
 .dark .xml-preview .xml-tok-punct {
   color: #c9d1d9;
