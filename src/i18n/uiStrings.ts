@@ -298,7 +298,7 @@ export const UI_STRINGS: Record<string, { en: string; ar: string }> = {
   "libre_instance_keys": { en: "This server uses API keys", ar: "هذا الخادم يستخدم مفاتيح API" },
   "libre_public_instance_note": { en: "The public libretranslate.com usually needs a paid API key for regular use", ar: "نسخة libretranslate.com العامة تحتاج عادةً مفتاحاً مدفوعاً للاستخدام المنتظم" },
   "libre_key_may_be_needed": { en: "This server uses API keys; requests without one may be limited", ar: "هذا الخادم يستخدم مفاتيح API، وقد تُحدَّد الطلبات بدونه" },
-  "libre_char_limit": { en: "Text limit: %1$s characters", ar: "حد النص: %1$s حرف" },
+  "libre_char_limit": { en: "%1$s characters", ar: "%1$s حرف" },
   "libre_instance_no_target": { en: "no %1$s", ar: "لا يدعم %1$s" },
   "provider_key_rejected": { en: "The provider rejected this key", ar: "المزود رفض هذا المفتاح" },
   "api_key_works": { en: "API key works", ar: "المفتاح يعمل" },

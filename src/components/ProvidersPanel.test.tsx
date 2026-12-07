@@ -177,7 +177,7 @@ describe('ProvidersPanel: what the LibreTranslate card and form say', () => {
       byId('provider-verify-add-btn')!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     });
     expect(getCustomProviders()).toHaveLength(1);
-    expect(text()).toContain('حد النص: 2000 حرف');
+    expect(text()).toContain('2000 حرف');
   });
 
   it('warns that the public instance usually needs a paid key, and only for that instance', () => {
