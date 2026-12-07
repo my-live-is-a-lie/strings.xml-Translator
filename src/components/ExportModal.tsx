@@ -1,6 +1,6 @@
 import { sourceLangLabel } from '../shared/sourceLang';
-import React, { useState, useMemo, useRef, useEffect } from 'react';
-import { X, Download, Share2, Copy, Check, Sliders, Filter, ShieldAlert, ChevronDown } from 'lucide-react';
+import React, { useState, useMemo, useRef, useEffect, useLayoutEffect } from 'react';
+import { X, Download, Share2, Copy, Check, Sliders, Filter, ShieldAlert, ChevronDown, ChevronUp, Maximize2, Minimize2 } from 'lucide-react';
 import { useDialog } from '../utils/editor/useDialog';
 import { FilterStatus, SourceFilter, TranslationProject } from '../types';
 import { copyTextToClipboard } from '../utils/storage/storage';
@@ -15,6 +15,14 @@ import { exportZipName, makeZipBlob } from '../utils/language/multiLang';
 import { saveToDevice, shareFile } from '../utils/storage/saveFile';
 import { useT } from '../i18n/i18n';
 import HighlightedXml from './HighlightedXml';
+
+type OverlayRect = { top: number; left: number; width: number; height: number };
+
+// The expanded preview travels between two boxes at the same speed, so the row above it and the
+// panel inside it stay in step while the layer grows over the dialog body.
+const OVERLAY_MS = 320;
+const OVERLAY_EASE = 'cubic-bezier(0.22, 0.72, 0.2, 1)';
+const OVERLAY_MIN_HEIGHT = 150;
 
 interface ExportModalProps {
   isOpen: boolean;
@@ -118,6 +126,201 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   useEffect(() => () => {
     if (scrollTimer.current) window.clearTimeout(scrollTimer.current);
   }, []);
+
+  // ---- Expanded preview ---------------------------------------------------
+  // The panel lifts out of the dialog's scrolling list and fills the body between the dialog's
+  // header and its footer, over the options card and the warning. It is its own layer over the same
+  // body, so the list underneath never moves, keeps its scroll position and keeps its corner masks
+  // and gutters exactly as they are.
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const flowRowRef = useRef<HTMLDivElement>(null);
+  const overlayRef = useRef<HTMLDivElement>(null);
+  const overlayPanelRef = useRef<HTMLDivElement>(null);
+  const [overlayOpen, setOverlayOpen] = useState(false);
+  const [overlayRect, setOverlayRect] = useState<OverlayRect | null>(null);
+  const [overlayAnimating, setOverlayAnimating] = useState(false);
+  const [overlayRowInset, setOverlayRowInset] = useState(0);
+  const [iconExpanded, setIconExpanded] = useState(false);
+  const [backdropShown, setBackdropShown] = useState(false);
+  const [expandedScrolling, setExpandedScrolling] = useState(false);
+  const collapsePending = useRef(false);
+  const dragRef = useRef<{ startY: number; startHeight: number; height: number; moved: boolean } | null>(null);
+  // The user's motion preference, kept live so switching it takes effect without a reload.
+  const [reduceMotion, setReduceMotion] = useState(
+    typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  );
+  useEffect(() => {
+    const query = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const onChange = () => setReduceMotion(query.matches);
+    query.addEventListener('change', onChange);
+    return () => query.removeEventListener('change', onChange);
+  }, []);
+
+  // Where the preview block sits right now (its header row and its panel), and where the expanded
+  // layer starts and ends inside the same body.
+  const measurePreview = () => {
+    const body = bodyRef.current;
+    const row = flowRowRef.current;
+    const panel = previewRef.current;
+    if (!body || !row || !panel) return null;
+    const b = body.getBoundingClientRect();
+    const r = row.getBoundingClientRect();
+    const p = panel.getBoundingClientRect();
+    // The list can be scrolled so the panel runs past the body's bottom edge; the layer starts
+    // inside the body whatever the scroll position.
+    const top = Math.max(0, r.top - b.top);
+    return {
+      collapsed: {
+        top,
+        left: p.left - b.left,
+        width: p.width,
+        height: Math.min(p.top + p.height - r.top, b.height - top),
+      },
+      expanded: { top: 0, left: 0, width: b.width, height: b.height },
+      rowInset: p.left - b.left,
+    };
+  };
+
+  const openOverlay = () => {
+    if (overlayOpen) return;
+    const m = measurePreview();
+    if (!m) return;
+    setOverlayRowInset(m.rowInset);
+    setOverlayRect(m.collapsed);
+    setOverlayAnimating(false);
+    setIconExpanded(false);
+    setBackdropShown(false);
+    setOverlayOpen(true);
+  };
+
+  const closeOverlay = () => {
+    if (!overlayOpen || collapsePending.current) return;
+    const m = measurePreview();
+    if (!m) return;
+    // Hand the reader's place back to the list, which has not moved underneath.
+    if (overlayPanelRef.current && previewRef.current) {
+      previewRef.current.scrollTop = overlayPanelRef.current.scrollTop;
+    }
+    setIconExpanded(false);
+    setBackdropShown(false);
+    if (reduceMotion) {
+      setOverlayOpen(false);
+      setOverlayRect(null);
+      return;
+    }
+    collapsePending.current = true;
+    setOverlayAnimating(true);
+    setOverlayRect(m.collapsed);
+  };
+
+  // The layer mounts on the panel's own box, then grows into the body on the next frame; without
+  // that frame the browser has no starting box to animate from.
+  useLayoutEffect(() => {
+    if (!overlayOpen) return;
+    const m = measurePreview();
+    if (!m) return;
+    if (overlayPanelRef.current && previewRef.current) {
+      overlayPanelRef.current.scrollTop = previewRef.current.scrollTop;
+    }
+    if (reduceMotion) {
+      setOverlayRect(m.expanded);
+      setIconExpanded(true);
+      setBackdropShown(true);
+      return;
+    }
+    const frame = window.requestAnimationFrame(() => {
+      setOverlayAnimating(true);
+      setIconExpanded(true);
+      setBackdropShown(true);
+      setOverlayRect(m.expanded);
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [overlayOpen]);
+
+  // A rotation or a resize while the panel is open re-fits it to the body without animating.
+  useEffect(() => {
+    if (!overlayOpen) return;
+    const refit = () => {
+      const m = measurePreview();
+      if (!m) return;
+      setOverlayRowInset(m.rowInset);
+      setOverlayAnimating(false);
+      setOverlayRect(m.expanded);
+    };
+    window.addEventListener('resize', refit);
+    return () => window.removeEventListener('resize', refit);
+  }, [overlayOpen]);
+
+  const handleOverlayTransitionEnd = (e: React.TransitionEvent<HTMLDivElement>) => {
+    if (e.target !== overlayRef.current || e.propertyName !== 'height') return;
+    setOverlayAnimating(false);
+    if (collapsePending.current) {
+      collapsePending.current = false;
+      setOverlayOpen(false);
+      setOverlayRect(null);
+    }
+  };
+
+  // Pressing the handle collapses; dragging it upward shrinks the panel with the finger, then it
+  // either finishes collapsing or springs back.
+  const onHandleDown = (e: React.PointerEvent<HTMLButtonElement>) => {
+    if (!overlayRect) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    dragRef.current = {
+      startY: e.clientY,
+      startHeight: overlayRect.height,
+      height: overlayRect.height,
+      moved: false,
+    };
+    setOverlayAnimating(false);
+  };
+
+  const onHandleMove = (e: React.PointerEvent<HTMLButtonElement>) => {
+    const drag = dragRef.current;
+    if (!drag) return;
+    const raised = drag.startY - e.clientY;
+    if (Math.abs(raised) > 3) drag.moved = true;
+    const height = Math.min(drag.startHeight, Math.max(OVERLAY_MIN_HEIGHT, drag.startHeight - raised));
+    drag.height = height;
+    setOverlayRect((r) => (r ? { ...r, height } : r));
+  };
+
+  const onHandleUp = (e: React.PointerEvent<HTMLButtonElement>) => {
+    const drag = dragRef.current;
+    dragRef.current = null;
+    if (!drag) return;
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
+    if (!drag.moved || drag.height < drag.startHeight * 0.72) {
+      closeOverlay();
+      return;
+    }
+    const m = measurePreview();
+    if (!m) return;
+    setOverlayAnimating(true);
+    setOverlayRect(m.expanded);
+  };
+
+  // Line numbers for the expanded preview only. They live in their own gutter, so the code keeps
+  // its own line boxes and bidi behaviour, and they are never part of the copied or exported text.
+  const previewLineNumbers = useMemo(() => {
+    const count = generatedXml.split('\n').length;
+    let out = '';
+    for (let n = 1; n <= count; n++) out += (n === 1 ? '' : '\n') + n;
+    return out;
+  }, [generatedXml]);
+
+  const scrollExpandedTo = (where: 'start' | 'end') => {
+    const el = overlayPanelRef.current;
+    if (!el) return;
+    el.scrollTo({ top: where === 'start' ? 0 : el.scrollHeight, behavior: reduceMotion ? 'auto' : 'smooth' });
+  };
+
+  // The expanded panel keeps the preview's own habit: the thumb only shows while it is scrolling.
+  const handleExpandedScroll = () => {
+    setExpandedScrolling(true);
+    if (scrollTimer.current) window.clearTimeout(scrollTimer.current);
+    scrollTimer.current = window.setTimeout(() => setExpandedScrolling(false), 700);
+  };
 
   if (!isOpen) return null;
 
@@ -228,8 +431,9 @@ export const ExportModal: React.FC<ExportModalProps> = ({
         </div>
 
         {/* Content */}
+        <div ref={bodyRef} className="relative flex-1 min-h-0 flex flex-col">
         <div className="export-content-cut-l flex-1 min-h-0 flex flex-col">
-        <div className="export-content-cut-r px-6 pt-2 space-y-4 flex-1 overflow-y-auto">
+        <div inert={overlayOpen} className="export-content-cut-r px-6 pt-2 space-y-4 flex-1 overflow-y-auto">
           {/* Export Settings */}
           <div className="bg-slate-50/60 dark:bg-slate-800/40 p-4 rounded-2xl border border-slate-200/70 dark:border-slate-800/80 space-y-3">
             <span className="text-xs font-semibold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
@@ -399,10 +603,27 @@ export const ExportModal: React.FC<ExportModalProps> = ({
 
           {/* Live XML Preview */}
           <div className="space-y-1.5 pb-2">
-            <div className="flex items-center justify-between text-xs text-slate-600 dark:text-slate-400">
+            <div ref={flowRowRef} className="flex items-center justify-between text-xs text-slate-600 dark:text-slate-400">
               <span data-i18n className="font-semibold text-slate-700 dark:text-slate-300">
                 {t('live_preview')}
               </span>
+              <div className="flex items-center gap-2">
+              <button
+                type="button"
+                id="export-preview-expand-btn"
+                onClick={() => (overlayOpen ? closeOverlay() : openOverlay())}
+                aria-expanded={overlayOpen}
+                aria-label={overlayOpen ? t('collapse_preview') : t('expand_preview')}
+                title={overlayOpen ? t('collapse_preview') : t('expand_preview')}
+                className="relative inline-flex h-3.5 w-3.5 items-center justify-center text-[#0B57D0] dark:text-[#A8C7FA] cursor-pointer"
+              >
+                <Maximize2
+                  className={`absolute inset-0 h-3.5 w-3.5${reduceMotion ? '' : ' transition-all duration-300'} ${iconExpanded ? 'rotate-90 scale-50 opacity-0' : 'rotate-0 scale-100 opacity-100'}`}
+                />
+                <Minimize2
+                  className={`absolute inset-0 h-3.5 w-3.5${reduceMotion ? '' : ' transition-all duration-300'} ${iconExpanded ? 'rotate-0 scale-100 opacity-100' : '-rotate-90 scale-50 opacity-0'}`}
+                />
+              </button>
               <button
                 onClick={handleCopy}
                 aria-label={copied ? t('copied') : t('copy_raw_xml')}
@@ -411,6 +632,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
               >
                 {copied ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
               </button>
+              </div>
             </div>
 
             <div className="relative">
@@ -435,6 +657,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
         {blockingIssues.length > 0 && (
           <div
             role="alert"
+            inert={overlayOpen}
             className="mx-6 mt-4 rounded-2xl border border-rose-500/40 bg-rose-500/10 p-3 text-xs text-rose-700 dark:text-rose-300"
           >
             <button
@@ -480,6 +703,144 @@ export const ExportModal: React.FC<ExportModalProps> = ({
             )}
           </div>
         )}
+
+        {/* Expanded preview: the same panel laid over the body, between the dialog's header and its
+            footer, with the two jump arrows at the bottom left and the collapse handle at the
+            bottom centre. */}
+        {overlayOpen && (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 z-20 bg-white dark:bg-[#1E1F20]"
+            style={{
+              opacity: backdropShown ? 1 : 0,
+              transition: reduceMotion ? 'none' : `opacity ${OVERLAY_MS}ms ${OVERLAY_EASE}`,
+            }}
+          />
+        )}
+        {overlayOpen && overlayRect && (
+          <div
+            id="export-preview-overlay"
+            ref={overlayRef}
+            onTransitionEnd={handleOverlayTransitionEnd}
+            className="absolute z-30 flex flex-col bg-white dark:bg-[#1E1F20]"
+            style={{
+              top: overlayRect.top,
+              left: overlayRect.left,
+              width: overlayRect.width,
+              height: overlayRect.height,
+              transition: overlayAnimating
+                ? `top ${OVERLAY_MS}ms ${OVERLAY_EASE}, left ${OVERLAY_MS}ms ${OVERLAY_EASE}, width ${OVERLAY_MS}ms ${OVERLAY_EASE}, height ${OVERLAY_MS}ms ${OVERLAY_EASE}`
+                : 'none',
+            }}
+          >
+            <div
+              className="flex shrink-0 items-center justify-between pb-1.5 text-xs text-slate-600 dark:text-slate-400"
+              style={{
+                marginInline: Math.max(0, overlayRowInset - overlayRect.left),
+                transition: overlayAnimating
+                  ? `margin-inline ${OVERLAY_MS}ms ${OVERLAY_EASE}`
+                  : 'none',
+              }}
+            >
+              <span data-i18n className="font-semibold text-slate-700 dark:text-slate-300">
+                {t('live_preview')}
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  id="export-preview-collapse-btn"
+                  onClick={closeOverlay}
+                  aria-label={t('collapse_preview')}
+                  title={t('collapse_preview')}
+                  className="relative inline-flex h-3.5 w-3.5 items-center justify-center text-[#0B57D0] dark:text-[#A8C7FA] cursor-pointer"
+                >
+                  <Maximize2
+                    className={`absolute inset-0 h-3.5 w-3.5${reduceMotion ? '' : ' transition-all duration-300'} ${iconExpanded ? 'rotate-90 scale-50 opacity-0' : 'rotate-0 scale-100 opacity-100'}`}
+                  />
+                  <Minimize2
+                    className={`absolute inset-0 h-3.5 w-3.5${reduceMotion ? '' : ' transition-all duration-300'} ${iconExpanded ? 'rotate-0 scale-100 opacity-100' : '-rotate-90 scale-50 opacity-0'}`}
+                  />
+                </button>
+                <button
+                  type="button"
+                  onClick={handleCopy}
+                  aria-label={copied ? t('copied') : t('copy_raw_xml')}
+                  title={copied ? t('copied') : t('copy_raw_xml')}
+                  className="inline-flex items-center text-[#0B57D0] dark:text-[#A8C7FA] cursor-pointer"
+                >
+                  {copied ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
+                </button>
+              </div>
+            </div>
+
+            <div
+              id="export-preview-expanded"
+              dir="ltr"
+              className="xml-preview flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border"
+            >
+              {/* The scrolling area ends above the control strip, so the jump arrows and the handle
+                  never sit on a line of code or on a line number at any scroll position. */}
+              <div
+                id="export-preview-scroller"
+                ref={overlayPanelRef}
+                tabIndex={0}
+                role="region"
+                aria-label={t('xml_preview')}
+                onScroll={handleExpandedScroll}
+                className={`xml-preview flex-1 min-h-0 overflow-x-hidden overflow-y-auto p-4 pb-2 font-mono text-[11px] leading-relaxed select-all${expandedScrolling ? ' is-scrolling' : ''}`}
+              >
+                <div className="flex items-start" dir="ltr">
+                  <pre
+                    aria-hidden="true"
+                    className="preview-gutter sticky left-0 shrink-0 select-none whitespace-pre pe-3 text-right"
+                  >
+                    {previewLineNumbers}
+                  </pre>
+                  <pre className="whitespace-pre"><HighlightedXml xml={generatedXml} /></pre>
+                </div>
+              </div>
+
+              <div dir="ltr" className="relative flex h-8 shrink-0 items-center px-2">
+                <div className="flex items-center">
+                <button
+                  type="button"
+                  id="export-preview-top"
+                  onClick={() => scrollExpandedTo('start')}
+                  aria-label={t('scroll_preview_to_start')}
+                  title={t('scroll_preview_to_start')}
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-full text-slate-500 transition hover:bg-slate-200/60 dark:text-slate-300 dark:hover:bg-white/10 cursor-pointer"
+                >
+                  <ChevronUp className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  type="button"
+                  id="export-preview-bottom"
+                  onClick={() => scrollExpandedTo('end')}
+                  aria-label={t('scroll_preview_to_end')}
+                  title={t('scroll_preview_to_end')}
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-full text-slate-500 transition hover:bg-slate-200/60 dark:text-slate-300 dark:hover:bg-white/10 cursor-pointer"
+                >
+                  <ChevronDown className="h-3.5 w-3.5" />
+                </button>
+              </div>
+              <button
+                type="button"
+                id="export-preview-handle"
+                aria-label={t('drag_handle_to_collapse')}
+                title={t('drag_handle_to_collapse')}
+                onPointerDown={onHandleDown}
+                onPointerMove={onHandleMove}
+                onPointerUp={onHandleUp}
+                onPointerCancel={onHandleUp}
+                className="absolute left-1/2 flex h-6 w-16 -translate-x-1/2 touch-none items-center justify-center cursor-grab active:cursor-grabbing"
+              >
+                <span className="h-1 w-[22px] rounded-full bg-slate-400 dark:bg-white" />
+              </button>
+              </div>
+            </div>
+          </div>
+        )}
+        </div>
 
         <div className="p-6 pt-4">
           {(saveState === 'documents' || saveState === 'download' || saveState === 'error' || saveState === 'share-error') && (

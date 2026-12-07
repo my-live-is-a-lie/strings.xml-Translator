@@ -348,6 +348,18 @@ html[data-theme="black-hole"] .xml-preview {
 .dark .xml-preview .xml-tok-decl {
   color: #ff7b72;
 }
+/* Line numbers belong to the expanded preview only. They sit in their own gutter beside the code so
+   the code keeps its own line boxes and bidi behaviour, and they carry the comment colour, which is
+   the muted tone that still clears contrast on every theme's surface. */
+.preview-gutter {
+  color: #6e7781;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.dark .preview-gutter {
+  color: #8b949e;
+}
+
 .xml-preview-corner {
   position: absolute;
   right: 8px;
