@@ -102,9 +102,21 @@ export const ExportModal: React.FC<ExportModalProps> = ({
     if (!el) return;
     setPreviewAtEnd(el.scrollTop + el.clientHeight >= el.scrollHeight - 1);
   };
+  // The scrollbar thumb is hidden at rest and only shows while the block is being scrolled.
+  const [previewScrolling, setPreviewScrolling] = useState(false);
+  const scrollTimer = useRef<number | null>(null);
+  const handlePreviewScroll = () => {
+    syncPreviewEnd();
+    setPreviewScrolling(true);
+    if (scrollTimer.current) window.clearTimeout(scrollTimer.current);
+    scrollTimer.current = window.setTimeout(() => setPreviewScrolling(false), 700);
+  };
   useEffect(() => {
     syncPreviewEnd();
   }, [generatedXml]);
+  useEffect(() => () => {
+    if (scrollTimer.current) window.clearTimeout(scrollTimer.current);
+  }, []);
 
   if (!isOpen) return null;
 
@@ -402,12 +414,12 @@ export const ExportModal: React.FC<ExportModalProps> = ({
             <div className="relative">
               <div
                 ref={previewRef}
-                onScroll={syncPreviewEnd}
+                onScroll={handlePreviewScroll}
                 dir="ltr"
                 tabIndex={0}
                 role="region"
                 aria-label={t('xml_preview')}
-                className="xml-preview max-h-60 overflow-y-auto rounded-2xl border border-slate-200 dark:border-slate-800 bg-[#111318] text-slate-100 p-4 font-mono text-[11px] leading-relaxed select-all"
+                className={`xml-preview max-h-60 overflow-y-auto rounded-2xl border border-slate-200 dark:border-slate-800 bg-[#111318] text-slate-100 p-4 font-mono text-[11px] leading-relaxed select-all${previewScrolling ? ' is-scrolling' : ''}`}
               >
                 <pre className="whitespace-pre">{generatedXml}</pre>
               </div>

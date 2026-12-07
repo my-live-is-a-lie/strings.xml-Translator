@@ -262,27 +262,21 @@
    The 8px transparent border insets each thumb from the corner it would otherwise cross,
    and the scrollbar corner marker is drawn inside the frame instead of on its edge. */
 .xml-preview::-webkit-scrollbar-thumb:vertical {
-  border: 8px solid transparent;
-  border-left-width: 1.5px;
-  border-right-width: 1.5px;
+  border-top: 8px solid transparent;
+  border-bottom: 8px solid transparent;
   background-clip: padding-box;
 }
 .xml-preview::-webkit-scrollbar-thumb:horizontal {
-  border: 8px solid transparent;
-  border-top-width: 1.5px;
-  border-bottom-width: 1.5px;
+  border-left: 8px solid transparent;
+  border-right: 8px solid transparent;
   background-clip: padding-box;
 }
-/* full width again while the pointer is on the thumb or the thumb is being dragged */
-.xml-preview::-webkit-scrollbar-thumb:vertical:hover,
-.xml-preview::-webkit-scrollbar-thumb:vertical:active {
-  border-left-width: 0;
-  border-right-width: 0;
+/* the thumb stays invisible at rest and only shows at its full width while the block scrolls */
+.xml-preview::-webkit-scrollbar-thumb {
+  background: transparent;
 }
-.xml-preview::-webkit-scrollbar-thumb:horizontal:hover,
-.xml-preview::-webkit-scrollbar-thumb:horizontal:active {
-  border-top-width: 0;
-  border-bottom-width: 0;
+.xml-preview.is-scrolling::-webkit-scrollbar-thumb {
+  background: rgba(140, 145, 155, 0.3);
 }
 .xml-preview::-webkit-scrollbar-corner {
   background: transparent;
