@@ -358,30 +358,27 @@ html[data-theme="black-hole"] .xml-preview {
   pointer-events: none;
 }
 
-/* The dialog's scrolling list hides its scrollbar. The area still scrolls by touch, wheel and
-   keyboard; the 6px the scrollbar used to take is handed back as padding on the side it sat on, so
-   the content box keeps the same width and left edge, which is what the corner masks above assume
-   (the card starts 30px from the scroller's left edge in RTL). */
+/* The dialog's scrolling list hides its scrollbar, and with no scrollbar to sit against, the two
+   side gutters are made equal: 27px each side of a 317px content area leaves the card its 263px
+   and centres it (24px of padding plus half of the 6px the scrollbar used to take). The corner
+   masks below carve at 27px from either edge to stay on the card's edges. The area still scrolls by
+   touch, wheel and keyboard. */
 .export-content-cut-r {
   scrollbar-width: none;
+  padding-left: 27px;
+  padding-right: 27px;
 }
 .export-content-cut-r::-webkit-scrollbar {
   display: none;
   width: 0;
   height: 0;
 }
-html[dir="rtl"] .export-content-cut-r {
-  padding-left: 30px;
-}
-html[dir="ltr"] .export-content-cut-r {
-  padding-right: 30px;
-}
 
 /* The dialog content area is what clips: whatever is cut at its top or bottom edge keeps the
    rounded corners of the boxes inside it - the options card leaving at the top, the preview
    leaving at the bottom - so a cut edge never reads as a straight saw-off. Each corner is its
-   own mask layer, placed on the content's edges: the scroller takes a 6px scrollbar on its
-   left, which is why the left corners start at 24px + 6px. The layers combine with exclude
+   own mask layer, placed on the content's edges: the scroller hides its scrollbar and pads 27px
+   each side, which is why the corners start 27px from either edge. The layers combine with exclude
    (xor) rather than subtract: the corner slivers never overlap, and Chrome only applies one
    subtract layer per element, while xor applies every layer. */
 .export-content-cut-l,
@@ -399,7 +396,7 @@ html[dir="ltr"] .export-content-cut-r {
     var(--cut-r) var(--cut-r),
     var(--cut-r) var(--cut-r),
     var(--cut-r) var(--cut-r);
-  mask-position: 0 0, 30px 100%, calc(100% - 24px) 100%, 30px 0, calc(100% - 24px) 0;
+  mask-position: 0 0, 27px 100%, calc(100% - 27px) 100%, 27px 0, calc(100% - 27px) 0;
   mask-repeat: no-repeat;
   mask-composite: exclude;
 }
