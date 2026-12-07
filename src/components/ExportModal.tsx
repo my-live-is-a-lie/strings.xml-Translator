@@ -421,7 +421,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                 tabIndex={0}
                 role="region"
                 aria-label={t('xml_preview')}
-                className={`xml-preview max-h-60 overflow-y-auto rounded-2xl border border-slate-200 dark:border-slate-800 bg-[#111318] text-slate-100 p-4 font-mono text-[11px] leading-relaxed select-all${previewScrolling ? ' is-scrolling' : ''}`}
+                className={`xml-preview max-h-60 overflow-y-auto rounded-2xl border border-slate-200 dark:border-slate-800 p-4 font-mono text-[11px] leading-relaxed select-all${previewScrolling ? ' is-scrolling' : ''}`}
               >
                 <pre className="whitespace-pre"><HighlightedXml xml={generatedXml} /></pre>
               </div>

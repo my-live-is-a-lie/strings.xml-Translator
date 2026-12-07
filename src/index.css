@@ -294,29 +294,53 @@
 .xml-preview::-webkit-scrollbar-corner {
   background: transparent;
 }
-/* Syntax colouring inside the XML preview, in the GitHub Dark palette. Display only: the spans
-   hold the same characters the preview always rendered, so selection, copy and the exported file
-   keep the plain text. Colour is the only difference - no weight, size, style or bidi change - so
-   glyph metrics, wrapping and line breaks stay exactly where they were. */
-.xml-preview pre {
-  color: #e6edf3;
+/* Syntax colouring inside the XML preview. The day theme uses GitHub Light (+1: one step brighter
+   than the stock Primer colours), the dark themes keep GitHub Dark. Display only: the spans hold
+   the same characters the preview always rendered, so selection, copy and the exported file keep
+   the plain text. Colour is the only difference - no weight, size, style or bidi change - so glyph
+   metrics, wrapping and line breaks stay exactly where they were. */
+.xml-preview {
+  background: #ffffff;
+  color: #1f2328;
 }
 .xml-preview .xml-tok-punct {
-  color: #c9d1d9;
+  color: #24292f;
 }
 .xml-preview .xml-tok-tag {
-  color: #7ee787;
+  color: #1a7f37;
 }
 .xml-preview .xml-tok-attr {
-  color: #79c0ff;
+  color: #0969da;
 }
 .xml-preview .xml-tok-string {
-  color: #a5d6ff;
+  color: #0550ae;
 }
 .xml-preview .xml-tok-comment {
-  color: #8b949e;
+  color: #6e7781;
 }
 .xml-preview .xml-tok-decl {
+  color: #d1242f;
+}
+.dark .xml-preview {
+  background: #111318;
+  color: #e6edf3;
+}
+.dark .xml-preview .xml-tok-punct {
+  color: #c9d1d9;
+}
+.dark .xml-preview .xml-tok-tag {
+  color: #7ee787;
+}
+.dark .xml-preview .xml-tok-attr {
+  color: #79c0ff;
+}
+.dark .xml-preview .xml-tok-string {
+  color: #a5d6ff;
+}
+.dark .xml-preview .xml-tok-comment {
+  color: #8b949e;
+}
+.dark .xml-preview .xml-tok-decl {
   color: #ff7b72;
 }
 .xml-preview-corner {
