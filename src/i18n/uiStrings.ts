@@ -300,6 +300,8 @@ export const UI_STRINGS: Record<string, { en: string; ar: string }> = {
   "libre_key_may_be_needed": { en: "This server uses API keys; requests without one may be limited", ar: "هذا الخادم يستخدم مفاتيح API، وقد تُحدَّد الطلبات بدونه" },
   "libre_char_limit": { en: "%1$s characters", ar: "%1$s حرف" },
   "libre_instance_no_target": { en: "no %1$s", ar: "لا يدعم %1$s" },
+  "provider_fallback_note": { en: "Not translated by %1$s; %2$s answered instead.", ar: "لم تتم الترجمة عبر %1$s، فأجاب %2$s بدلًا منها." },
+  "dismiss_note": { en: "Dismiss", ar: "إخفاء" },
   "provider_key_rejected": { en: "The provider rejected this key", ar: "المزود رفض هذا المفتاح" },
   "api_key_works": { en: "API key works", ar: "المفتاح يعمل" },
   "api_key_works_no_models": { en: "Key works - no model is available right now", ar: "المفتاح يعمل - لا يوجد نموذج متاح حالياً" },

@@ -8,6 +8,7 @@ import { EditorActionButtons } from './EditorActionButtons';
 import { UsageLine } from './UsageLine';
 import { EditorNavFooter } from './EditorNavFooter';
 import { DemoBanner } from './DemoBanner';
+import { ProviderFallbackNote } from './ProviderFallbackNote';
 import { LanguageSelectorModal } from './LanguageSelectorModal';
 import { HighlightedTextarea } from './HighlightedTextarea';
 import { getArabicLanguageName, getLanguageOption } from '../utils/language/languages';
@@ -2925,6 +2926,7 @@ export const TranslationEditor: React.FC<TranslationEditorProps> = ({
 
         {slot('r3', '', <div className="rounded-2xl overflow-hidden border border-slate-200/80 dark:border-transparent empty:hidden"><UsageLine /></div>)}
         {slot('r4', '', <DemoBanner isAr={isAr} placement="editor" className="mt-2" />)}
+        {slot('r5', '', <ProviderFallbackNote className="mt-2" />)}
       </div>
 
       {/* Target Language Selection Dialog */}

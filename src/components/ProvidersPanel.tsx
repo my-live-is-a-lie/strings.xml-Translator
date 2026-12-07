@@ -311,7 +311,12 @@ export const ProvidersPanel: React.FC<ProvidersPanelProps> = ({ isAr, onChanged,
                   />
                 </button>
 
-                <AddProviderForm open={showAddKeyForm} isAr={isAr} onAdded={(id) => { refresh(); setSelectedProviderId(id); }} />
+                <AddProviderForm
+                  open={showAddKeyForm}
+                  isAr={isAr}
+                  targetLang={targetLang}
+                  onAdded={(id) => { refresh(); setSelectedProviderId(id); }}
+                />
               </div>
             </div>
           )}

@@ -10,6 +10,7 @@ import { fetchGoogleGtxRaw, fetchWithTimeout, providerHttpError } from '../../sh
 import { directCallProviderWithKey } from './directProviders';
 import { GeminiHttpError, ProviderKeyError } from '../../shared/providerErrors';
 import { libreKeyProblemKind, libreNeedsRecheck, libreSupportsTarget, libreTarget, libreTextTooLong } from '../../shared/libre';
+import { reportProviderFallback } from './providerFallbackNotice';
 import { splitIcuBlocks, validatePlaceholders } from '../qa/placeholderCheck';
 import { API_BASE, SuggestionResult, TranslationEngine, activeSourceLang, decodeHtmlEntities, directProvidersAvailable, getActiveProvider, laraExtrasFor, logFallback, protectSegmentSyntax, restoreSegmentSyntax, serverProvidersAvailable, stripMetadataLabels, testProviderApiKey, toArabicIndicDigits, updateCustomProvider, withRetry } from './translatorCore';
 import { cacheKeyFor, cacheSegmentResult, cachedSegmentLookup } from './translatorCache';
@@ -783,6 +784,11 @@ async function translateSingleSegmentUncached(
   if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
   const winner = fallbacks.find((f): f is { engine: TranslationEngine; text: string } => Boolean(f.text));
   if (winner) {
+    // The user chose a provider with a key and a free engine answered instead: say so once, so the
+    // text never leaves for Google or MyMemory without the user knowing.
+    if (!activeProvider.isBuiltIn && (winner.engine === 'google' || winner.engine === 'mymemory')) {
+      reportProviderFallback(activeProvider.name, winner.engine);
+    }
     return { text: wrapResult(winner.text), source: winner.engine };
   }
 

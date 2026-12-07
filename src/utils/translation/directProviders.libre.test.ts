@@ -61,16 +61,16 @@ describe('directCheckLibreInstance: cancellation', () => {
 });
 
 describe('directCheckLibreInstance', () => {
-  it('reads the language list and the settings, and translates nothing', async () => {
+  it('reads the language list and the settings, and translates nothing when keys are off', async () => {
     const fn = stubRoutes({
       '/languages': json(200, LANGUAGES),
-      '/frontend/settings': json(200, { apiKeys: true, charLimit: 5000 }),
+      '/frontend/settings': json(200, { apiKeys: false, charLimit: 5000 }),
     });
 
     const info = await directCheckLibreInstance('https://libre.example.com');
 
     expect(requested(fn)).toEqual(['/languages', '/frontend/settings']);
-    expect(info).toEqual({ targets: ['ar', 'en', 'fr', 'pb'], keysEnabled: true, charLimit: 5000 });
+    expect(info).toEqual({ targets: ['ar', 'en', 'fr', 'pb'], keysEnabled: false, charLimit: 5000 });
   });
 
   it('works on an instance with no settings endpoint (keys and limit stay unknown)', async () => {
@@ -142,11 +142,46 @@ describe('directCheckLibreInstance: a typed key', () => {
     await expect(directCheckLibreInstance('https://libre.example.com', undefined, 'key')).resolves.toBeTruthy();
   });
 
-  it('sends no translation when no key was typed, or the key is "none"', async () => {
-    const fn = stubRoutes({ ...ROUTES });
+  it('sends no translation when no key was typed, or the key is "none", and keys are off', async () => {
+    const fn = stubRoutes({
+      '/languages': json(200, LANGUAGES),
+      '/frontend/settings': json(200, { apiKeys: false, charLimit: 2000 }),
+    });
     await directCheckLibreInstance('https://libre.example.com', undefined, '');
     await directCheckLibreInstance('https://libre.example.com', undefined, 'none');
     expect(requested(fn)).not.toContain('/translate');
+  });
+
+  it('asks once without a key when the instance runs with keys, and fails when it refuses', async () => {
+    const fn = stubRoutes({
+      ...ROUTES,
+      '/translate': json(400, { error: 'Visit https://portal.libretranslate.com to get an API key' }),
+    });
+
+    await expect(directCheckLibreInstance('https://libre.example.com', undefined, '')).rejects.toMatchObject({
+      kind: 'invalid-key',
+    });
+    expect(requested(fn).filter((p) => p === '/translate')).toHaveLength(1);
+    expect(bodyOf(fn, '/translate')).not.toHaveProperty('api_key');
+  });
+
+  it('fails a 401 the same way, and passes when the keyless probe answers', async () => {
+    stubRoutes({ ...ROUTES, '/translate': json(401, { error: 'Unauthorized' }) });
+    await expect(directCheckLibreInstance('https://libre.example.com', undefined, 'none')).rejects.toMatchObject({
+      kind: 'invalid-key',
+    });
+
+    stubRoutes({ ...ROUTES, '/translate': json(200, { translatedText: 'Save' }) });
+    await expect(directCheckLibreInstance('https://libre.example.com', undefined, '')).resolves.toMatchObject({
+      keysEnabled: true,
+    });
+  });
+
+  it('does not fail the keyless check because the instance is busy', async () => {
+    stubRoutes({ ...ROUTES, '/translate': json(429, { error: 'Slowdown' }) });
+    await expect(directCheckLibreInstance('https://libre.example.com', undefined, '')).resolves.toMatchObject({
+      keysEnabled: true,
+    });
   });
 });
 

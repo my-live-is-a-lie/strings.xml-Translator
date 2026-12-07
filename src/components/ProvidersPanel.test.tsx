@@ -455,6 +455,60 @@ describe('ProvidersPanel: editing and deleting a saved provider', () => {
     expect(text()).not.toContain('وقد تُحدَّد الطلبات بدونه');
   });
 
+  it('the verified-instance note follows the file target language, not Arabic', async () => {
+    vi.useFakeTimers();
+    // The panel is rendered with targetLang="de": the instance covers Arabic but not German.
+    addCustomProvider({
+      name: 'LibreTranslate',
+      type: 'libretranslate',
+      apiKey: 'old-key',
+      folderId: 'https://lt.example.com',
+      libreInstance: { targets: ['en', 'ar'], keysEnabled: false, charLimit: -1 },
+    });
+    testProviderApiKey.mockResolvedValue({
+      success: true,
+      matched: true,
+      detectedType: 'libretranslate',
+      libreInstance: { targets: ['en', 'ar'], keysEnabled: false, charLimit: -1 },
+    } as ProviderTestResult);
+    renderPanel();
+    const { keyInput } = openEditFor('LibreTranslate');
+    typeInto(keyInput, 'new-key');
+    await act(async () => {
+      vi.advanceTimersByTime(450);
+    });
+
+    expect(text()).toContain('لا يدعم الألمانية');
+    expect(text()).not.toContain('لا يوجد نموذج عربي');
+  });
+
+  it('says nothing about models when the instance covers the file target language', async () => {
+    vi.useFakeTimers();
+    // German is covered, Arabic is not: the old Arabic-only note would have shown up here.
+    addCustomProvider({
+      name: 'LibreTranslate',
+      type: 'libretranslate',
+      apiKey: 'old-key',
+      folderId: 'https://lt.example.com',
+      libreInstance: { targets: ['en', 'de'], keysEnabled: false, charLimit: -1 },
+    });
+    testProviderApiKey.mockResolvedValue({
+      success: true,
+      matched: true,
+      detectedType: 'libretranslate',
+      libreInstance: { targets: ['en', 'de'], keysEnabled: false, charLimit: -1 },
+    } as ProviderTestResult);
+    renderPanel();
+    const { keyInput } = openEditFor('LibreTranslate');
+    typeInto(keyInput, 'new-key');
+    await act(async () => {
+      vi.advanceTimersByTime(450);
+    });
+
+    expect(text()).not.toContain('لا يوجد نموذج عربي');
+    expect(text()).not.toContain('لا يدعم');
+  });
+
   it('shows an empty key field, not masked dots, for a keyless LibreTranslate instance', () => {
     addCustomProvider({
       name: 'LibreTranslate',

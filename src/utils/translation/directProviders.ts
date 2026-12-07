@@ -15,6 +15,7 @@ import { classifyLaraError, ProviderKeyError, type LaraKeyProblem } from '../../
 import { normalizeSourceLang, deeplSourceCode, laraSourceCode } from '../../shared/sourceLang';
 import {
   DEFAULT_LIBRE_INSTANCE,
+  LibreHttpError,
   libreHttpError,
   libreKeyProblemKind,
   libreProbeTarget,
@@ -421,6 +422,27 @@ export async function directCheckLibreInstance(
     if (probe && !probe.ok) {
       const err = libreHttpError(probe.status, probe.data);
       if (err.kind === 'invalid-key') throw err;
+    }
+  }
+  // Keys are on but none was given: both public endpoints ignore the key, so the check would pass
+  // and the first real translation would be refused. One keyless probe settles it. Only a refusal
+  // (400/401) fails the check; a busy or failing instance does not.
+  if ((!key || key === 'none') && keysEnabled && probeTarget) {
+    const probe = await abortable(
+      nativeFetch<unknown>(`${base}/translate`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        data: { q: 'Save', source: 'en', target: probeTarget, format: 'text' },
+        timeoutMs: 12000,
+      }).catch(() => null),
+      signal
+    );
+    if (probe && (probe.status === 400 || probe.status === 401)) {
+      throw new LibreHttpError(
+        'invalid-key',
+        'LibreTranslate: هذا الخادم يتطلب مفتاح API / This instance requires an API key.',
+        probe.status
+      );
     }
   }
   return { targets, keysEnabled, charLimit };

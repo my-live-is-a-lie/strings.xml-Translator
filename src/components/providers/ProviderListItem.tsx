@@ -146,7 +146,7 @@ export const ProviderListItem: React.FC<ProviderListItemProps> = ({
 
       {/* Inline Edit Form for Custom Provider Name & API Key */}
       {!prov.isBuiltIn && isEditing && (
-        <ProviderEditForm provider={prov} onClose={onCloseEdit} refresh={refresh} />
+        <ProviderEditForm provider={prov} onClose={onCloseEdit} refresh={refresh} targetLang={targetLang} />
       )}
     </div>
   );

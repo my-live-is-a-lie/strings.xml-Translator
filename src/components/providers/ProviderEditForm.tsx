@@ -13,6 +13,7 @@ import { useKeyTest } from './useKeyTest';
 import { inferEngineFromName } from './engineInference';
 import { testErrorText as testErrorTextFor } from './testErrorText';
 import { isPublicLibreInstance, libreSupportsTarget } from '../../shared/libre';
+import { SUPPORTED_LANGUAGES, getArabicLanguageName } from '../../utils/language/languages';
 
 interface ProviderEditFormProps {
   provider: TranslationProviderConfig;
@@ -20,11 +21,23 @@ interface ProviderEditFormProps {
   onClose: () => void;
   /** Called after the provider's settings are saved */
   refresh: () => void;
+  /** The language the file is being translated into right now */
+  targetLang: string;
 }
 
 /** Inline form under a custom provider card: its name and API key (with verification). */
-export const ProviderEditForm: React.FC<ProviderEditFormProps> = ({ provider: prov, onClose, refresh }) => {
-  const { t, tb } = useT();
+export const ProviderEditForm: React.FC<ProviderEditFormProps> = ({
+  provider: prov,
+  onClose,
+  refresh,
+  targetLang,
+}) => {
+  const { t, tb, lang } = useT();
+  // A language name the user will recognise, in the UI language.
+  const targetName =
+    lang === 'ar'
+      ? getArabicLanguageName(targetLang)
+      : SUPPORTED_LANGUAGES.find((l) => l.code === targetLang)?.name || targetLang;
   // Lara keys are stored as "key:secret"; the form shows them in two fields.
   // A keyless LibreTranslate instance is stored as 'none'; the field shows empty, not masked dots.
   const savedKey = prov.type === 'libretranslate' && prov.apiKey === 'none' ? '' : prov.apiKey || '';
@@ -301,8 +314,8 @@ export const ProviderEditForm: React.FC<ProviderEditFormProps> = ({ provider: pr
             <span data-i18n>{t('libre_instance_verified')}</span>
           </div>
           <div>{t('libre_instance_languages', String(editTest.result.libreInstance.targets.length))}</div>
-          {!libreSupportsTarget(editTest.result.libreInstance, 'ar') && (
-            <div className="font-semibold">{t('libre_instance_no_arabic')}</div>
+          {!libreSupportsTarget(editTest.result.libreInstance, targetLang) && (
+            <div className="font-semibold">{t('libre_instance_no_target', targetName)}</div>
           )}
           {editTest.result.libreInstance.keysEnabled && <div>{t('libre_instance_keys')}</div>}
         </div>

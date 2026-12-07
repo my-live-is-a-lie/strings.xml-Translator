@@ -16,6 +16,7 @@ import { useKeyTest } from './useKeyTest';
 import { inferEngineFromName } from './engineInference';
 import { testErrorText as testErrorTextFor } from './testErrorText';
 import { isPublicLibreInstance, libreSupportsTarget } from '../../shared/libre';
+import { SUPPORTED_LANGUAGES, getArabicLanguageName } from '../../utils/language/languages';
 
 interface FormState {
   name: string;
@@ -36,11 +37,18 @@ interface AddProviderFormProps {
   isAr: boolean;
   /** Called after a provider is added, with its id */
   onAdded: (id: string) => void;
+  /** The language the file is being translated into right now */
+  targetLang: string;
 }
 
 /** The "add translator API key" form: pick an engine, verify the key, add the provider. */
-export const AddProviderForm: React.FC<AddProviderFormProps> = ({ open, isAr, onAdded }) => {
-  const { t, tb } = useT();
+export const AddProviderForm: React.FC<AddProviderFormProps> = ({ open, isAr, onAdded, targetLang }) => {
+  const { t, tb, lang } = useT();
+  // A language name the user will recognise, in the UI language.
+  const targetName =
+    lang === 'ar'
+      ? getArabicLanguageName(targetLang)
+      : SUPPORTED_LANGUAGES.find((l) => l.code === targetLang)?.name || targetLang;
   const [form, dispatch] = useReducer(formReducer, EMPTY_FORM);
   const { name: newProviderName, engine: newProviderEngine, apiKey: newApiKey, apiSecret: newApiSecret, folderId: newFolderId } = form;
   const setNewProviderName = (v: string) => dispatch({ field: 'name', value: v });
@@ -389,8 +397,10 @@ export const AddProviderForm: React.FC<AddProviderFormProps> = ({ open, isAr, on
                             <div>
                               {t('libre_instance_languages', String(addTest.result.libreInstance.targets.length))}
                             </div>
-                            {!libreSupportsTarget(addTest.result.libreInstance, 'ar') && (
-                              <div className="font-semibold">{t('libre_instance_no_arabic')}</div>
+                            {!libreSupportsTarget(addTest.result.libreInstance, targetLang) && (
+                              <div className="font-semibold">
+                                {t('libre_instance_no_target', targetName)}
+                              </div>
                             )}
                             {addTest.result.libreInstance.keysEnabled && <div>{t('libre_instance_keys')}</div>}
                           </div>
