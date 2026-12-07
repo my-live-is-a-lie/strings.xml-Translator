@@ -19,6 +19,7 @@ vi.mock('./translatorCore', async (importOriginal) => {
 import { translateSingleSegment } from './translatorEngines';
 import {
   dismissProviderFallback,
+  firedFallbackEngines,
   getProviderFallbackNotice,
   reportProviderFallback,
   resetProviderFallbackNotice,
@@ -177,5 +178,36 @@ describe('a note when a free engine answers for the provider the user chose', ()
     await translateSingleSegment('Fourth skipped string', 'en', 'de');
 
     expect(getProviderFallbackNotice()).toBe(first);
+  });
+});
+
+describe('the note names only the engines whose request left', () => {
+  it('leaves out an engine that was queued but never reached its request', () => {
+    // The queue says both engines will run; the run shows only MyMemory got as far as its request.
+    expect(firedFallbackEngines(['google', 'mymemory'], new Set(['mymemory']))).toEqual(['mymemory']);
+
+    // Both reached their request: both are named, in the order they were queued.
+    expect(firedFallbackEngines(['google', 'mymemory'], new Set(['google', 'mymemory']))).toEqual([
+      'google',
+      'mymemory',
+    ]);
+
+    // Nothing left: nothing to name.
+    expect(firedFallbackEngines(['google', 'mymemory'], new Set())).toEqual([]);
+  });
+
+  it('names no engine that made no request in that run', async () => {
+    // The note is built from the engines whose request left, so every name in it must appear in the
+    // requests the run actually made. A queued engine that short-circuits before its request can
+    // never be named, which is what keeps the note from claiming a hand-off that did not happen.
+    const calls = stubEngines({ google: 'bonjour', instance: 503 });
+    getActiveProvider.mockReturnValue(libreProvider());
+
+    await translateSingleSegment('Instance is down, free engines take it', 'en', 'fr');
+
+    const named = getProviderFallbackNotice()?.engines ?? [];
+    expect(named).toEqual(['google', 'mymemory']);
+    const requested = (engine: string) => calls.some((u) => u.includes(engine === 'google' ? 'googleapis' : 'mymemory'));
+    expect(named.every(requested)).toBe(true);
   });
 });

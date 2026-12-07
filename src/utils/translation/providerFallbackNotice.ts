@@ -22,6 +22,14 @@ let dismissed = false;
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((listener) => listener());
 
+/** The queued fallbacks that actually sent the text in this run, in the order they were queued. */
+export function firedFallbackEngines(
+  queued: FallbackEngine[],
+  fired: ReadonlySet<FallbackEngine>
+): FallbackEngine[] {
+  return queued.filter((engine) => fired.has(engine));
+}
+
 /** Records which engines received the text instead of the selected provider. One note per session. */
 export function reportProviderFallback(providerName: string, engines: FallbackEngine[]): void {
   if (dismissed || engines.length === 0) return;

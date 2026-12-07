@@ -10,7 +10,7 @@ import { fetchGoogleGtxRaw, fetchWithTimeout, providerHttpError } from '../../sh
 import { directCallProviderWithKey } from './directProviders';
 import { GeminiHttpError, ProviderKeyError } from '../../shared/providerErrors';
 import { libreKeyProblemKind, libreNeedsRecheck, libreSupportsTarget, libreTarget, libreTextTooLong } from '../../shared/libre';
-import { reportProviderFallback } from './providerFallbackNotice';
+import { FallbackEngine, firedFallbackEngines, reportProviderFallback } from './providerFallbackNotice';
 import { splitIcuBlocks, validatePlaceholders } from '../qa/placeholderCheck';
 import { API_BASE, SuggestionResult, TranslationEngine, activeSourceLang, decodeHtmlEntities, directProvidersAvailable, getActiveProvider, laraExtrasFor, logFallback, protectSegmentSyntax, restoreSegmentSyntax, serverProvidersAvailable, stripMetadataLabels, testProviderApiKey, toArabicIndicDigits, updateCustomProvider, withRetry } from './translatorCore';
 import { cacheKeyFor, cacheSegmentResult, cachedSegmentLookup } from './translatorCache';
@@ -642,12 +642,17 @@ async function translateSingleSegmentUncached(
     return null;
   };
 
+  // The free engines whose request actually left in this run. The note reports these, not the ones
+  // that were merely queued, so an engine the run skips or short-circuits is never named.
+  const fallbackFired = new Set<FallbackEngine>();
+
   // Helper for Google Translate GTX neural endpoint (unofficial; shared with the server)
   const tryGoogleGtx = async (): Promise<string | null> => {
     // Only the request decides whether the engine is reachable. A request that throws (network,
     // HTTP error, a non-JSON page such as a consent or "sorry" page) is a failure.
     let combined: string;
     try {
+      fallbackFired.add('google');
       combined = await withRetry(() => fetchGoogleGtxRaw(cleanText, directLang, 5000, signal, activeSourceLang));
     } catch (err) {
       logFallback('google', err);
@@ -687,6 +692,8 @@ async function translateSingleSegmentUncached(
         const timeoutId = setTimeout(() => controller.abort(), 6000);
         const onOuterAbort = () => controller.abort();
         if (signal?.aborted) throw Object.assign(new Error('cancelled'), { name: 'CancelledError' }); // not retried
+        // Marked here, after the cancel check: a call that never left is not a hand-off.
+        fallbackFired.add('mymemory');
         signal?.addEventListener('abort', onOuterAbort, { once: true });
         try {
           const response = await fetch(url, { signal: controller.signal });
@@ -783,12 +790,15 @@ async function translateSingleSegmentUncached(
     }))
   );
   if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
-  // The chosen provider did not answer, so every fallback engine in this run received the text -
-  // in parallel, not one after another. The note names all of them, not just the winner: a user who
-  // picked a private instance is entitled to know where the words actually went.
-  const fallbackEngines = fallbackStrategies
+  // The chosen provider did not answer, so every fallback whose request left received the text - in
+  // parallel, not one after another. The note names all of them, not just the winner: a user who
+  // picked a private instance is entitled to know where the words actually went. An engine that was
+  // queued but never reached its request is left out, so the note cannot claim a call that did not
+  // happen.
+  const queuedFallbacks = fallbackStrategies
     .map((strategy) => strategy.engine)
-    .filter((engine): engine is 'google' | 'mymemory' => engine === 'google' || engine === 'mymemory');
+    .filter((engine): engine is FallbackEngine => engine === 'google' || engine === 'mymemory');
+  const fallbackEngines = firedFallbackEngines(queuedFallbacks, fallbackFired);
   if (!activeProvider.isBuiltIn && fallbackEngines.length > 0) {
     reportProviderFallback(activeProvider.name, fallbackEngines);
   }
