@@ -1,5 +1,5 @@
 import { sourceLangLabel } from '../shared/sourceLang';
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { X, Download, Share2, Copy, Check, Sliders, Filter, ShieldAlert, ChevronDown } from 'lucide-react';
 import { useDialog } from '../utils/editor/useDialog';
 import { FilterStatus, SourceFilter, TranslationProject } from '../types';
@@ -92,6 +92,22 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   const generatedXml = useMemo(() => {
     return generateAndroidXml(itemsToExport, options, project);
   }, [itemsToExport, options, project]);
+
+  const previewRef = useRef<HTMLDivElement>(null);
+  const [previewAtEnd, setPreviewAtEnd] = useState(false);
+  // The scrollbar corner marker only belongs on screen when the preview has nothing left to
+  // scroll on either axis, i.e. the reader is at the last line and the last column.
+  const syncPreviewEnd = () => {
+    const el = previewRef.current;
+    if (!el) return;
+    setPreviewAtEnd(
+      el.scrollTop + el.clientHeight >= el.scrollHeight - 1 &&
+      el.scrollLeft + el.clientWidth >= el.scrollWidth - 1
+    );
+  };
+  useEffect(() => {
+    syncPreviewEnd();
+  }, [generatedXml]);
 
   if (!isOpen) return null;
 
@@ -388,6 +404,8 @@ export const ExportModal: React.FC<ExportModalProps> = ({
 
             <div className="relative">
               <div
+                ref={previewRef}
+                onScroll={syncPreviewEnd}
                 dir="ltr"
                 tabIndex={0}
                 role="region"
@@ -396,7 +414,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
               >
                 <pre className="whitespace-pre">{generatedXml}</pre>
               </div>
-              <span aria-hidden="true" className="xml-preview-corner" />
+              {previewAtEnd && <span aria-hidden="true" className="xml-preview-corner" />}
             </div>
           </div>
         </div>
