@@ -10,7 +10,7 @@ import { fetchGoogleGtxRaw, fetchWithTimeout, providerHttpError } from '../../sh
 import { directCallProviderWithKey } from './directProviders';
 import { GeminiHttpError, ProviderKeyError } from '../../shared/providerErrors';
 import { libreKeyProblemKind, libreNeedsRecheck, libreSupportsTarget, libreTarget, libreTextTooLong } from '../../shared/libre';
-import { reportProviderFallback } from './providerFallbackNotice';
+import { FallbackEngine, firedFallbackEngines, isFallbackEngine, reportProviderFallback } from './providerFallbackNotice';
 import { splitIcuBlocks, validatePlaceholders } from '../qa/placeholderCheck';
 import { API_BASE, SuggestionResult, TranslationEngine, activeSourceLang, decodeHtmlEntities, directProvidersAvailable, getActiveProvider, laraExtrasFor, logFallback, protectSegmentSyntax, restoreSegmentSyntax, serverProvidersAvailable, stripMetadataLabels, testProviderApiKey, toArabicIndicDigits, updateCustomProvider, withRetry } from './translatorCore';
 import { cacheKeyFor, cacheSegmentResult, cachedSegmentLookup } from './translatorCache';
@@ -47,6 +47,25 @@ let gtxLastFailureAt = 0;
 // instance is not asked once per string; it is not stored, so a later session tries again.
 const libreRechecks = new Map<string, Promise<boolean>>();
 const libreRecheckFailed = new Set<string>();
+
+/** One engine in the chain: a name, and the call that asks it for the text. */
+export type FallbackStrategy = { engine: TranslationEngine; run: () => Promise<string | null> };
+
+/**
+ * Runs the queued fallbacks in parallel, in the order they were queued. A thrown call counts as no
+ * answer. Which engines actually reached their request is recorded by the calls themselves, so a
+ * strategy that returns before its request is never counted as a hand-off.
+ */
+export async function runFallbacks(
+  strategies: FallbackStrategy[]
+): Promise<{ engine: TranslationEngine; text: string | null }[]> {
+  return Promise.all(
+    strategies.map(async (strategy) => ({
+      engine: strategy.engine,
+      text: await strategy.run().catch(() => null),
+    }))
+  );
+}
 
 export const GTX_STATUS_EVENT = 'gtx-status-change';
 
@@ -642,12 +661,20 @@ async function translateSingleSegmentUncached(
     return null;
   };
 
+  // The free engines whose request actually left in this run. The note reports these, not the ones
+  // that were merely queued, so an engine the run skips or short-circuits is never named.
+  const fallbackFired = new Set<FallbackEngine>();
+
   // Helper for Google Translate GTX neural endpoint (unofficial; shared with the server)
   const tryGoogleGtx = async (): Promise<string | null> => {
+    // A run cancelled before the call is not a hand-off, the same rule MyMemory follows.
+    if (signal?.aborted) return null;
+    // Marked once for the whole call, retries included: the first attempt is the hand-off.
     // Only the request decides whether the engine is reachable. A request that throws (network,
     // HTTP error, a non-JSON page such as a consent or "sorry" page) is a failure.
     let combined: string;
     try {
+      fallbackFired.add('google');
       combined = await withRetry(() => fetchGoogleGtxRaw(cleanText, directLang, 5000, signal, activeSourceLang));
     } catch (err) {
       logFallback('google', err);
@@ -687,6 +714,8 @@ async function translateSingleSegmentUncached(
         const timeoutId = setTimeout(() => controller.abort(), 6000);
         const onOuterAbort = () => controller.abort();
         if (signal?.aborted) throw Object.assign(new Error('cancelled'), { name: 'CancelledError' }); // not retried
+        // Marked here, after the cancel check: a call that never left is not a hand-off.
+        fallbackFired.add('mymemory');
         signal?.addEventListener('abort', onOuterAbort, { once: true });
         try {
           const response = await fetch(url, { signal: controller.signal });
@@ -742,7 +771,7 @@ async function translateSingleSegmentUncached(
   // Engine chain for the selected provider. The primary engine runs first. Only if it fails do the
   // fallbacks run, in parallel, and the highest-priority success wins. Gemini is used only when it is the
   // selected provider, so other providers' suggestions never call it.
-  type Strategy = { engine: TranslationEngine; run: () => Promise<string | null> };
+  type Strategy = FallbackStrategy;
   let strategies: Strategy[];
   if (!activeProvider.isBuiltIn) {
     strategies =
@@ -776,19 +805,15 @@ async function translateSingleSegmentUncached(
     return { text: wrapResult(primaryResult), source: primary.engine };
   }
   const fallbackStrategies = strategies.slice(1);
-  const fallbacks = await Promise.all(
-    fallbackStrategies.map(async (strategy) => ({
-      engine: strategy.engine,
-      text: await strategy.run().catch(() => null),
-    }))
-  );
+  const fallbacks = await runFallbacks(fallbackStrategies);
   if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
-  // The chosen provider did not answer, so every fallback engine in this run received the text -
-  // in parallel, not one after another. The note names all of them, not just the winner: a user who
-  // picked a private instance is entitled to know where the words actually went.
-  const fallbackEngines = fallbackStrategies
-    .map((strategy) => strategy.engine)
-    .filter((engine): engine is 'google' | 'mymemory' => engine === 'google' || engine === 'mymemory');
+  // The chosen provider did not answer, so every fallback whose request left received the text - in
+  // parallel, not one after another. The note names all of them, not just the winner: a user who
+  // picked a private instance is entitled to know where the words actually went. An engine that was
+  // queued but never reached its request is left out, so the note cannot claim a call that did not
+  // happen.
+  const queuedFallbacks = fallbackStrategies.map((strategy) => strategy.engine).filter(isFallbackEngine);
+  const fallbackEngines = firedFallbackEngines(queuedFallbacks, fallbackFired);
   if (!activeProvider.isBuiltIn && fallbackEngines.length > 0) {
     reportProviderFallback(activeProvider.name, fallbackEngines);
   }
