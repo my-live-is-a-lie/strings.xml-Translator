@@ -13,6 +13,11 @@ export interface LibreInstanceInfo {
   keysEnabled: boolean;
   /** Longest text the instance accepts in one item; -1 when it has no limit. */
   charLimit: number;
+  /**
+   * Targets already asked about and still missing from `targets`. The instance is asked once per
+   * target, not once per string, so a stale card cannot cost a request per translation.
+   */
+  recheckedTargets?: string[];
 }
 
 /** Longest piece of an instance's own error text that is kept. */
@@ -65,6 +70,16 @@ export function libreSupportsTarget(info: LibreInstanceInfo | undefined, targetL
   const wanted = libreTarget(targetLang);
   const aliases: Record<string, string[]> = { zh: ['zh', 'zh-Hans'], zt: ['zt', 'zh-Hant'], pb: ['pb', 'pt-BR'] };
   return (aliases[wanted] || [wanted]).some((code) => info.targets.includes(code));
+}
+
+/**
+ * True when a stored instance does not list this target and has not been asked about it yet: the
+ * one case worth re-reading the instance's language list before skipping it.
+ */
+export function libreNeedsRecheck(info: LibreInstanceInfo | undefined, targetLang: string): boolean {
+  if (!info || info.targets.length === 0) return false; // nothing known: nothing to skip or re-check
+  if (libreSupportsTarget(info, targetLang)) return false;
+  return !(info.recheckedTargets || []).includes(libreTarget(targetLang));
 }
 
 /**

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   isPublicLibreInstance,
   libreErrorInfo,
+  libreNeedsRecheck,
   libreHttpError,
   libreProbeTarget,
   libreServerText,
@@ -205,5 +206,28 @@ describe('libreTextTooLong', () => {
     expect(libreTextTooLong(info(-1), 'x'.repeat(5000))).toBe(false);
     expect(libreTextTooLong(info(0), 'x'.repeat(5000))).toBe(false);
     expect(libreTextTooLong(undefined, 'x'.repeat(5000))).toBe(false);
+  });
+});
+
+describe('libreNeedsRecheck', () => {
+  const info = (targets: string[], recheckedTargets?: string[]) => ({ targets, keysEnabled: false, charLimit: -1, recheckedTargets }) as never;
+
+  it('asks once about a target the stored list does not have', () => {
+    expect(libreNeedsRecheck(info(['en', 'fr']), 'de')).toBe(true);
+  });
+
+  it('never asks about a target it already has, or one it already asked about', () => {
+    expect(libreNeedsRecheck(info(['en', 'de']), 'de')).toBe(false);
+    expect(libreNeedsRecheck(info(['en', 'fr'], ['de']), 'de')).toBe(false);
+  });
+
+  it('asks nothing when no list is stored at all', () => {
+    expect(libreNeedsRecheck(undefined, 'de')).toBe(false);
+    expect(libreNeedsRecheck(info([]), 'de')).toBe(false);
+  });
+
+  it('compares the instance code, so a legacy app code still matches its marker', () => {
+    // The app ships 'no' for Norwegian and the instance lists 'nb'.
+    expect(libreNeedsRecheck(info(['en'], ['nb']), 'no')).toBe(false);
   });
 });

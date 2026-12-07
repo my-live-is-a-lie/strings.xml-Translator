@@ -9,9 +9,9 @@ import { clearProviderRuntimeErrorOnSuccess, recordModelRuntimeSuccess, reportMo
 import { fetchGoogleGtxRaw, fetchWithTimeout, providerHttpError } from '../../shared/translateCore';
 import { directCallProviderWithKey } from './directProviders';
 import { GeminiHttpError, ProviderKeyError } from '../../shared/providerErrors';
-import { LibreHttpError, libreSupportsTarget, libreTextTooLong } from '../../shared/libre';
+import { LibreHttpError, libreNeedsRecheck, libreSupportsTarget, libreTarget, libreTextTooLong } from '../../shared/libre';
 import { splitIcuBlocks, validatePlaceholders } from '../qa/placeholderCheck';
-import { API_BASE, SuggestionResult, TranslationEngine, activeSourceLang, decodeHtmlEntities, directProvidersAvailable, getActiveProvider, laraExtrasFor, logFallback, protectSegmentSyntax, restoreSegmentSyntax, serverProvidersAvailable, stripMetadataLabels, toArabicIndicDigits, updateCustomProvider, withRetry } from './translatorCore';
+import { API_BASE, SuggestionResult, TranslationEngine, activeSourceLang, decodeHtmlEntities, directProvidersAvailable, getActiveProvider, laraExtrasFor, logFallback, protectSegmentSyntax, restoreSegmentSyntax, serverProvidersAvailable, stripMetadataLabels, testProviderApiKey, toArabicIndicDigits, updateCustomProvider, withRetry } from './translatorCore';
 import { cacheKeyFor, cacheSegmentResult, cachedSegmentLookup } from './translatorCache';
 /** Outer whitespace of a segment and of a reply. `\s` already covers U+00A0 and U+FEFF. */
 const OUTER_WHITESPACE_LEADING = /^\s+/;
@@ -40,6 +40,12 @@ let gtxConsecutiveFailures = 0;
 // stay on for the whole session after the engine recovered or was never needed again.
 const GTX_UNAVAILABLE_WINDOW_MS = 10 * 60 * 1000;
 let gtxLastFailureAt = 0;
+
+// One in-flight language-list re-check per instance and target, so a page of strings asking at the
+// same moment still costs one request. A failed check is remembered for the session so a dead
+// instance is not asked once per string; it is not stored, so a later session tries again.
+const libreRechecks = new Map<string, Promise<boolean>>();
+const libreRecheckFailed = new Set<string>();
 
 export const GTX_STATUS_EVENT = 'gtx-status-change';
 
@@ -418,6 +424,46 @@ async function translateSingleSegmentUncached(
     return false;
   };
 
+  /**
+   * One GET to the instance's own /languages, the first time a stored list says this target is
+   * missing. It costs no translation. True means the instance now offers the target, so the caller
+   * can use it; false means skip as before. The answer is stored: a target that is still missing is
+   * never asked about again, and a failed check is retried once in a later session, not per string.
+   */
+  const refreshLibreTargetOnce = async (): Promise<boolean> => {
+    const info = activeProvider.libreInstance;
+    if (!libreNeedsRecheck(info, directLang) || !info) return false;
+    const wanted = libreTarget(directLang);
+    const key = `${activeProvider.id}:${wanted}`;
+    const running = libreRechecks.get(key);
+    if (running) return running;
+    if (libreRecheckFailed.has(key)) return false;
+    const run = (async () => {
+      try {
+        const result = await testProviderApiKey('libretranslate', '', activeProvider.folderId);
+        const fresh = result?.libreInstance;
+        if (!fresh) {
+          // The check itself failed: skip now, and do not record anything so a later session retries.
+          libreRecheckFailed.add(key);
+          return false;
+        }
+        const supported = libreSupportsTarget(fresh, directLang);
+        const asked = info.recheckedTargets || [];
+        updateCustomProvider(activeProvider.id, {
+          libreInstance: { ...fresh, recheckedTargets: supported ? asked : [...asked, wanted] },
+        });
+        return supported;
+      } catch {
+        libreRecheckFailed.add(key);
+        return false;
+      } finally {
+        libreRechecks.delete(key);
+      }
+    })();
+    libreRechecks.set(key, run);
+    return run;
+  };
+
   // Helper for custom API key providers (DeepL, Lara, ...). Always needs the user's key.
   const tryCustomProvider = async (): Promise<string | null> => {
     if (!activeProvider.apiKey) {
@@ -429,12 +475,14 @@ async function translateSingleSegmentUncached(
       return null;
     }
     // An instance that does not offer this target language refuses every text, so skip it and let
-    // the next engine answer instead of spending one failed request per string.
+    // the next engine answer instead of spending one failed request per string. A stored list can be
+    // stale (a private instance may have added the language since), so the first skip asks the
+    // instance once, and remembers the answer on the provider.
     if (
       activeProvider.type === 'libretranslate' &&
       !libreSupportsTarget(activeProvider.libreInstance, directLang)
     ) {
-      return null;
+      if (!(await refreshLibreTargetOnce())) return null;
     }
     // Narrowed once here so the retry closures below keep a string-typed key.
     const providerApiKey = activeProvider.apiKey;
