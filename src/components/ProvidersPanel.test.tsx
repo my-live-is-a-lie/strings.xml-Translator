@@ -455,6 +455,22 @@ describe('ProvidersPanel: editing and deleting a saved provider', () => {
     expect(text()).not.toContain('وقد تُحدَّد الطلبات بدونه');
   });
 
+  it('shows an empty key field, not masked dots, for a keyless LibreTranslate instance', () => {
+    addCustomProvider({
+      name: 'LibreTranslate',
+      type: 'libretranslate',
+      apiKey: 'none',
+      folderId: 'https://lt.example.com',
+      libreInstance: { targets: ['en', 'ar'], keysEnabled: false, charLimit: -1 },
+    });
+    renderPanel();
+    openEditFor('LibreTranslate');
+    const keyInput = Array.from(document.querySelectorAll('input')).find(
+      (i) => (i as HTMLInputElement).value === 'none'
+    );
+    expect(keyInput).toBeUndefined();
+  });
+
   it('deleting the provider that is being edited closes its form', () => {
     saved();
     renderPanel();

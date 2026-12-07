@@ -11,7 +11,7 @@ import {
   outputMatchesReference,
   translateBatch,
 } from './server/providers';
-import { LibreHttpError } from './src/shared/libre';
+import { libreKeyProblemKind } from './src/shared/libre';
 import { normalizeSourceLang } from './src/shared/sourceLang';
 import { sanitizeDeeplOptions } from './src/shared/deeplOptions';
 import { ProviderKeyError } from './src/shared/providerErrors';
@@ -130,7 +130,6 @@ function validateProviderFields(
     },
   };
 }
-
 
 async function startServer() {
   const app = express();
@@ -289,9 +288,7 @@ async function startServer() {
       logProviderError('providers/translate', error);
       return res.status(502).json({
         ...(error instanceof ProviderKeyError ? { errorKind: error.keyProblem } : {}),
-        ...(error instanceof LibreHttpError && (error.kind === 'invalid-key' || error.kind === 'quota-or-limit')
-          ? { errorKind: error.kind }
-          : {}),
+        ...(libreKeyProblemKind(error) ? { errorKind: libreKeyProblemKind(error) } : {}),
         error: toUserMessage(error, 'فشلت الترجمة عبر المزود / Provider translation failed.'),
       });
     }

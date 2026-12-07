@@ -32,7 +32,8 @@ export type LibreErrorKind = 'invalid-key' | 'quota-or-limit' | 'unsupported-lan
  */
 export function libreTarget(targetLang: string): string {
   const lower = targetLang.toLowerCase();
-  if (lower === 'zh-rtw' || lower === 'zh-tw') return 'zt';
+  // Traditional Chinese is also what Hong Kong and Macau read; Android spells the script as zh-Hant too.
+  if (['zh-rtw', 'zh-tw', 'zh-rhk', 'zh-hk', 'zh-rmo', 'zh-mo', 'zh-hant'].includes(lower)) return 'zt';
   if (lower === 'pt-rbr' || lower === 'pt-br') return 'pb';
   const base = lower.split('-')[0];
   // LibreTranslate has Norwegian Bokmål only, as 'nb'; Android still ships the legacy iw/in codes.
@@ -127,6 +128,15 @@ export class LibreHttpError extends Error {
     super(message);
     this.name = 'LibreHttpError';
   }
+}
+
+/**
+ * The two failures the provider card keeps showing (a rejected key, a rate limit), or undefined for
+ * any other error. One place decides this, so the server, the device and the translator agree.
+ */
+export function libreKeyProblemKind(err: unknown): 'invalid-key' | 'quota-or-limit' | undefined {
+  if (!(err instanceof LibreHttpError)) return undefined;
+  return err.kind === 'invalid-key' || err.kind === 'quota-or-limit' ? err.kind : undefined;
 }
 
 /** The error to throw for a non-2xx LibreTranslate answer, keeping the instance's own wording. */

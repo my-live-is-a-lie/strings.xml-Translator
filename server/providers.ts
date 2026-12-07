@@ -17,6 +17,7 @@ import {
   DEFAULT_LIBRE_INSTANCE,
   LibreHttpError,
   libreHttpError,
+  libreKeyProblemKind,
   libreProbeTarget,
   libreTarget,
   parseLibreLanguages,
@@ -394,9 +395,7 @@ export async function libreProviderTestReply(folderId: string, apiKey: string): 
       body: {
         success: false,
         matched: false,
-        ...(error instanceof LibreHttpError && (error.kind === 'invalid-key' || error.kind === 'quota-or-limit')
-          ? { errorKind: error.kind }
-          : {}),
+        ...(libreKeyProblemKind(error) ? { errorKind: libreKeyProblemKind(error) } : {}),
         error: toUserMessage(
           error,
           'تعذّر الوصول إلى خادم LibreTranslate / Could not reach the LibreTranslate instance.'

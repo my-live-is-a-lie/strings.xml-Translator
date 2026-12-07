@@ -4,6 +4,7 @@ import {
   libreErrorInfo,
   libreNeedsRecheck,
   libreHttpError,
+  libreKeyProblemKind,
   libreProbeTarget,
   libreServerText,
   libreSupportsTarget,
@@ -229,5 +230,24 @@ describe('libreNeedsRecheck', () => {
   it('compares the instance code, so a legacy app code still matches its marker', () => {
     // The app ships 'no' for Norwegian and the instance lists 'nb'.
     expect(libreNeedsRecheck(info(['en'], ['nb']), 'no')).toBe(false);
+  });
+});
+
+describe('libreTarget: Traditional Chinese spellings', () => {
+  it('sends Hong Kong, Macau and the Hant script to zt, and the Hans script to zh', () => {
+    expect(libreTarget('zh-rHK')).toBe('zt');
+    expect(libreTarget('zh-rMO')).toBe('zt');
+    expect(libreTarget('zh-Hant')).toBe('zt');
+    expect(libreTarget('zh-Hans')).toBe('zh');
+  });
+});
+
+describe('libreKeyProblemKind', () => {
+  it('names only the two problems the card keeps showing', () => {
+    expect(libreKeyProblemKind(libreHttpError(403, { error: 'Invalid API key' }))).toBe('invalid-key');
+    expect(libreKeyProblemKind(libreHttpError(429, { error: 'Slowdown' }))).toBe('quota-or-limit');
+    expect(libreKeyProblemKind(libreHttpError(400, { error: 'ar is not supported' }))).toBeUndefined();
+    expect(libreKeyProblemKind(new Error('boom'))).toBeUndefined();
+    expect(libreKeyProblemKind(null)).toBeUndefined();
   });
 });

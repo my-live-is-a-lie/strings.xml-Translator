@@ -26,7 +26,8 @@ interface ProviderEditFormProps {
 export const ProviderEditForm: React.FC<ProviderEditFormProps> = ({ provider: prov, onClose, refresh }) => {
   const { t, tb } = useT();
   // Lara keys are stored as "key:secret"; the form shows them in two fields.
-  const savedKey = prov.apiKey || '';
+  // A keyless LibreTranslate instance is stored as 'none'; the field shows empty, not masked dots.
+  const savedKey = prov.type === 'libretranslate' && prov.apiKey === 'none' ? '' : prov.apiKey || '';
   const splitLara = prov.type === 'lara' && savedKey.includes(':') && !savedKey.endsWith(':fx');
   const [editProviderName, setEditProviderName] = useState(prov.name);
   const [editApiKey, setEditApiKey] = useState(splitLara ? savedKey.slice(0, savedKey.indexOf(':')) : savedKey);

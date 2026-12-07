@@ -15,8 +15,8 @@ import { classifyLaraError, ProviderKeyError, type LaraKeyProblem } from '../../
 import { normalizeSourceLang, deeplSourceCode, laraSourceCode } from '../../shared/sourceLang';
 import {
   DEFAULT_LIBRE_INSTANCE,
-  LibreHttpError,
   libreHttpError,
+  libreKeyProblemKind,
   libreProbeTarget,
   libreTarget,
   parseLibreLanguages,
@@ -476,9 +476,7 @@ export async function directTestProviderApiKey(
       success: false,
       matched: false,
       error: err instanceof Error ? err.message : 'Unknown authentication error',
-      ...(err instanceof LibreHttpError && (err.kind === 'invalid-key' || err.kind === 'quota-or-limit')
-        ? { errorKind: err.kind }
-        : {}),
+      ...(libreKeyProblemKind(err) ? { errorKind: libreKeyProblemKind(err) } : {}),
       ...(err instanceof ProviderKeyError ? { errorKind: err.keyProblem } : {}),
     };
   }
