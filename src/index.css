@@ -294,27 +294,30 @@
 .xml-preview::-webkit-scrollbar-corner {
   background: transparent;
 }
-/* Syntax colouring inside the XML preview. Display only: the spans hold the same characters the
-   preview always rendered, so selection, copy and the exported file keep the plain text. Colour
-   is the only difference - no weight, size, style or bidi change - so glyph metrics, wrapping
-   and line breaks stay exactly where they were. */
+/* Syntax colouring inside the XML preview, in the GitHub Dark palette. Display only: the spans
+   hold the same characters the preview always rendered, so selection, copy and the exported file
+   keep the plain text. Colour is the only difference - no weight, size, style or bidi change - so
+   glyph metrics, wrapping and line breaks stay exactly where they were. */
+.xml-preview pre {
+  color: #e6edf3;
+}
 .xml-preview .xml-tok-punct {
-  color: #7b8798;
+  color: #c9d1d9;
 }
 .xml-preview .xml-tok-tag {
-  color: #a8c7fa;
+  color: #7ee787;
 }
 .xml-preview .xml-tok-attr {
-  color: #c4b5fd;
+  color: #79c0ff;
 }
 .xml-preview .xml-tok-string {
-  color: #7ee0b8;
+  color: #a5d6ff;
 }
 .xml-preview .xml-tok-comment {
-  color: #6b7684;
+  color: #8b949e;
 }
 .xml-preview .xml-tok-decl {
-  color: #e2b878;
+  color: #ff7b72;
 }
 .xml-preview-corner {
   position: absolute;
