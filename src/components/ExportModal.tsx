@@ -792,7 +792,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                 <div className="flex items-start" dir="ltr">
                   <pre
                     aria-hidden="true"
-                    className="preview-gutter sticky left-0 shrink-0 select-none whitespace-pre pe-3 text-right"
+                    className="preview-gutter sticky left-0 shrink-0 select-none whitespace-pre pe-3 text-left"
                   >
                     {previewLineNumbers}
                   </pre>
