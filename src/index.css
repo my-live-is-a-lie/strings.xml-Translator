@@ -358,6 +358,25 @@ html[data-theme="black-hole"] .xml-preview {
   pointer-events: none;
 }
 
+/* The dialog's scrolling list hides its scrollbar. The area still scrolls by touch, wheel and
+   keyboard; the 6px the scrollbar used to take is handed back as padding on the side it sat on, so
+   the content box keeps the same width and left edge, which is what the corner masks above assume
+   (the card starts 30px from the scroller's left edge in RTL). */
+.export-content-cut-r {
+  scrollbar-width: none;
+}
+.export-content-cut-r::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+html[dir="rtl"] .export-content-cut-r {
+  padding-left: 30px;
+}
+html[dir="ltr"] .export-content-cut-r {
+  padding-right: 30px;
+}
+
 /* The dialog content area is what clips: whatever is cut at its top or bottom edge keeps the
    rounded corners of the boxes inside it - the options card leaving at the top, the preview
    leaving at the bottom - so a cut edge never reads as a straight saw-off. Each corner is its
