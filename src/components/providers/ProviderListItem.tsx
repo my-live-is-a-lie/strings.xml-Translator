@@ -5,7 +5,7 @@ import { useT } from '../../i18n/i18n';
 import type { ProviderRuntimeError } from '../../utils/translation/providerModels';
 import { KEY_KIND_UI_KEY } from './errorKindText';
 import { libreSupportsTarget } from '../../shared/libre';
-import { SUPPORTED_LANGUAGES, getArabicLanguageName } from '../../utils/language/languages';
+import { languageDisplayName } from '../../utils/language/languages';
 import { ProviderEditForm } from './ProviderEditForm';
 
 interface ProviderListItemProps {
@@ -41,11 +41,7 @@ export const ProviderListItem: React.FC<ProviderListItemProps> = ({
   targetLang,
 }) => {
   const { t, lang } = useT();
-  // A language name the user will recognise, in the UI language.
-  const targetName =
-    lang === 'ar'
-      ? getArabicLanguageName(targetLang)
-      : SUPPORTED_LANGUAGES.find((l) => l.code === targetLang)?.name || targetLang;
+  const targetName = languageDisplayName(lang, targetLang);
   return (
     <div
       className={`flex flex-col rounded-xl px-2.5 py-2 border transition shrink-0 ${

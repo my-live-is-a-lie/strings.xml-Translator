@@ -39,21 +39,24 @@ describe('ProviderFallbackNote', () => {
     expect(container.textContent).toBe('');
   });
 
-  it('names the provider and the engine that answered, in the app language', () => {
-    reportProviderFallback('LibreTranslate', 'google');
+  it('names the provider and every engine that received the text, in the app language', () => {
+    reportProviderFallback('LibreTranslate', ['google', 'mymemory']);
     render();
     expect(container.textContent).toContain('LibreTranslate');
     expect(container.textContent).toContain('ترجمة جوجل');
+    expect(container.textContent).toContain('ذاكرة الترجمة التشاركية');
+    expect(container.textContent).toContain(' وأ');
   });
 
-  it('names MyMemory when that is the engine that answered', () => {
-    reportProviderFallback('LibreTranslate', 'mymemory');
+  it('names a single engine when only one was called', () => {
+    reportProviderFallback('LibreTranslate', ['mymemory']);
     render();
     expect(container.textContent).toContain('ذاكرة الترجمة التشاركية');
+    expect(container.textContent).not.toContain('ترجمة جوجل');
   });
 
   it('closes for the session and does not come back', () => {
-    reportProviderFallback('LibreTranslate', 'google');
+    reportProviderFallback('LibreTranslate', ['google', 'mymemory']);
     render();
     const close = container.querySelector('button');
     expect(close).not.toBeNull();
@@ -63,7 +66,7 @@ describe('ProviderFallbackNote', () => {
     expect(container.textContent).toBe('');
 
     // A later skip in the same session stays quiet.
-    reportProviderFallback('LibreTranslate', 'mymemory');
+    reportProviderFallback('LibreTranslate', ['mymemory']);
     act(() => {
       root.render(<ProviderFallbackNote />);
     });

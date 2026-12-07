@@ -40,7 +40,7 @@ describe('checkLibreInstance', () => {
       status: 400,
       json: { error: 'Visit https://portal.libretranslate.com to get an API key' },
     });
-    await expect(checkLibreInstance(base)).rejects.toMatchObject({ kind: 'invalid-key' });
+    await expect(checkLibreInstance(base)).rejects.toMatchObject({ kind: 'provider-error', message: expect.stringContaining('requires an API key') });
     expect(post).toHaveBeenCalledTimes(1);
     expect(post.mock.calls[0][2]).toMatchObject({ q: 'Save', source: 'en', target: 'ar' });
     expect(post.mock.calls[0][2]).not.toHaveProperty('api_key');
@@ -55,7 +55,7 @@ describe('checkLibreInstance', () => {
 
   it('fails a 401 without a key the same way', async () => {
     post.mockResolvedValue({ status: 401, json: { error: 'Unauthorized' } });
-    await expect(checkLibreInstance(base, 'none')).rejects.toMatchObject({ kind: 'invalid-key' });
+    await expect(checkLibreInstance(base, 'none')).rejects.toMatchObject({ kind: 'provider-error', message: expect.stringContaining('requires an API key') });
   });
 
   it('probes with the typed key and fails when the instance rejects it', async () => {

@@ -139,6 +139,18 @@ export function libreKeyProblemKind(err: unknown): 'invalid-key' | 'quota-or-lim
   return err.kind === 'invalid-key' || err.kind === 'quota-or-limit' ? err.kind : undefined;
 }
 
+/**
+ * A keyless probe the instance refused. Deliberately not 'invalid-key': that kind is shown as "API key
+ * invalid or disabled", which is wrong when no key was given. Without a kind the UI shows this text.
+ */
+export function libreKeyRequiredError(status: number): LibreHttpError {
+  return new LibreHttpError(
+    'provider-error',
+    'LibreTranslate: هذا الخادم يتطلب مفتاح API، أضفه في الحقل أعلاه / This instance requires an API key.',
+    status
+  );
+}
+
 /** The error to throw for a non-2xx LibreTranslate answer, keeping the instance's own wording. */
 export function libreHttpError(status: number, json: unknown): LibreHttpError {
   const { kind, message } = libreErrorInfo(status, libreServerText(json));

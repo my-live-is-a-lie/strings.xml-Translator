@@ -18,6 +18,7 @@ import {
   LibreHttpError,
   libreHttpError,
   libreKeyProblemKind,
+  libreKeyRequiredError,
   libreProbeTarget,
   libreTarget,
   parseLibreLanguages,
@@ -380,11 +381,7 @@ export async function checkLibreInstance(
       timeoutMs
     ).catch(() => null);
     if (probe && (probe.status === 400 || probe.status === 401)) {
-      throw new LibreHttpError(
-        'invalid-key',
-        'LibreTranslate: هذا الخادم يتطلب مفتاح API / This instance requires an API key.',
-        probe.status
-      );
+      throw libreKeyRequiredError(probe.status);
     }
   }
   return { targets, keysEnabled, charLimit };

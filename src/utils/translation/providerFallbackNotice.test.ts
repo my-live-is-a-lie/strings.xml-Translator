@@ -20,6 +20,7 @@ import { translateSingleSegment } from './translatorEngines';
 import {
   dismissProviderFallback,
   getProviderFallbackNotice,
+  reportProviderFallback,
   resetProviderFallbackNotice,
 } from './providerFallbackNotice';
 
@@ -86,7 +87,13 @@ describe('a note when a free engine answers for the provider the user chose', ()
 
     expect(askedTheInstance(calls)).toBe(false);
     expect(result?.source).toBe('google');
-    expect(getProviderFallbackNotice()).toMatchObject({ providerName: 'LibreTranslate', engine: 'google' });
+    // The fallbacks run in parallel, so both engines received the text, not only the winner.
+    expect(calls.some((u) => u.includes('googleapis'))).toBe(true);
+    expect(calls.some((u) => u.includes('mymemory'))).toBe(true);
+    expect(getProviderFallbackNotice()).toMatchObject({
+      providerName: 'LibreTranslate',
+      engines: ['google', 'mymemory'],
+    });
   });
 
   it('names MyMemory when the instance was skipped for the text limit', async () => {
@@ -97,7 +104,10 @@ describe('a note when a free engine answers for the provider the user chose', ()
 
     expect(askedTheInstance(calls)).toBe(false);
     expect(result?.source).toBe('mymemory');
-    expect(getProviderFallbackNotice()).toMatchObject({ providerName: 'LibreTranslate', engine: 'mymemory' });
+    expect(getProviderFallbackNotice()).toMatchObject({
+      providerName: 'LibreTranslate',
+      engines: ['google', 'mymemory'],
+    });
   });
 
   it('names the engine that answered when the instance itself errored', async () => {
@@ -107,7 +117,18 @@ describe('a note when a free engine answers for the provider the user chose', ()
     const result = await translateSingleSegment('Instance is down', 'en', 'fr');
 
     expect(result?.source).toBe('google');
-    expect(getProviderFallbackNotice()).toMatchObject({ engine: 'google' });
+    expect(getProviderFallbackNotice()).toMatchObject({ engines: ['google', 'mymemory'] });
+  });
+
+  it('names only the engine that received the text when the run had just one', () => {
+    // Both fallbacks run in parallel, so a real run names two. A run that calls one engine (an ICU
+    // segment leaves Google out) must name only that one, never the other.
+    reportProviderFallback('LibreTranslate', ['mymemory']);
+    expect(getProviderFallbackNotice()).toMatchObject({ engines: ['mymemory'] });
+
+    // A later run that calls only Google replaces the engine list rather than adding to it.
+    reportProviderFallback('LibreTranslate', ['google']);
+    expect(getProviderFallbackNotice()).toMatchObject({ engines: ['google'] });
   });
 
   it('says nothing when the private instance answered', async () => {
@@ -140,7 +161,7 @@ describe('a note when a free engine answers for the provider the user chose', ()
     getActiveProvider.mockReturnValue(libreProvider());
 
     await translateSingleSegment('First skipped string', 'en', 'de');
-    expect(getProviderFallbackNotice()).toMatchObject({ engine: 'google' });
+    expect(getProviderFallbackNotice()).toMatchObject({ engines: ['google', 'mymemory'] });
 
     dismissProviderFallback();
     await translateSingleSegment('Second skipped string', 'en', 'de');

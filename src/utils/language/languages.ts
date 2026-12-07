@@ -139,3 +139,8 @@ export function getCustomTargetLocales(): LanguageOption[] {
 export function saveCustomTargetLocales(locales: LanguageOption[]): void {
   setStoredItem(KEY, JSON.stringify(locales));
 }
+
+/** A language name the user will recognise, in the UI language ('ar' gets the Arabic name). */
+export function languageDisplayName(uiLang: string, code: string): string {
+  return uiLang === 'ar' ? getArabicLanguageName(code) : SUPPORTED_LANGUAGES.find((l) => l.code === code)?.name || code;
+}

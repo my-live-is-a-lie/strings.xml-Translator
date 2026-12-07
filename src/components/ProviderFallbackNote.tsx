@@ -12,14 +12,15 @@ import {
  * and a free engine answered instead. Dismissible, and it never comes back this session.
  */
 export const ProviderFallbackNote: React.FC<{ className?: string }> = ({ className = '' }) => {
-  const { t } = useT();
+  const { t, lang } = useT();
   const notice = useSyncExternalStore(
     subscribeProviderFallback,
     getProviderFallbackNotice,
     getProviderFallbackNotice
   );
   if (!notice) return null;
-  const engine = t(notice.engine === 'google' ? 'google_translate' : 'mymemory_tm');
+  const names = notice.engines.map((engine) => t(engine === 'google' ? 'google_translate' : 'mymemory_tm'));
+  const engineList = names.join(lang === 'ar' ? ' و' : ' and ');
   return (
     <div
       role="note"
@@ -27,7 +28,7 @@ export const ProviderFallbackNote: React.FC<{ className?: string }> = ({ classNa
     >
       <Info className="w-4 h-4 shrink-0" aria-hidden="true" />
       <span dir="auto" className="flex-1 min-w-0 leading-snug">
-        {t('provider_fallback_note', notice.providerName, engine)}
+        {t('provider_fallback_note', notice.providerName, engineList)}
       </span>
       <button
         type="button"

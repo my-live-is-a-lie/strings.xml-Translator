@@ -159,7 +159,8 @@ describe('directCheckLibreInstance: a typed key', () => {
     });
 
     await expect(directCheckLibreInstance('https://libre.example.com', undefined, '')).rejects.toMatchObject({
-      kind: 'invalid-key',
+      kind: 'provider-error',
+      message: expect.stringContaining('requires an API key'),
     });
     expect(requested(fn).filter((p) => p === '/translate')).toHaveLength(1);
     expect(bodyOf(fn, '/translate')).not.toHaveProperty('api_key');
@@ -168,7 +169,8 @@ describe('directCheckLibreInstance: a typed key', () => {
   it('fails a 401 the same way, and passes when the keyless probe answers', async () => {
     stubRoutes({ ...ROUTES, '/translate': json(401, { error: 'Unauthorized' }) });
     await expect(directCheckLibreInstance('https://libre.example.com', undefined, 'none')).rejects.toMatchObject({
-      kind: 'invalid-key',
+      kind: 'provider-error',
+      message: expect.stringContaining('requires an API key'),
     });
 
     stubRoutes({ ...ROUTES, '/translate': json(200, { translatedText: 'Save' }) });

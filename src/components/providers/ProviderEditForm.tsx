@@ -13,7 +13,7 @@ import { useKeyTest } from './useKeyTest';
 import { inferEngineFromName } from './engineInference';
 import { testErrorText as testErrorTextFor } from './testErrorText';
 import { isPublicLibreInstance, libreSupportsTarget } from '../../shared/libre';
-import { SUPPORTED_LANGUAGES, getArabicLanguageName } from '../../utils/language/languages';
+import { languageDisplayName } from '../../utils/language/languages';
 
 interface ProviderEditFormProps {
   provider: TranslationProviderConfig;
@@ -33,11 +33,7 @@ export const ProviderEditForm: React.FC<ProviderEditFormProps> = ({
   targetLang,
 }) => {
   const { t, tb, lang } = useT();
-  // A language name the user will recognise, in the UI language.
-  const targetName =
-    lang === 'ar'
-      ? getArabicLanguageName(targetLang)
-      : SUPPORTED_LANGUAGES.find((l) => l.code === targetLang)?.name || targetLang;
+  const targetName = languageDisplayName(lang, targetLang);
   // Lara keys are stored as "key:secret"; the form shows them in two fields.
   // A keyless LibreTranslate instance is stored as 'none'; the field shows empty, not masked dots.
   const savedKey = prov.type === 'libretranslate' && prov.apiKey === 'none' ? '' : prov.apiKey || '';

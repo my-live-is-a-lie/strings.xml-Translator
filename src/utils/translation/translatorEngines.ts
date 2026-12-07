@@ -775,20 +775,25 @@ async function translateSingleSegmentUncached(
   if (primaryResult) {
     return { text: wrapResult(primaryResult), source: primary.engine };
   }
+  const fallbackStrategies = strategies.slice(1);
   const fallbacks = await Promise.all(
-    strategies.slice(1).map(async (strategy) => ({
+    fallbackStrategies.map(async (strategy) => ({
       engine: strategy.engine,
       text: await strategy.run().catch(() => null),
     }))
   );
   if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
+  // The chosen provider did not answer, so every fallback engine in this run received the text -
+  // in parallel, not one after another. The note names all of them, not just the winner: a user who
+  // picked a private instance is entitled to know where the words actually went.
+  const fallbackEngines = fallbackStrategies
+    .map((strategy) => strategy.engine)
+    .filter((engine): engine is 'google' | 'mymemory' => engine === 'google' || engine === 'mymemory');
+  if (!activeProvider.isBuiltIn && fallbackEngines.length > 0) {
+    reportProviderFallback(activeProvider.name, fallbackEngines);
+  }
   const winner = fallbacks.find((f): f is { engine: TranslationEngine; text: string } => Boolean(f.text));
   if (winner) {
-    // The user chose a provider with a key and a free engine answered instead: say so once, so the
-    // text never leaves for Google or MyMemory without the user knowing.
-    if (!activeProvider.isBuiltIn && (winner.engine === 'google' || winner.engine === 'mymemory')) {
-      reportProviderFallback(activeProvider.name, winner.engine);
-    }
     return { text: wrapResult(winner.text), source: winner.engine };
   }
 
