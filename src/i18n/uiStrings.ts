@@ -634,5 +634,8 @@ export const UI_STRINGS: Record<string, { en: string; ar: string }> = {
     en: "Marks this string so you can find it later with the Needs Review filter. Editing the text clears the mark.",
     ar: "علّم هذه السلسلة لتجدها لاحقًا بفلتر «يحتاج مراجعة». تعديل النص يزيل العلامة.",
   },
-  "char_counts_hint": { en: "Translation characters / source characters", ar: "عدد حروف الترجمة / عدد حروف الأصل" },
+  "char_counts_hint": {
+    en: "Translated text characters / source text characters. ICU keywords and braces are not counted, and there is no limit.",
+    ar: "عدد حروف النص المترجم / عدد حروف النص الأصلي. لا تُحتسب كلمات ICU المحجوزة ولا أقواسها، ولا يوجد حد أقصى.",
+  },
 };

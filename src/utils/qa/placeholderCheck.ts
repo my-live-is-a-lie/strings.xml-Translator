@@ -545,7 +545,7 @@ function parseBlockField(part: IcuBlockPart): IcuBlockField | null {
 }
 
 /** Parses a whole message into fields; null when it has no block or its structure is broken. */
-function buildIcuFields(text: string): IcuField[] | null {
+export function buildIcuFields(text: string): IcuField[] | null {
   const parts = splitIcuBlocks(text);
   if (!parts || hasUnbalancedBraces(text)) return null;
   const fields: IcuField[] = [];
