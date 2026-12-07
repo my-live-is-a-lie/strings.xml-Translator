@@ -251,8 +251,10 @@ export const AddProviderForm: React.FC<AddProviderFormProps> = ({ open, isAr, on
                       required={inferEngineFromName(newProviderName, newProviderEngine) !== 'libretranslate'}
                     />
 
-                    {/* A keyed instance limits or refuses keyless requests; say so while the field is empty. */}
-                    {inferEngineFromName(newProviderName, newProviderEngine) === 'libretranslate' && !newApiKey.trim() && (
+                    {/* Said only once we know: the instance reported keys, or it is the public one. */}
+                    {inferEngineFromName(newProviderName, newProviderEngine) === 'libretranslate' &&
+                      !newApiKey.trim() &&
+                      (addTest.result?.libreInstance?.keysEnabled || isPublicLibreInstance(newFolderId)) && (
                       <p data-i18n className="text-[10px] leading-snug text-slate-600 dark:text-slate-400">
                         {t('libre_key_may_be_needed')}
                       </p>

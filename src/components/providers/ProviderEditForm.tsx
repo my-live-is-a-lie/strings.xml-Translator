@@ -230,9 +230,10 @@ export const ProviderEditForm: React.FC<ProviderEditFormProps> = ({ provider: pr
             {editApiKey ? <X className="w-3 h-3" /> : <Clipboard className="w-3.5 h-3.5" />}
           </button>
         </div>
-        {/* A keyed instance limits or refuses keyless requests; say so while the field is empty. */}
+        {/* Said only once we know: the instance reported keys, or it is the public one. */}
         {(prov.type === 'libretranslate' || inferEngineFromName(editProviderName, 'auto') === 'libretranslate') &&
-          (!editApiKey.trim() || editApiKey.trim() === 'none') && (
+          (!editApiKey.trim() || editApiKey.trim() === 'none') &&
+          ((editTest.result?.libreInstance ?? prov.libreInstance)?.keysEnabled || isPublicLibreInstance(editFolderId)) && (
             <p data-i18n className="text-[10px] leading-snug text-slate-600 dark:text-slate-400">
               {t('libre_key_may_be_needed')}
             </p>

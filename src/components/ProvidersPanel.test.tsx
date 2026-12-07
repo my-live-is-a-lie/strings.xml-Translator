@@ -198,6 +198,15 @@ describe('ProvidersPanel: what the LibreTranslate card and form say', () => {
     typeInto(byId<HTMLInputElement>('provider-api-key-input'), 'some-key');
     expect(text()).not.toContain('وقد تُحدَّد الطلبات بدونه');
   });
+
+  it('does not claim a private server uses keys before it has said so', () => {
+    renderPanel();
+    openAddForm();
+    typeInto(byId<HTMLInputElement>('provider-custom-name-input'), 'LibreTranslate');
+    typeInto(byId<HTMLInputElement>('provider-server-url-input'), 'https://lt.example.com');
+    // A self-hosted instance with no key is the normal case: nothing is known about its keys yet.
+    expect(text()).not.toContain('وقد تُحدَّد الطلبات بدونه');
+  });
 });
 
 describe('ProvidersPanel: adding a provider', () => {
@@ -418,6 +427,32 @@ describe('ProvidersPanel: editing and deleting a saved provider', () => {
     const { keyInput, inputs } = openEditFor('Lara MT');
     expect(keyInput?.value).toBe('k:fx');
     expect(inputs.some((i) => i !== keyInput && i.value === 'fx')).toBe(false);
+  });
+
+  it('shows the key hint on a private instance only when its stored check said it uses keys', () => {
+    addCustomProvider({
+      name: 'LibreTranslate',
+      type: 'libretranslate',
+      apiKey: 'none',
+      folderId: 'https://lt.example.com',
+      libreInstance: { targets: ['en', 'ar'], keysEnabled: true, charLimit: -1 },
+    });
+    renderPanel();
+    openEditFor('LibreTranslate');
+    expect(text()).toContain('وقد تُحدَّد الطلبات بدونه');
+  });
+
+  it('keeps quiet on a private instance whose stored check found no keys', () => {
+    addCustomProvider({
+      name: 'LibreTranslate',
+      type: 'libretranslate',
+      apiKey: 'none',
+      folderId: 'https://lt.example.com',
+      libreInstance: { targets: ['en', 'ar'], keysEnabled: false, charLimit: -1 },
+    });
+    renderPanel();
+    openEditFor('LibreTranslate');
+    expect(text()).not.toContain('وقد تُحدَّد الطلبات بدونه');
   });
 
   it('deleting the provider that is being edited closes its form', () => {
