@@ -95,15 +95,12 @@ export const ExportModal: React.FC<ExportModalProps> = ({
 
   const previewRef = useRef<HTMLDivElement>(null);
   const [previewAtEnd, setPreviewAtEnd] = useState(false);
-  // The scrollbar corner marker only belongs on screen when the preview has nothing left to
-  // scroll on either axis, i.e. the reader is at the last line and the last column.
+  // The scrollbar corner marker only belongs on screen when the reader has reached the last
+  // line of the preview, whatever the horizontal position.
   const syncPreviewEnd = () => {
     const el = previewRef.current;
     if (!el) return;
-    setPreviewAtEnd(
-      el.scrollTop + el.clientHeight >= el.scrollHeight - 1 &&
-      el.scrollLeft + el.clientWidth >= el.scrollWidth - 1
-    );
+    setPreviewAtEnd(el.scrollTop + el.clientHeight >= el.scrollHeight - 1);
   };
   useEffect(() => {
     syncPreviewEnd();
