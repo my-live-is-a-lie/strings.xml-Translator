@@ -291,6 +291,29 @@
   pointer-events: none;
 }
 
+/* The dialog content area is what clips: whatever is cut at its bottom edge (usually the
+   preview) keeps the rounded bottom corners of the boxes inside it, so the cut edge never
+   reads as a straight saw-off. Each corner is its own mask layer, placed on the content's
+   edges: the scroller takes a 6px scrollbar on its left, which is why the left corner starts
+   at 24px + 6px. */
+.export-content-cut-l,
+.export-content-cut-r {
+  --cut-r: 16px;
+  mask-image:
+    linear-gradient(#000 0 0),
+    radial-gradient(circle at 100% 0%, transparent calc(var(--cut-r) - 0.5px), #000 var(--cut-r));
+  mask-size: 100% 100%, var(--cut-r) var(--cut-r);
+  mask-position: 0 0, 30px 100%;
+  mask-repeat: no-repeat;
+  mask-composite: subtract;
+}
+.export-content-cut-r {
+  mask-image:
+    linear-gradient(#000 0 0),
+    radial-gradient(circle at 0% 0%, transparent calc(var(--cut-r) - 0.5px), #000 var(--cut-r));
+  mask-position: 0 0, calc(100% - 24px) 100%;
+}
+
 /* Bind App Accent Classes to Dynamic Theme Tokens */
 .bg-\[\#1EB996\],
 .dark .dark\:bg-\[\#1EB996\],
