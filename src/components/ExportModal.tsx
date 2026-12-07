@@ -176,7 +176,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4 overflow-y-auto">
       {/* Material 3 Dialog Container */}
-      <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="ExportModal-title" tabIndex={-1} className="outline-none w-full max-w-2xl bg-white dark:bg-[#1E1F20] rounded-3xl m3-elevation-3 border border-slate-200/80 dark:border-slate-800/80 overflow-hidden flex flex-col my-6 max-h-[90vh] animate-in fade-in zoom-in-95 duration-150">
+      <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="ExportModal-title" tabIndex={-1} className="outline-none w-full max-w-2xl bg-white dark:bg-[#1E1F20] rounded-3xl m3-elevation-3 border border-slate-200/80 dark:border-slate-800/80 overflow-hidden flex flex-col my-0 max-h-[calc(100dvh-2rem)] animate-in fade-in zoom-in-95 duration-150">
         {/* Header */}
         <div className="p-6 pb-4 flex items-center justify-between">
           <div className="flex items-center gap-3">
@@ -386,14 +386,17 @@ export const ExportModal: React.FC<ExportModalProps> = ({
               </button>
             </div>
 
-            <div
-              dir="ltr"
-              tabIndex={0}
-              role="region"
-              aria-label={t('xml_preview')}
-              className="max-h-60 overflow-y-auto rounded-2xl border border-slate-200 dark:border-slate-800 bg-[#111318] text-slate-100 p-4 font-mono text-[11px] leading-relaxed select-all"
-            >
-              <pre className="whitespace-pre">{generatedXml}</pre>
+            <div className="relative">
+              <div
+                dir="ltr"
+                tabIndex={0}
+                role="region"
+                aria-label={t('xml_preview')}
+                className="xml-preview max-h-60 overflow-y-auto rounded-2xl border border-slate-200 dark:border-slate-800 bg-[#111318] text-slate-100 p-4 font-mono text-[11px] leading-relaxed select-all"
+              >
+                <pre className="whitespace-pre">{generatedXml}</pre>
+              </div>
+              <span aria-hidden="true" className="xml-preview-corner" />
             </div>
           </div>
         </div>

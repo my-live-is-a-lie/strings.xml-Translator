@@ -258,6 +258,46 @@
   background: rgba(140, 145, 155, 0.5);
 }
 
+/* XML preview in the export dialog: keep the scrollbars clear of the rounded corners.
+   The 8px transparent border insets each thumb from the corner it would otherwise cross,
+   and the scrollbar corner marker is drawn inside the frame instead of on its edge. */
+.xml-preview::-webkit-scrollbar-thumb:vertical {
+  border: 8px solid transparent;
+  border-left-width: 1.5px;
+  border-right-width: 1.5px;
+  background-clip: padding-box;
+}
+.xml-preview::-webkit-scrollbar-thumb:horizontal {
+  border: 8px solid transparent;
+  border-top-width: 1.5px;
+  border-bottom-width: 1.5px;
+  background-clip: padding-box;
+}
+/* full width again while the pointer is on the thumb or the thumb is being dragged */
+.xml-preview::-webkit-scrollbar-thumb:vertical:hover,
+.xml-preview::-webkit-scrollbar-thumb:vertical:active {
+  border-left-width: 0;
+  border-right-width: 0;
+}
+.xml-preview::-webkit-scrollbar-thumb:horizontal:hover,
+.xml-preview::-webkit-scrollbar-thumb:horizontal:active {
+  border-top-width: 0;
+  border-bottom-width: 0;
+}
+.xml-preview::-webkit-scrollbar-corner {
+  background: transparent;
+}
+.xml-preview-corner {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  width: 6px;
+  height: 6px;
+  border-radius: 2px;
+  background: #dddee2;
+  pointer-events: none;
+}
+
 /* Bind App Accent Classes to Dynamic Theme Tokens */
 .bg-\[\#1EB996\],
 .dark .dark\:bg-\[\#1EB996\],
