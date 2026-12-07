@@ -16,10 +16,13 @@ vi.mock('./translatorCore', async (importOriginal) => {
   };
 });
 
-import { translateSingleSegment } from './translatorEngines';
+import { runFallbacks, translateSingleSegment } from './translatorEngines';
+import type { FallbackStrategy } from './translatorEngines';
+import type { FallbackEngine } from './providerFallbackNotice';
 import {
   dismissProviderFallback,
   firedFallbackEngines,
+  isFallbackEngine,
   getProviderFallbackNotice,
   reportProviderFallback,
   resetProviderFallbackNotice,
@@ -196,10 +199,10 @@ describe('the note names only the engines whose request left', () => {
     expect(firedFallbackEngines(['google', 'mymemory'], new Set())).toEqual([]);
   });
 
-  it('names no engine that made no request in that run', async () => {
-    // The note is built from the engines whose request left, so every name in it must appear in the
-    // requests the run actually made. A queued engine that short-circuits before its request can
-    // never be named, which is what keeps the note from claiming a hand-off that did not happen.
+  it('names both engines of a real run, and only engines that appear in its requests', async () => {
+    // What this pins is the note firing at all, with every engine that took the text: a regression
+    // that silenced the note, or named one engine where two ran, fails here. It cannot pin the
+    // exclusion, because in every path reachable today both engines fire; the test below does that.
     const calls = stubEngines({ google: 'bonjour', instance: 503 });
     getActiveProvider.mockReturnValue(libreProvider());
 
@@ -209,5 +212,29 @@ describe('the note names only the engines whose request left', () => {
     expect(named).toEqual(['google', 'mymemory']);
     const requested = (engine: string) => calls.some((u) => u.includes(engine === 'google' ? 'googleapis' : 'mymemory'));
     expect(named.every(requested)).toBe(true);
+  });
+
+  it('leaves a queued engine out of the note when it returns before its request', async () => {
+    // Both engines are queued, but only Google reaches its request: MyMemory returns first, which
+    // is the shape a short-circuit takes. The note is built through the same runner the real
+    // translation uses, and it must name Google only.
+    const fired = new Set<FallbackEngine>();
+    const strategies: FallbackStrategy[] = [
+      {
+        engine: 'google',
+        run: async () => {
+          fired.add('google');
+          return null;
+        },
+      },
+      { engine: 'mymemory', run: async () => null },
+    ];
+
+    await runFallbacks(strategies);
+
+    const queued = strategies.map((strategy) => strategy.engine).filter(isFallbackEngine);
+    reportProviderFallback('LibreTranslate', firedFallbackEngines(queued, fired));
+
+    expect(getProviderFallbackNotice()).toMatchObject({ engines: ['google'] });
   });
 });

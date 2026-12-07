@@ -7,6 +7,10 @@
  */
 export type FallbackEngine = 'google' | 'mymemory';
 
+/** Whether an engine is one of the free engines a provider can hand the text to. */
+export const isFallbackEngine = (engine: string): engine is FallbackEngine =>
+  engine === 'google' || engine === 'mymemory';
+
 export type ProviderFallbackNotice = {
   /** The provider the user selected, by its card name */
   providerName: string;
