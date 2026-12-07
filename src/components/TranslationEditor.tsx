@@ -2690,7 +2690,7 @@ export const TranslationEditor: React.FC<TranslationEditorProps> = ({
               </div>
             )}
 
-            <EditorReviewRow item={draftItem} pluralItems={normalizedPluralItems} onUpdate={updateDraftItem} onFlagSet={handleReviewFlagSet} onFlagUnset={handleReviewFlagUnset} />
+            <EditorReviewRow item={draftItem} onUpdate={updateDraftItem} onFlagSet={handleReviewFlagSet} onFlagUnset={handleReviewFlagUnset} />
             {/* Below-Textarea Status Bar */}
             <div dir="ltr" className="flex items-center justify-between gap-2 pt-0.5 text-xs flex-wrap">
               {/* Left: LTR / RTL Pill Switcher & Copy/Paste Buttons */}

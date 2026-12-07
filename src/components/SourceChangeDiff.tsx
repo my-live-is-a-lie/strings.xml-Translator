@@ -1,7 +1,8 @@
 import React, { useLayoutEffect, useMemo, useRef } from 'react';
 import { Check } from 'lucide-react';
-import { ResourceItem, PluralStringItem } from '../types';
+import { ResourceItem } from '../types';
 import { DiffSegment, diffWords } from '../utils/xml/textDiff';
+import { itemCharCounts } from '../utils/qa/charCount';
 import { useT } from '../i18n/i18n';
 
 function Segments({ segs }: { segs: DiffSegment[] }) {
@@ -84,34 +85,20 @@ export const SourceChangeBadge: React.FC<{ item: ResourceItem; isAr: boolean }> 
 
 /**
  * The editor's meta row under the translation fields: live character counts
- * (translation/source, e.g. 0/8, no limit) and the "needs editing" flag. The flag rides on the same
+ * (translated text / source text, e.g. 0/8, no limit) and the "needs editing" flag. The flag rides on the same
  * needs_review status the source-update flags use, so both kinds appear together in
  * the shared review filter; a save keeps the checked flag, while any text edit
- * clears it (see the editor's change handlers). Plurals and arrays sum all forms/items.
+ * clears it (see the editor's change handlers). Plurals and arrays sum their forms, and
+ * `itemCharCounts` owns what counts: text only, no ICU keywords, no added plural categories.
  */
 export const EditorReviewRow: React.FC<{
   item: ResourceItem;
-  pluralItems: PluralStringItem['items'];
   onUpdate: (item: ResourceItem) => void;
   onFlagSet?: () => void;
   onFlagUnset?: () => void;
-}> = ({ item, pluralItems, onUpdate, onFlagSet, onFlagUnset }) => {
+}> = ({ item, onUpdate, onFlagSet, onFlagUnset }) => {
   const { t } = useT();
-  const { sourceCharCount, targetCharCount, anyFilled } = useMemo(() => {
-    if (item.type === 'string') {
-      return {
-        sourceCharCount: item.source.length,
-        targetCharCount: item.target.length,
-        anyFilled: item.target.trim() !== '',
-      };
-    }
-    const fields = item.type === 'plural' ? pluralItems : item.items;
-    return {
-      sourceCharCount: fields.reduce((n, f) => n + f.source.length, 0),
-      targetCharCount: fields.reduce((n, f) => n + f.target.length, 0),
-      anyFilled: fields.some((f) => f.target.trim() !== ''),
-    };
-  }, [item, pluralItems]);
+  const { source, target, anyFilled } = useMemo(() => itemCharCounts(item), [item]);
   const setFlag = (checked: boolean) => {
     // Both directions commit at once through the handlers (silently survive
     // navigation); without them the change stays a draft until a save.
@@ -125,19 +112,19 @@ export const EditorReviewRow: React.FC<{
     }
     onUpdate({ ...item, status: checked ? 'needs_review' : anyFilled ? 'translated' : 'untranslated' });
   };
-  // Chip construction mirrors Weblate's counter badge (hosted.weblate.org
-  // span.badge.length): inline-block, bold, line-height 1, small symmetric
-  // padding, radius 4px, 12px digits (source values). Fonts place glyph ink differently inside the line box (Roboto vs
+  // Chip construction follows Weblate's counter badge (hosted.weblate.org
+  // span.badge.length): inline-block, bold, line-height 1, 12px digits (source values). It carries
+  // no plate of its own, so the numbers sit directly on the panel. Fonts place glyph ink differently inside the line box (Roboto vs
   // Android fallbacks vs desktop fonts) and measureText's actualBoundingBox uses
   // font-wide extents, not the string's true ink, so centering is measured at runtime:
   // the exact string is painted on an offscreen canvas at 4x in the exact computed font
   // and its pixels are scanned for the true ink bounds, while a zero-size inline-block
   // strut in the DOM marks the text baseline inside the line box. The transform moves
-  // the ink box to the geometric center of the pill. Re-runs whenever counts change.
+  // the ink box to the geometric center of the line. Re-runs whenever counts change.
   const chipLineRef = useRef<HTMLSpanElement>(null);
   const chipTextRef = useRef<HTMLSpanElement>(null);
   const chipStrutRef = useRef<HTMLSpanElement>(null);
-  const chipText = `${targetCharCount}/${sourceCharCount}`;
+  const chipText = `${target}/${source}`;
   useLayoutEffect(() => {
     const center = () => {
       const line = chipLineRef.current;
@@ -191,8 +178,10 @@ export const EditorReviewRow: React.FC<{
   return (
     <div dir="ltr" className="flex items-center justify-end gap-2 pt-1">
       <span
-        className="inline-block rounded bg-[#E4E9E7] dark:bg-[#444B4D] px-[3px] py-[1px] text-[12px] font-bold leading-none text-slate-700 dark:text-[#FFFDFA] select-none"
+        className="inline-block text-[12px] font-bold leading-none text-slate-700 dark:text-[#FFFDFA] select-none"
         title={t('char_counts_hint')}
+        role="img"
+        aria-label={`${chipText}. ${t('char_counts_hint')}`}
       >
         <span ref={chipLineRef}>
           <span ref={chipTextRef} className="inline-block">{chipText}</span>

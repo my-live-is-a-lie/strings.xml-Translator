@@ -300,6 +300,8 @@ export function normalizePluralsForLanguage(
         quantity: qty,
         source: qty === 'one' ? oneSource : otherSource,
         target: '',
+        // Marked so the editor's character counter never counts this copied source as source text.
+        added: true,
       };
     });
 

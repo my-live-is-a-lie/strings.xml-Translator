@@ -31,6 +31,13 @@ export interface PluralQuantityItem {
   quantity: 'zero' | 'one' | 'two' | 'few' | 'many' | 'other';
   source: string;
   target: string;
+  /**
+   * True for a category the target language uses but the source has no form for, which the
+   * editor adds empty (its `source` is a copy of the `other` form, kept as the reference to
+   * translate from). The editor's character counter counts such a form only once it holds a
+   * translation, so a copied source is never counted as source text.
+   */
+  added?: boolean;
 }
 
 export interface PluralStringItem extends BaseResourceItem {
