@@ -8,6 +8,7 @@ import { EditorActionButtons } from './EditorActionButtons';
 import { UsageLine } from './UsageLine';
 import { EditorNavFooter } from './EditorNavFooter';
 import { DemoBanner } from './DemoBanner';
+import { ProviderFallbackNote } from './ProviderFallbackNote';
 import { LanguageSelectorModal } from './LanguageSelectorModal';
 import { HighlightedTextarea } from './HighlightedTextarea';
 import { getArabicLanguageName, getLanguageOption } from '../utils/language/languages';
@@ -2822,6 +2823,7 @@ export const TranslationEditor: React.FC<TranslationEditorProps> = ({
           </div>
 
           {slot('r2', 'kb-r2 rounded-2xl overflow-hidden bg-white dark:bg-[#151922] border border-slate-200/80 dark:border-transparent', <>
+          <ProviderFallbackNote className="mx-3 sm:mx-4 mb-2" />
           {(icuRejected || noSuggestion) && (
             <div
               role="alert"

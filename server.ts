@@ -7,14 +7,17 @@ import {
   PROVIDER_TYPES,
   callProviderWithKey,
   getReferenceTranslation,
+  libreProviderTestReply,
   outputMatchesReference,
   translateBatch,
 } from './server/providers';
+import { libreKeyProblemKind } from './src/shared/libre';
 import { normalizeSourceLang } from './src/shared/sourceLang';
 import { sanitizeDeeplOptions } from './src/shared/deeplOptions';
 import { ProviderKeyError } from './src/shared/providerErrors';
 import { createRateLimiter } from './server/rateLimit';
 import { log, metrics, metricsSnapshot, requestLogger } from './server/observability';
+import { logProviderError, toUserMessage } from './server/errorText';
 
 dotenv.config();
 
@@ -128,32 +131,6 @@ function validateProviderFields(
   };
 }
 
-/** Turns network and timeout errors into a clear message; other errors already carry a readable message. */
-function toUserMessage(err: unknown, fallback: string): string {
-  if (err instanceof Error) {
-    if (err.name === 'TimeoutError' || err.name === 'AbortError') {
-      return 'انتهت مهلة الاتصال بالمزود، حاول لاحقاً / The provider timed out, try again later.';
-    }
-    if (/Address not allowed/i.test(err.message)) {
-      return 'عنوان الخادم غير مسموح (شبكة داخلية) / The server address is not allowed (internal network).';
-    }
-    if (/ENOTFOUND/i.test(err.message)) {
-      return 'تعذّر العثور على الخادم، تحقق من العنوان / Server not found, check the address.';
-    }
-    if (err instanceof TypeError || /fetch failed/i.test(err.message)) {
-      return 'تعذّر الاتصال بالمزود من الخادم / Could not reach the provider from the server.';
-    }
-    return err.message;
-  }
-  return fallback;
-}
-
-/** Logs only the error message, never the request (which contains the user's key). */
-function logProviderError(scope: string, err: unknown) {
-  const message = err instanceof Error ? err.message : String(err);
-  log('error', 'provider_error', { scope, message: message.slice(0, 300) });
-}
-
 async function startServer() {
   const app = express();
   // PORT is set by the hosting platform (e.g. Cloud Run). Local runs default to loopback only.
@@ -235,6 +212,13 @@ async function startServer() {
     }
     const { providerType, apiKey, folderId } = validated.fields as Record<string, string>;
 
+    // A LibreTranslate instance is verified by what it says about itself, not by translating a word:
+    // that costs no translation and works on an instance with no Arabic model installed.
+    if (providerType === 'libretranslate') {
+      const reply = await libreProviderTestReply(folderId, apiKey);
+      return res.status(reply.status).json(reply.body);
+    }
+
     // Small standard test word ("Install" -> Arabic "تثبيت")
     const testSource = 'Install';
     const testTargetLang = 'ar';
@@ -304,6 +288,7 @@ async function startServer() {
       logProviderError('providers/translate', error);
       return res.status(502).json({
         ...(error instanceof ProviderKeyError ? { errorKind: error.keyProblem } : {}),
+        ...(libreKeyProblemKind(error) ? { errorKind: libreKeyProblemKind(error) } : {}),
         error: toUserMessage(error, 'فشلت الترجمة عبر المزود / Provider translation failed.'),
       });
     }

@@ -1,0 +1,55 @@
+/**
+ * One note for the session: the selected provider did not answer this text, so the text was sent to
+ * the free engines. A provider with a key is the user's choice, so a silent hand-off to Google or
+ * MyMemory is worth saying out loud once. The note names every engine that actually received the
+ * text, not only the one whose answer won: the fallbacks run in parallel, so both get the words.
+ * Nothing is shown per string: the first hand-off sets the note, and the user dismisses it.
+ */
+export type FallbackEngine = 'google' | 'mymemory';
+
+export type ProviderFallbackNotice = {
+  /** The provider the user selected, by its card name */
+  providerName: string;
+  /** Every engine that received this text, in the order they were called */
+  engines: FallbackEngine[];
+};
+
+const sameEngines = (a: FallbackEngine[], b: FallbackEngine[]) =>
+  a.length === b.length && a.every((engine, i) => engine === b[i]);
+
+let notice: ProviderFallbackNotice | null = null;
+let dismissed = false;
+const listeners = new Set<() => void>();
+const emit = () => listeners.forEach((listener) => listener());
+
+/** Records which engines received the text instead of the selected provider. One note per session. */
+export function reportProviderFallback(providerName: string, engines: FallbackEngine[]): void {
+  if (dismissed || engines.length === 0) return;
+  if (notice && notice.providerName === providerName && sameEngines(notice.engines, engines)) return;
+  notice = { providerName, engines: [...engines] };
+  emit();
+}
+
+export function dismissProviderFallback(): void {
+  dismissed = true;
+  notice = null;
+  emit();
+}
+
+export function getProviderFallbackNotice(): ProviderFallbackNotice | null {
+  return notice;
+}
+
+export function subscribeProviderFallback(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+/** Test/reset helper: forget the session's note and its dismissal. */
+export function resetProviderFallbackNotice(): void {
+  notice = null;
+  dismissed = false;
+  emit();
+}

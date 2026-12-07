@@ -4,6 +4,8 @@ import { TranslationProviderConfig } from '../../utils/translation/translator';
 import { useT } from '../../i18n/i18n';
 import type { ProviderRuntimeError } from '../../utils/translation/providerModels';
 import { KEY_KIND_UI_KEY } from './errorKindText';
+import { libreSupportsTarget } from '../../shared/libre';
+import { languageDisplayName } from '../../utils/language/languages';
 import { ProviderEditForm } from './ProviderEditForm';
 
 interface ProviderListItemProps {
@@ -20,6 +22,8 @@ interface ProviderListItemProps {
   onDelete: () => void;
   /** Called after the provider's settings are saved */
   refresh: () => void;
+  /** The language the file is being translated into right now */
+  targetLang: string;
 }
 
 /** One provider card in the selection list, with its edit and delete buttons and inline edit form. */
@@ -34,8 +38,10 @@ export const ProviderListItem: React.FC<ProviderListItemProps> = ({
   onCloseEdit,
   onDelete,
   refresh,
+  targetLang,
 }) => {
-  const { t } = useT();
+  const { t, lang } = useT();
+  const targetName = languageDisplayName(lang, targetLang);
   return (
     <div
       className={`flex flex-col rounded-xl px-2.5 py-2 border transition shrink-0 ${
@@ -70,8 +76,20 @@ export const ProviderListItem: React.FC<ProviderListItemProps> = ({
                     ? t('google_neural_translate')
                     : prov.type === 'deepl'
                       ? t('deepl_neural_mt')
-                      : t('mymemory_tm')}
+                      : prov.type === 'libretranslate'
+                        ? t('libretranslate_argos')
+                        : t('mymemory_tm')}
             </span>
+            {/* What the instance reported about itself, once it has been checked. */}
+            {prov.type === 'libretranslate' && prov.libreInstance && (
+              <span className="text-[9px] text-slate-500 dark:text-slate-500 truncate">
+                {t('libre_instance_languages', String(prov.libreInstance.targets.length))}
+                {prov.libreInstance.charLimit > 0 &&
+                  ` · ${t('libre_char_limit', String(prov.libreInstance.charLimit))}`}
+                {!libreSupportsTarget(prov.libreInstance, targetLang) &&
+                  ` · ${t('libre_instance_no_target', targetName)}`}
+              </span>
+            )}
           </div>
           {isSelected && <Check className="w-4 h-4 text-[#1EB996] shrink-0" />}
         </button>
@@ -124,7 +142,7 @@ export const ProviderListItem: React.FC<ProviderListItemProps> = ({
 
       {/* Inline Edit Form for Custom Provider Name & API Key */}
       {!prov.isBuiltIn && isEditing && (
-        <ProviderEditForm provider={prov} onClose={onCloseEdit} refresh={refresh} />
+        <ProviderEditForm provider={prov} onClose={onCloseEdit} refresh={refresh} targetLang={targetLang} />
       )}
     </div>
   );

@@ -135,6 +135,80 @@ describe('ProvidersPanel: how a failed key test is worded', () => {
   });
 });
 
+describe('ProvidersPanel: the card warning follows the file target language', () => {
+  const saved = (targets: string[]) =>
+    addCustomProvider({
+      name: 'LibreTranslate',
+      type: 'libretranslate',
+      apiKey: 'none',
+      folderId: 'https://lt.example.com',
+      libreInstance: { targets, keysEnabled: false, charLimit: -1 },
+    });
+
+  it('warns when the instance does not offer the language the file is translated into', () => {
+    saved(['en', 'fr']); // the panel renders with targetLang="de"
+    renderPanel();
+    click(byId('drawer-translate-providers-btn'));
+    expect(text()).toContain('لا يدعم الألمانية');
+  });
+
+  it('stays quiet when the instance does offer that language', () => {
+    saved(['en', 'de']);
+    renderPanel();
+    click(byId('drawer-translate-providers-btn'));
+    expect(text()).not.toContain('لا يدعم');
+  });
+});
+
+describe('ProvidersPanel: what the LibreTranslate card and form say', () => {
+  const instance = { targets: ['en', 'ar', 'fr'], keysEnabled: true, charLimit: 2000 };
+
+  it('shows the instance text limit on the card once it has been checked', async () => {
+    testProviderApiKey.mockResolvedValue({
+      success: true,
+      matched: true,
+      detectedType: 'libretranslate',
+      libreInstance: instance,
+    } as ProviderTestResult);
+    renderPanel();
+    openAddForm();
+    typeInto(byId<HTMLInputElement>('provider-custom-name-input'), 'LibreTranslate');
+    await act(async () => {
+      byId('provider-verify-add-btn')!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    });
+    expect(getCustomProviders()).toHaveLength(1);
+    expect(text()).toContain('2000 حرف');
+  });
+
+  it('warns that the public instance usually needs a paid key, and only for that instance', () => {
+    renderPanel();
+    openAddForm();
+    typeInto(byId<HTMLInputElement>('provider-custom-name-input'), 'LibreTranslate');
+    // The URL is still empty, which means the public instance.
+    expect(text()).toContain('مفتاحاً مدفوعاً');
+    typeInto(byId<HTMLInputElement>('provider-server-url-input'), 'https://lt.example.com');
+    expect(text()).not.toContain('مفتاحاً مدفوعاً');
+  });
+
+  it('hints that a keyless request may be limited while the key field is empty', () => {
+    renderPanel();
+    openAddForm();
+    typeInto(byId<HTMLInputElement>('provider-custom-name-input'), 'LibreTranslate');
+    expect(text()).toContain('وقد تُحدَّد الطلبات بدونه');
+    typeInto(byId<HTMLInputElement>('provider-api-key-input'), 'some-key');
+    expect(text()).not.toContain('وقد تُحدَّد الطلبات بدونه');
+  });
+
+  it('does not claim a private server uses keys before it has said so', () => {
+    renderPanel();
+    openAddForm();
+    typeInto(byId<HTMLInputElement>('provider-custom-name-input'), 'LibreTranslate');
+    typeInto(byId<HTMLInputElement>('provider-server-url-input'), 'https://lt.example.com');
+    // A self-hosted instance with no key is the normal case: nothing is known about its keys yet.
+    expect(text()).not.toContain('وقد تُحدَّد الطلبات بدونه');
+  });
+});
+
 describe('ProvidersPanel: adding a provider', () => {
   it('sends the typed engine and key, and saves the provider only after a matched result', async () => {
     testProviderApiKey.mockResolvedValue({ success: true, matched: true, detectedType: 'deepl' });
@@ -353,6 +427,102 @@ describe('ProvidersPanel: editing and deleting a saved provider', () => {
     const { keyInput, inputs } = openEditFor('Lara MT');
     expect(keyInput?.value).toBe('k:fx');
     expect(inputs.some((i) => i !== keyInput && i.value === 'fx')).toBe(false);
+  });
+
+  it('shows the key hint on a private instance only when its stored check said it uses keys', () => {
+    addCustomProvider({
+      name: 'LibreTranslate',
+      type: 'libretranslate',
+      apiKey: 'none',
+      folderId: 'https://lt.example.com',
+      libreInstance: { targets: ['en', 'ar'], keysEnabled: true, charLimit: -1 },
+    });
+    renderPanel();
+    openEditFor('LibreTranslate');
+    expect(text()).toContain('وقد تُحدَّد الطلبات بدونه');
+  });
+
+  it('keeps quiet on a private instance whose stored check found no keys', () => {
+    addCustomProvider({
+      name: 'LibreTranslate',
+      type: 'libretranslate',
+      apiKey: 'none',
+      folderId: 'https://lt.example.com',
+      libreInstance: { targets: ['en', 'ar'], keysEnabled: false, charLimit: -1 },
+    });
+    renderPanel();
+    openEditFor('LibreTranslate');
+    expect(text()).not.toContain('وقد تُحدَّد الطلبات بدونه');
+  });
+
+  it('the verified-instance note follows the file target language, not Arabic', async () => {
+    vi.useFakeTimers();
+    // The panel is rendered with targetLang="de": the instance covers Arabic but not German.
+    addCustomProvider({
+      name: 'LibreTranslate',
+      type: 'libretranslate',
+      apiKey: 'old-key',
+      folderId: 'https://lt.example.com',
+      libreInstance: { targets: ['en', 'ar'], keysEnabled: false, charLimit: -1 },
+    });
+    testProviderApiKey.mockResolvedValue({
+      success: true,
+      matched: true,
+      detectedType: 'libretranslate',
+      libreInstance: { targets: ['en', 'ar'], keysEnabled: false, charLimit: -1 },
+    } as ProviderTestResult);
+    renderPanel();
+    const { keyInput } = openEditFor('LibreTranslate');
+    typeInto(keyInput, 'new-key');
+    await act(async () => {
+      vi.advanceTimersByTime(450);
+    });
+
+    expect(text()).toContain('لا يدعم الألمانية');
+    expect(text()).not.toContain('لا يوجد نموذج عربي');
+  });
+
+  it('says nothing about models when the instance covers the file target language', async () => {
+    vi.useFakeTimers();
+    // German is covered, Arabic is not: the old Arabic-only note would have shown up here.
+    addCustomProvider({
+      name: 'LibreTranslate',
+      type: 'libretranslate',
+      apiKey: 'old-key',
+      folderId: 'https://lt.example.com',
+      libreInstance: { targets: ['en', 'de'], keysEnabled: false, charLimit: -1 },
+    });
+    testProviderApiKey.mockResolvedValue({
+      success: true,
+      matched: true,
+      detectedType: 'libretranslate',
+      libreInstance: { targets: ['en', 'de'], keysEnabled: false, charLimit: -1 },
+    } as ProviderTestResult);
+    renderPanel();
+    const { keyInput } = openEditFor('LibreTranslate');
+    typeInto(keyInput, 'new-key');
+    await act(async () => {
+      vi.advanceTimersByTime(450);
+    });
+
+    expect(text()).not.toContain('لا يوجد نموذج عربي');
+    expect(text()).not.toContain('لا يدعم');
+  });
+
+  it('shows an empty key field, not masked dots, for a keyless LibreTranslate instance', () => {
+    addCustomProvider({
+      name: 'LibreTranslate',
+      type: 'libretranslate',
+      apiKey: 'none',
+      folderId: 'https://lt.example.com',
+      libreInstance: { targets: ['en', 'ar'], keysEnabled: false, charLimit: -1 },
+    });
+    renderPanel();
+    openEditFor('LibreTranslate');
+    const keyInput = Array.from(document.querySelectorAll('input')).find(
+      (i) => (i as HTMLInputElement).value === 'none'
+    );
+    expect(keyInput).toBeUndefined();
   });
 
   it('deleting the provider that is being edited closes its form', () => {

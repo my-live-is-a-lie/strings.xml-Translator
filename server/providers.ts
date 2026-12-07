@@ -1,7 +1,7 @@
 // Server-side calls to third-party translation APIs using the key the user supplied for a single request.
 // Keys are never logged or stored here.
 import { AccessKey, AuthToken, Translator as LaraTranslator } from '@translated/lara';
-import { parseSafeBaseUrl, safeJsonPost } from './safeHttp';
+import { parseSafeBaseUrl, safeJsonGet, safeJsonPost } from './safeHttp';
 import {
   fetchGoogleGtxRaw,
   fetchWithTimeout,
@@ -10,8 +10,23 @@ import {
   stripMetadataWrappers,
 } from '../src/shared/translateCore';
 import { classifyLaraError, ProviderKeyError, type LaraKeyProblem } from '../src/shared/providerErrors';
+import { logProviderError, toUserMessage } from './errorText';
 import { deeplRequestFields, type DeeplOptions } from '../src/shared/deeplOptions';
 import { normalizeSourceLang, deeplSourceCode, laraSourceCode } from '../src/shared/sourceLang';
+import {
+  DEFAULT_LIBRE_INSTANCE,
+  LibreHttpError,
+  libreHttpError,
+  libreKeyProblemKind,
+  libreKeyRequiredError,
+  libreProbeTarget,
+  libreTarget,
+  parseLibreLanguages,
+  parseLibreSettings,
+  type LibreInstanceInfo,
+} from '../src/shared/libre';
+
+export { DEFAULT_LIBRE_INSTANCE };
 
 export const PROVIDER_TYPES = [
   'lara',
@@ -100,13 +115,6 @@ function parseLaraCredentials(raw: string): { id?: string; secret?: string; sing
   }
 
   return { singleToken: cleaned };
-}
-
-/** LibreTranslate uses bare ISO codes; Traditional Chinese is 'zt'. */
-function libreTarget(targetLang: string): string {
-  const lower = targetLang.toLowerCase();
-  if (lower === 'zh-rtw' || lower === 'zh-tw') return 'zt';
-  return lower.split('-')[0];
 }
 
 function laraTargetFor(targetLang: string): string {
@@ -246,7 +254,7 @@ export async function callProviderWithKey(
 
   const tryLibre = async (): Promise<string> => {
     // For this provider the "folder ID" field carries the instance URL. The key is optional ('none' = no key).
-    const base = parseSafeBaseUrl(trimmedFolderId);
+    const base = parseSafeBaseUrl(trimmedFolderId || DEFAULT_LIBRE_INSTANCE);
     const { status, json } = await safeJsonPost(base, '/translate', {
       q: sourceText,
       source: src,
@@ -254,7 +262,8 @@ export async function callProviderWithKey(
       format: 'text',
       ...(trimmedKey && trimmedKey !== 'none' ? { api_key: trimmedKey } : {}),
     });
-    if (status < 200 || status >= 300) throw providerHttpError('LibreTranslate', status);
+    // The instance explains its own failures ("ar is not supported", "Slowdown"), so keep its words.
+    if (status < 200 || status >= 300) throw libreHttpError(status, json);
     const text = (json as { translatedText?: string } | null)?.translatedText;
     if (!text) throw new Error('LibreTranslate: ردّ غير متوقع / Unexpected response.');
     return text;
@@ -320,6 +329,98 @@ export function outputMatchesReference(providerOutput: string, reference: string
 }
 
 /**
+ * Reads what a LibreTranslate instance says about itself: the languages it can translate into and
+ * whether it runs with API keys. Both answers are public GETs, so verifying an instance costs no
+ * translation and works on an instance that has no model for the app's test language.
+ */
+export async function checkLibreInstance(
+  base: URL,
+  apiKey?: string,
+  timeoutMs = 12000
+): Promise<LibreInstanceInfo> {
+  const [languages, settings] = await Promise.all([
+    safeJsonGet(base, '/languages', timeoutMs),
+    safeJsonGet(base, '/frontend/settings', timeoutMs).catch(() => null),
+  ]);
+  if (languages.status < 200 || languages.status >= 300) throw libreHttpError(languages.status, languages.json);
+  const targets = parseLibreLanguages(languages.json);
+  if (targets.length === 0) {
+    throw new LibreHttpError(
+      'provider-error',
+      'LibreTranslate: الخادم لم يُرجع قائمة لغات، تأكد أن العنوان خادم LibreTranslate / The instance returned no language list, check that the URL is a LibreTranslate server.',
+      languages.status
+    );
+  }
+  const settingsJson = settings && settings.status >= 200 && settings.status < 300 ? settings.json : null;
+  const { keysEnabled, charLimit } = parseLibreSettings(settingsJson);
+
+  // Neither public endpoint looks at the key, so a typo would pass. When a key was typed, one tiny
+  // translation settles it. Only a rejected key fails the check: a busy or failing instance does not.
+  const key = (apiKey || '').trim();
+  const probeTarget = libreProbeTarget(languages.json);
+  if (key && key !== 'none' && probeTarget) {
+    const probe = await safeJsonPost(
+      base,
+      '/translate',
+      { q: 'Save', source: 'en', target: probeTarget, format: 'text', api_key: key },
+      timeoutMs
+    ).catch(() => null);
+    if (probe && (probe.status < 200 || probe.status >= 300)) {
+      const err = libreHttpError(probe.status, probe.json);
+      if (err.kind === 'invalid-key') throw err;
+    }
+  }
+  // Keys are on but none was given: both public endpoints ignore the key, so the check would pass
+  // and the first real translation would be refused. One keyless probe settles it. Only a refusal
+  // (400/401) fails the check; a busy or failing instance does not.
+  if ((!key || key === 'none') && keysEnabled && probeTarget) {
+    const probe = await safeJsonPost(
+      base,
+      '/translate',
+      { q: 'Save', source: 'en', target: probeTarget, format: 'text' },
+      timeoutMs
+    ).catch(() => null);
+    if (probe && (probe.status === 400 || probe.status === 401)) {
+      throw libreKeyRequiredError(probe.status);
+    }
+  }
+  return { targets, keysEnabled, charLimit };
+}
+
+export interface ProviderTestReply {
+  status: number;
+  body: Record<string, unknown>;
+}
+
+/**
+ * The LibreTranslate branch of POST /api/providers/test, as a plain value: an instance is verified
+ * by what it says about itself, and a failure is worded for the user with a key problem kept as a
+ * key problem. The route only forwards this to the response, so the whole branch is testable
+ * without starting the server.
+ */
+export async function libreProviderTestReply(folderId: string, apiKey: string): Promise<ProviderTestReply> {
+  try {
+    const base = parseSafeBaseUrl(folderId || DEFAULT_LIBRE_INSTANCE);
+    const libreInstance = await checkLibreInstance(base, apiKey);
+    return { status: 200, body: { success: true, matched: true, detectedType: 'libretranslate', libreInstance } };
+  } catch (error) {
+    logProviderError('providers/test', error);
+    return {
+      status: 400,
+      body: {
+        success: false,
+        matched: false,
+        ...(libreKeyProblemKind(error) ? { errorKind: libreKeyProblemKind(error) } : {}),
+        error: toUserMessage(
+          error,
+          'تعذّر الوصول إلى خادم LibreTranslate / Could not reach the LibreTranslate instance.'
+        ),
+      },
+    };
+  }
+}
+
+/**
  * Translates several English texts in as few requests as the provider allows.
  * DeepL accepts arrays; other providers are called once per text.
  * Returns one entry per input (null where that text could not be translated).
@@ -352,7 +453,7 @@ export async function translateBatch(
   }
 
   if (providerType === 'libretranslate') {
-    const base = parseSafeBaseUrl(folderId || '');
+    const base = parseSafeBaseUrl(folderId || DEFAULT_LIBRE_INSTANCE);
     const { status, json } = await safeJsonPost(
       base,
       '/translate',
@@ -365,7 +466,7 @@ export async function translateBatch(
       },
       30000
     );
-    if (status < 200 || status >= 300) throw providerHttpError('LibreTranslate', status);
+    if (status < 200 || status >= 300) throw libreHttpError(status, json);
     const out = (json as { translatedText?: string[] | string } | null)?.translatedText;
     if (!Array.isArray(out)) return texts.map(() => null);
     return texts.map((_, i) => out[i] ?? null);

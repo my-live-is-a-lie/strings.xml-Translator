@@ -13,6 +13,17 @@ import { abortable, nativeFetch } from './nativeHttp';
 import { geminiTranslateDirect } from './geminiDirect';
 import { classifyLaraError, ProviderKeyError, type LaraKeyProblem } from '../../shared/providerErrors';
 import { normalizeSourceLang, deeplSourceCode, laraSourceCode } from '../../shared/sourceLang';
+import {
+  DEFAULT_LIBRE_INSTANCE,
+  libreHttpError,
+  libreKeyProblemKind,
+  libreKeyRequiredError,
+  libreProbeTarget,
+  libreTarget,
+  parseLibreLanguages,
+  parseLibreSettings,
+  type LibreInstanceInfo,
+} from '../../shared/libre';
 
 export const DIRECT_PROVIDER_TYPES = [
   'lara',
@@ -36,7 +47,9 @@ export interface DirectProviderTestResult {
   providerTranslation?: string;
   detectedType?: string;
   error?: string;
-  errorKind?: LaraKeyProblem;
+  errorKind?: LaraKeyProblem | 'provider-error';
+  /** LibreTranslate only: what the instance reported about itself. */
+  libreInstance?: LibreInstanceInfo;
 }
 
 // The Lara SDK is Node-oriented; load it only when a Lara key is actually used.
@@ -134,12 +147,6 @@ function parseLaraCredentials(raw: string): { id?: string; secret?: string; sing
   }
 
   return { singleToken: cleaned };
-}
-
-function libreTarget(targetLang: string): string {
-  const lower = targetLang.toLowerCase();
-  if (lower === 'zh-rtw' || lower === 'zh-tw') return 'zt';
-  return lower.split('-')[0];
 }
 
 function laraTargetFor(targetLang: string): string {
@@ -298,7 +305,7 @@ export async function directCallProviderWithKey(
   };
 
   const tryLibre = async (): Promise<string> => {
-    let base = trimmedFolderId ? trimmedFolderId.replace(/\/$/, '') : 'https://libretranslate.com';
+    let base = trimmedFolderId ? trimmedFolderId.replace(/\/$/, '') : DEFAULT_LIBRE_INSTANCE;
     if (!base.startsWith('http://') && !base.startsWith('https://')) {
       base = `https://${base}`;
     }
@@ -314,7 +321,8 @@ export async function directCallProviderWithKey(
         ...(trimmedKey && trimmedKey !== 'none' ? { api_key: trimmedKey } : {}),
       },
     });
-    if (!res.ok) throw providerHttpError('LibreTranslate', res.status);
+    // The instance explains its own failures ("Invalid API key", "ar is not supported"), so keep them.
+    if (!res.ok) throw libreHttpError(res.status, res.data);
     const text = res.data?.translatedText;
     if (!text) throw new Error('LibreTranslate: ردّ غير متوقع / Unexpected response.');
     return stripMetadataWrappers(text, sourceText);
@@ -369,6 +377,74 @@ export async function directCallProviderWithKey(
 }
 
 /**
+ * Reads what a LibreTranslate instance says about itself, straight from the device: the languages it
+ * can translate into and whether it runs with API keys. Both answers are public GETs, so this spends
+ * no translation and works on an instance that has no model for the app's test language.
+ */
+export async function directCheckLibreInstance(
+  folderId: string | undefined,
+  signal?: AbortSignal,
+  apiKey?: string
+): Promise<LibreInstanceInfo> {
+  let base = folderId?.trim() ? folderId.trim().replace(/\/$/, '') : DEFAULT_LIBRE_INSTANCE;
+  if (!base.startsWith('http://') && !base.startsWith('https://')) base = `https://${base}`;
+  base = assertSafeLibreBase(base);
+  const [languages, settings] = await Promise.all([
+    abortable(nativeFetch<unknown>(`${base}/languages`, { timeoutMs: 12000 }), signal),
+    abortable(
+      nativeFetch<unknown>(`${base}/frontend/settings`, { timeoutMs: 12000 }).catch(() => null),
+      signal
+    ),
+  ]);
+  if (!languages.ok) throw libreHttpError(languages.status, languages.data);
+  const targets = parseLibreLanguages(languages.data);
+  if (targets.length === 0) {
+    throw new Error(
+      'LibreTranslate: الخادم لم يُرجع قائمة لغات، تأكد أن العنوان خادم LibreTranslate / The instance returned no language list, check that the URL is a LibreTranslate server.'
+    );
+  }
+  const { keysEnabled, charLimit } = parseLibreSettings(settings && settings.ok ? settings.data : null);
+
+  // Neither public endpoint looks at the key, so a typo would pass. When a key was typed, one tiny
+  // translation settles it. Only a rejected key fails the check: a busy or failing instance does not.
+  const key = (apiKey || '').trim();
+  const probeTarget = libreProbeTarget(languages.data);
+  if (key && key !== 'none' && probeTarget) {
+    const probe = await abortable(
+      nativeFetch<unknown>(`${base}/translate`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        data: { q: 'Save', source: 'en', target: probeTarget, format: 'text', api_key: key },
+        timeoutMs: 12000,
+      }).catch(() => null),
+      signal
+    );
+    if (probe && !probe.ok) {
+      const err = libreHttpError(probe.status, probe.data);
+      if (err.kind === 'invalid-key') throw err;
+    }
+  }
+  // Keys are on but none was given: both public endpoints ignore the key, so the check would pass
+  // and the first real translation would be refused. One keyless probe settles it. Only a refusal
+  // (400/401) fails the check; a busy or failing instance does not.
+  if ((!key || key === 'none') && keysEnabled && probeTarget) {
+    const probe = await abortable(
+      nativeFetch<unknown>(`${base}/translate`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        data: { q: 'Save', source: 'en', target: probeTarget, format: 'text' },
+        timeoutMs: 12000,
+      }).catch(() => null),
+      signal
+    );
+    if (probe && (probe.status === 400 || probe.status === 401)) {
+      throw libreKeyRequiredError(probe.status);
+    }
+  }
+  return { targets, keysEnabled, charLimit };
+}
+
+/**
  * Tests an API key directly on the client / native device.
  */
 export async function directTestProviderApiKey(
@@ -382,6 +458,12 @@ export async function directTestProviderApiKey(
   const acceptedAnswers = ['حفظ', 'احفظ', 'تخزين', 'حفظ الملف'];
 
   try {
+    // LibreTranslate is verified by what its instance reports, not by a test translation.
+    if (providerType === 'libretranslate') {
+      const libreInstance = await directCheckLibreInstance(folderId, signal, apiKey);
+      return { success: true, matched: true, detectedType: 'libretranslate', libreInstance };
+    }
+
     const res = await abortable(
       directCallProviderWithKey(providerType, apiKey, testPhrase, targetLang, 'Arabic', undefined, folderId),
       signal
@@ -412,6 +494,7 @@ export async function directTestProviderApiKey(
       success: false,
       matched: false,
       error: err instanceof Error ? err.message : 'Unknown authentication error',
+      ...(libreKeyProblemKind(err) ? { errorKind: libreKeyProblemKind(err) } : {}),
       ...(err instanceof ProviderKeyError ? { errorKind: err.keyProblem } : {}),
     };
   }

@@ -1,0 +1,181 @@
+// @vitest-environment jsdom
+// One note when a free engine answers for the provider the user chose, instead of silence.
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+const getActiveProvider = vi.hoisted(() => vi.fn());
+const testProviderApiKey = vi.hoisted(() => vi.fn());
+
+vi.mock('./translatorCore', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./translatorCore')>();
+  return {
+    ...actual,
+    getActiveProvider,
+    testProviderApiKey,
+    serverProvidersAvailable: () => false,
+    directProvidersAvailable: () => true,
+  };
+});
+
+import { translateSingleSegment } from './translatorEngines';
+import {
+  dismissProviderFallback,
+  getProviderFallbackNotice,
+  reportProviderFallback,
+  resetProviderFallbackNotice,
+} from './providerFallbackNotice';
+
+const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status });
+
+const libreProvider = (overrides: Record<string, unknown> = {}) => ({
+  id: 'lt-1',
+  type: 'libretranslate',
+  name: 'LibreTranslate',
+  apiKey: 'key',
+  folderId: 'https://lt.example.com',
+  isBuiltIn: false,
+  libreInstance: { targets: ['en', 'fr'], keysEnabled: true, charLimit: 2000 },
+  ...overrides,
+});
+
+/**
+ * Answers the instance, plus whichever free engine the test lets through. Google answers with the
+ * gtx shape and MyMemory with its own; an engine the test leaves out fails, so it cannot pass for
+ * the other one.
+ */
+function stubEngines(answers: { google?: string; mymemory?: string; instance?: 'ok' | 503 }) {
+  const calls: string[] = [];
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string) => {
+      const u = String(url);
+      calls.push(u);
+      if (u.includes('lt.example.com')) {
+        return answers.instance === 503
+          ? json(503, { error: 'Service Unavailable' })
+          : json(200, { translatedText: 'bonjour' });
+      }
+      if (u.includes('mymemory')) {
+        return answers.mymemory
+          ? json(200, { responseData: { translatedText: answers.mymemory }, matches: [] })
+          : json(400, { error: 'not this engine' });
+      }
+      return answers.google
+        ? json(200, [[[answers.google, 'src', null, null, 1]], null, 'en'])
+        : json(400, { error: 'not this engine' });
+    })
+  );
+  return calls;
+}
+
+const askedTheInstance = (calls: string[]) => calls.some((u) => u.includes('lt.example.com'));
+
+beforeEach(() => {
+  vi.stubGlobal('window', {});
+  getActiveProvider.mockReset();
+  testProviderApiKey.mockReset();
+  resetProviderFallbackNotice();
+});
+
+afterEach(() => vi.unstubAllGlobals());
+
+describe('a note when a free engine answers for the provider the user chose', () => {
+  it('names Google when the instance was skipped for the target language', async () => {
+    const calls = stubEngines({ google: 'bonjour' });
+    getActiveProvider.mockReturnValue(libreProvider());
+
+    const result = await translateSingleSegment('Skip this language', 'en', 'de');
+
+    expect(askedTheInstance(calls)).toBe(false);
+    expect(result?.source).toBe('google');
+    // The fallbacks run in parallel, so both engines received the text, not only the winner.
+    expect(calls.some((u) => u.includes('googleapis'))).toBe(true);
+    expect(calls.some((u) => u.includes('mymemory'))).toBe(true);
+    expect(getProviderFallbackNotice()).toMatchObject({
+      providerName: 'LibreTranslate',
+      engines: ['google', 'mymemory'],
+    });
+  });
+
+  it('names MyMemory when the instance was skipped for the text limit', async () => {
+    const calls = stubEngines({ mymemory: 'bonjour' });
+    getActiveProvider.mockReturnValue(libreProvider());
+
+    const result = await translateSingleSegment('limit '.repeat(420), 'en', 'fr');
+
+    expect(askedTheInstance(calls)).toBe(false);
+    expect(result?.source).toBe('mymemory');
+    expect(getProviderFallbackNotice()).toMatchObject({
+      providerName: 'LibreTranslate',
+      engines: ['google', 'mymemory'],
+    });
+  });
+
+  it('names the engine that answered when the instance itself errored', async () => {
+    stubEngines({ google: 'bonjour', instance: 503 });
+    getActiveProvider.mockReturnValue(libreProvider());
+
+    const result = await translateSingleSegment('Instance is down', 'en', 'fr');
+
+    expect(result?.source).toBe('google');
+    expect(getProviderFallbackNotice()).toMatchObject({ engines: ['google', 'mymemory'] });
+  });
+
+  it('names only the engine that received the text when the run had just one', () => {
+    // Both fallbacks run in parallel, so a real run names two. A run that calls one engine (an ICU
+    // segment leaves Google out) must name only that one, never the other.
+    reportProviderFallback('LibreTranslate', ['mymemory']);
+    expect(getProviderFallbackNotice()).toMatchObject({ engines: ['mymemory'] });
+
+    // A later run that calls only Google replaces the engine list rather than adding to it.
+    reportProviderFallback('LibreTranslate', ['google']);
+    expect(getProviderFallbackNotice()).toMatchObject({ engines: ['google'] });
+  });
+
+  it('says nothing when the private instance answered', async () => {
+    stubEngines({ google: 'bonjour' });
+    getActiveProvider.mockReturnValue(libreProvider());
+
+    const result = await translateSingleSegment('The instance answers this one', 'en', 'fr');
+
+    expect(result?.source).toBe('libretranslate');
+    expect(getProviderFallbackNotice()).toBeNull();
+  });
+
+  it('says nothing for a built-in provider, which is the free engine itself', async () => {
+    stubEngines({ google: 'bonjour' });
+    getActiveProvider.mockReturnValue({
+      id: 'google',
+      type: 'google',
+      name: 'Google Translate',
+      isBuiltIn: true,
+    });
+
+    const result = await translateSingleSegment('Built in engine', 'en', 'fr');
+
+    expect(result?.source).toBe('google');
+    expect(getProviderFallbackNotice()).toBeNull();
+  });
+
+  it('keeps one note for the session, and never brings it back after it is dismissed', async () => {
+    stubEngines({ google: 'bonjour' });
+    getActiveProvider.mockReturnValue(libreProvider());
+
+    await translateSingleSegment('First skipped string', 'en', 'de');
+    expect(getProviderFallbackNotice()).toMatchObject({ engines: ['google', 'mymemory'] });
+
+    dismissProviderFallback();
+    await translateSingleSegment('Second skipped string', 'en', 'de');
+    expect(getProviderFallbackNotice()).toBeNull();
+  });
+
+  it('keeps the first note rather than repeating it for every string', async () => {
+    stubEngines({ google: 'bonjour' });
+    getActiveProvider.mockReturnValue(libreProvider());
+
+    await translateSingleSegment('Third skipped string', 'en', 'de');
+    const first = getProviderFallbackNotice();
+    await translateSingleSegment('Fourth skipped string', 'en', 'de');
+
+    expect(getProviderFallbackNotice()).toBe(first);
+  });
+});

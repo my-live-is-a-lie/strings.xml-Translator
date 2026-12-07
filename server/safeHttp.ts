@@ -72,13 +72,14 @@ const guardedLookup: typeof dns.lookup = ((hostname: string, options: unknown, c
   });
 }) as typeof dns.lookup;
 
-export async function safeJsonPost(
+function requestJson(
   base: URL,
   pathname: string,
+  method: 'GET' | 'POST',
   body: unknown,
-  timeoutMs = 15000
+  timeoutMs: number
 ): Promise<{ status: number; json: unknown }> {
-  const payload = JSON.stringify(body);
+  const payload = method === 'POST' ? JSON.stringify(body) : undefined;
   const basePath = base.pathname.replace(/\/+$/, '');
   return new Promise((resolve, reject) => {
     const req = https.request(
@@ -87,9 +88,11 @@ export async function safeJsonPost(
         hostname: base.hostname,
         port: 443,
         path: `${basePath}${pathname}`,
-        method: 'POST',
+        method,
         lookup: guardedLookup,
-        headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(payload) },
+        headers: payload
+          ? { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(payload) }
+          : { Accept: 'application/json' },
         timeout: timeoutMs,
       },
       (res) => {
@@ -118,4 +121,22 @@ export async function safeJsonPost(
     req.on('error', reject);
     req.end(payload);
   });
+}
+
+export function safeJsonPost(
+  base: URL,
+  pathname: string,
+  body: unknown,
+  timeoutMs = 15000
+): Promise<{ status: number; json: unknown }> {
+  return requestJson(base, pathname, 'POST', body, timeoutMs);
+}
+
+/** A GET on the same guarded connection, for the instance's own /languages and /frontend/settings. */
+export function safeJsonGet(
+  base: URL,
+  pathname: string,
+  timeoutMs = 15000
+): Promise<{ status: number; json: unknown }> {
+  return requestJson(base, pathname, 'GET', undefined, timeoutMs);
 }

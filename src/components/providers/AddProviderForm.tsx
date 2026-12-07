@@ -15,6 +15,8 @@ import { textDirection } from '../../utils/editor/direction';
 import { useKeyTest } from './useKeyTest';
 import { inferEngineFromName } from './engineInference';
 import { testErrorText as testErrorTextFor } from './testErrorText';
+import { isPublicLibreInstance, libreSupportsTarget } from '../../shared/libre';
+import { languageDisplayName } from '../../utils/language/languages';
 
 interface FormState {
   name: string;
@@ -35,11 +37,14 @@ interface AddProviderFormProps {
   isAr: boolean;
   /** Called after a provider is added, with its id */
   onAdded: (id: string) => void;
+  /** The language the file is being translated into right now */
+  targetLang: string;
 }
 
 /** The "add translator API key" form: pick an engine, verify the key, add the provider. */
-export const AddProviderForm: React.FC<AddProviderFormProps> = ({ open, isAr, onAdded }) => {
-  const { t, tb } = useT();
+export const AddProviderForm: React.FC<AddProviderFormProps> = ({ open, isAr, onAdded, targetLang }) => {
+  const { t, tb, lang } = useT();
+  const targetName = languageDisplayName(lang, targetLang);
   const [form, dispatch] = useReducer(formReducer, EMPTY_FORM);
   const { name: newProviderName, engine: newProviderEngine, apiKey: newApiKey, apiSecret: newApiSecret, folderId: newFolderId } = form;
   const setNewProviderName = (v: string) => dispatch({ field: 'name', value: v });
@@ -111,6 +116,8 @@ export const AddProviderForm: React.FC<AddProviderFormProps> = ({ open, isAr, on
         type: detectedType,
         apiKey: combinedApiKey,
         folderId: detectedType === 'libretranslate' ? folderId : undefined,
+        // A LibreTranslate check reports the instance's languages; keep them with the provider.
+        ...(result.libreInstance ? { libreInstance: result.libreInstance } : {}),
       });
 
       // The verification already found a model that answers on this plan: make it the default
@@ -244,8 +251,18 @@ export const AddProviderForm: React.FC<AddProviderFormProps> = ({ open, isAr, on
                           ? t('paste_access_key_id_or')
                           : t('paste_api_key_here')
                       }
-                      required
+                      // A self-hosted LibreTranslate instance often runs without keys.
+                      required={inferEngineFromName(newProviderName, newProviderEngine) !== 'libretranslate'}
                     />
+
+                    {/* Said only once we know: the instance reported keys, or it is the public one. */}
+                    {inferEngineFromName(newProviderName, newProviderEngine) === 'libretranslate' &&
+                      !newApiKey.trim() &&
+                      (addTest.result?.libreInstance?.keysEnabled || isPublicLibreInstance(newFolderId)) && (
+                      <p data-i18n className="text-[10px] leading-snug text-slate-600 dark:text-slate-400">
+                        {t('libre_key_may_be_needed')}
+                      </p>
+                    )}
 
                     {/* Optional Lara Access Key Secret Input when Lara Translate is selected */}
                     {inferEngineFromName(newProviderName, newProviderEngine) === 'lara' && (
@@ -287,6 +304,12 @@ export const AddProviderForm: React.FC<AddProviderFormProps> = ({ open, isAr, on
                         <p data-i18n className="text-[10px] leading-snug text-slate-600 dark:text-slate-400">
                           {t('must_start_with_https_the')}
                         </p>
+                        {/* The public instance is usable but rate-limits hard without a paid key. */}
+                        {isPublicLibreInstance(newFolderId) && (
+                          <p data-i18n className="text-[10px] leading-snug text-amber-600 dark:text-amber-400">
+                            {t('libre_public_instance_note')}
+                          </p>
+                        )}
                       </div>
                     )}
 
@@ -304,7 +327,9 @@ export const AddProviderForm: React.FC<AddProviderFormProps> = ({ open, isAr, on
                         <>
                           <Loader2 className="w-3.5 h-3.5 animate-spin" />
                           <span data-i18n>
-                            {t('testing_comparing_with_google')}
+                            {inferEngineFromName(newProviderName, newProviderEngine) === 'libretranslate'
+                              ? t('verifying')
+                              : t('testing_comparing_with_google')}
                           </span>
                         </>
                       ) : (
@@ -344,11 +369,13 @@ export const AddProviderForm: React.FC<AddProviderFormProps> = ({ open, isAr, on
                             <>
                               <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
                               <span data-i18n>
-                                {addTest.result.modelsQuotaLimited || addTest.result.noWorkingModel
-                                  ? t('api_key_works_no_models')
-                                  : addTest.result.translationUnverified
-                                    ? t('api_key_works')
-                                    : t('api_key_works_translation_matched')}
+                                {addTest.result.libreInstance
+                                  ? t('libre_instance_verified')
+                                  : addTest.result.modelsQuotaLimited || addTest.result.noWorkingModel
+                                    ? t('api_key_works_no_models')
+                                    : addTest.result.translationUnverified
+                                      ? t('api_key_works')
+                                      : t('api_key_works_translation_matched')}
                               </span>
                             </>
                           ) : (
@@ -360,6 +387,20 @@ export const AddProviderForm: React.FC<AddProviderFormProps> = ({ open, isAr, on
                             </>
                           )}
                         </div>
+
+                        {addTest.result.libreInstance && (
+                          <div className="text-[10px] space-y-0.5">
+                            <div>
+                              {t('libre_instance_languages', String(addTest.result.libreInstance.targets.length))}
+                            </div>
+                            {!libreSupportsTarget(addTest.result.libreInstance, targetLang) && (
+                              <div className="font-semibold">
+                                {t('libre_instance_no_target', targetName)}
+                              </div>
+                            )}
+                            {addTest.result.libreInstance.keysEnabled && <div>{t('libre_instance_keys')}</div>}
+                          </div>
+                        )}
 
                         {addTest.result.testSource && (
                           <div className="text-[10px] space-y-0.5 text-slate-600 dark:text-slate-300 bg-black/5 dark:bg-black/25 p-1.5 rounded">

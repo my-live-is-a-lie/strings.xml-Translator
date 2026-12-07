@@ -12,6 +12,8 @@ import { textDirection } from '../../utils/editor/direction';
 import { useKeyTest } from './useKeyTest';
 import { inferEngineFromName } from './engineInference';
 import { testErrorText as testErrorTextFor } from './testErrorText';
+import { isPublicLibreInstance, libreSupportsTarget } from '../../shared/libre';
+import { languageDisplayName } from '../../utils/language/languages';
 
 interface ProviderEditFormProps {
   provider: TranslationProviderConfig;
@@ -19,13 +21,22 @@ interface ProviderEditFormProps {
   onClose: () => void;
   /** Called after the provider's settings are saved */
   refresh: () => void;
+  /** The language the file is being translated into right now */
+  targetLang: string;
 }
 
 /** Inline form under a custom provider card: its name and API key (with verification). */
-export const ProviderEditForm: React.FC<ProviderEditFormProps> = ({ provider: prov, onClose, refresh }) => {
-  const { t, tb } = useT();
+export const ProviderEditForm: React.FC<ProviderEditFormProps> = ({
+  provider: prov,
+  onClose,
+  refresh,
+  targetLang,
+}) => {
+  const { t, tb, lang } = useT();
+  const targetName = languageDisplayName(lang, targetLang);
   // Lara keys are stored as "key:secret"; the form shows them in two fields.
-  const savedKey = prov.apiKey || '';
+  // A keyless LibreTranslate instance is stored as 'none'; the field shows empty, not masked dots.
+  const savedKey = prov.type === 'libretranslate' && prov.apiKey === 'none' ? '' : prov.apiKey || '';
   const splitLara = prov.type === 'lara' && savedKey.includes(':') && !savedKey.endsWith(':fx');
   const [editProviderName, setEditProviderName] = useState(prov.name);
   const [editApiKey, setEditApiKey] = useState(splitLara ? savedKey.slice(0, savedKey.indexOf(':')) : savedKey);
@@ -114,6 +125,8 @@ export const ProviderEditForm: React.FC<ProviderEditFormProps> = ({ provider: pr
       folderId: detectedType === 'libretranslate' ? editedFolderId : '',
       // A changed key may have different model availability than the old one.
       ...(result.workingModel ? { model: result.workingModel } : {}),
+      // A re-checked instance may have changed its languages or its key requirement.
+      ...(result.libreInstance ? { libreInstance: result.libreInstance } : {}),
     });
     refresh();
     onClose();
@@ -194,7 +207,8 @@ export const ProviderEditForm: React.FC<ProviderEditFormProps> = ({ provider: pr
                 ? t('access_key_id_or_id')
                 : t('api_key')
             }
-            required
+            // A self-hosted LibreTranslate instance often runs without keys.
+            required={!(prov.type === 'libretranslate' || inferEngineFromName(editProviderName, 'auto') === 'libretranslate')}
             // The key is always masked and can never be revealed
             style={{ WebkitTextSecurity: 'disc' } as React.CSSProperties}
             className="w-full px-2.5 pe-8 py-1.5 rounded-lg bg-white dark:bg-[#1B212E] border border-slate-300 dark:border-[#2E384D] text-xs font-mono text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#1EB996]/30 focus:border-[#1EB996]"
@@ -226,6 +240,14 @@ export const ProviderEditForm: React.FC<ProviderEditFormProps> = ({ provider: pr
             {editApiKey ? <X className="w-3 h-3" /> : <Clipboard className="w-3.5 h-3.5" />}
           </button>
         </div>
+        {/* Said only once we know: the instance reported keys, or it is the public one. */}
+        {(prov.type === 'libretranslate' || inferEngineFromName(editProviderName, 'auto') === 'libretranslate') &&
+          (!editApiKey.trim() || editApiKey.trim() === 'none') &&
+          ((editTest.result?.libreInstance ?? prov.libreInstance)?.keysEnabled || isPublicLibreInstance(editFolderId)) && (
+            <p data-i18n className="text-[10px] leading-snug text-slate-600 dark:text-slate-400">
+              {t('libre_key_may_be_needed')}
+            </p>
+          )}
       </div>
 
       {(prov.type === 'lara' ||
@@ -271,6 +293,27 @@ export const ProviderEditForm: React.FC<ProviderEditFormProps> = ({ provider: pr
             placeholder="https://libretranslate.example.com"
             className="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-[#1B212E] border border-slate-300 dark:border-[#2E384D] text-xs font-mono text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#1EB996]/30 focus:border-[#1EB996]"
           />
+          {/* The public instance is usable but rate-limits hard without a paid key. */}
+          {isPublicLibreInstance(editFolderId) && (
+            <p data-i18n className="text-[10px] leading-snug text-amber-600 dark:text-amber-400">
+              {t('libre_public_instance_note')}
+            </p>
+          )}
+        </div>
+      )}
+
+      {/* What a re-checked LibreTranslate instance reported about itself. */}
+      {editTest.result?.matched && editTest.result.libreInstance && (
+        <div className="p-2 rounded-lg border bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-300 text-[10px] flex flex-col gap-0.5">
+          <div className="flex items-center gap-1 font-semibold">
+            <Check className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+            <span data-i18n>{t('libre_instance_verified')}</span>
+          </div>
+          <div>{t('libre_instance_languages', String(editTest.result.libreInstance.targets.length))}</div>
+          {!libreSupportsTarget(editTest.result.libreInstance, targetLang) && (
+            <div className="font-semibold">{t('libre_instance_no_target', targetName)}</div>
+          )}
+          {editTest.result.libreInstance.keysEnabled && <div>{t('libre_instance_keys')}</div>}
         </div>
       )}
 
