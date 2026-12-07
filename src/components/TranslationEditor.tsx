@@ -2823,6 +2823,7 @@ export const TranslationEditor: React.FC<TranslationEditorProps> = ({
           </div>
 
           {slot('r2', 'kb-r2 rounded-2xl overflow-hidden bg-white dark:bg-[#151922] border border-slate-200/80 dark:border-transparent', <>
+          <ProviderFallbackNote className="mx-3 sm:mx-4 mb-2" />
           {(icuRejected || noSuggestion) && (
             <div
               role="alert"
@@ -2926,7 +2927,6 @@ export const TranslationEditor: React.FC<TranslationEditorProps> = ({
 
         {slot('r3', '', <div className="rounded-2xl overflow-hidden border border-slate-200/80 dark:border-transparent empty:hidden"><UsageLine /></div>)}
         {slot('r4', '', <DemoBanner isAr={isAr} placement="editor" className="mt-2" />)}
-        {slot('r5', '', <ProviderFallbackNote className="mt-2" />)}
       </div>
 
       {/* Target Language Selection Dialog */}
