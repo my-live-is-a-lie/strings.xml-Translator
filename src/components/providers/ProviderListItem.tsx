@@ -4,6 +4,7 @@ import { TranslationProviderConfig } from '../../utils/translation/translator';
 import { useT } from '../../i18n/i18n';
 import type { ProviderRuntimeError } from '../../utils/translation/providerModels';
 import { KEY_KIND_UI_KEY } from './errorKindText';
+import { libreSupportsTarget } from '../../shared/libre';
 import { ProviderEditForm } from './ProviderEditForm';
 
 interface ProviderListItemProps {
@@ -70,8 +71,17 @@ export const ProviderListItem: React.FC<ProviderListItemProps> = ({
                     ? t('google_neural_translate')
                     : prov.type === 'deepl'
                       ? t('deepl_neural_mt')
-                      : t('mymemory_tm')}
+                      : prov.type === 'libretranslate'
+                        ? t('libretranslate_argos')
+                        : t('mymemory_tm')}
             </span>
+            {/* What the instance reported about itself, once it has been checked. */}
+            {prov.type === 'libretranslate' && prov.libreInstance && (
+              <span className="text-[9px] text-slate-500 dark:text-slate-500 truncate">
+                {t('libre_instance_languages', String(prov.libreInstance.targets.length))}
+                {!libreSupportsTarget(prov.libreInstance, 'ar') && ` · ${t('libre_instance_no_arabic')}`}
+              </span>
+            )}
           </div>
           {isSelected && <Check className="w-4 h-4 text-[#1EB996] shrink-0" />}
         </button>

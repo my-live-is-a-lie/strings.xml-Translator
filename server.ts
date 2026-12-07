@@ -4,12 +4,16 @@ import { fileURLToPath } from 'url';
 import { createServer as createViteServer } from 'vite';
 import dotenv from 'dotenv';
 import {
+  DEFAULT_LIBRE_INSTANCE,
   PROVIDER_TYPES,
   callProviderWithKey,
+  checkLibreInstance,
   getReferenceTranslation,
   outputMatchesReference,
   translateBatch,
 } from './server/providers';
+import { parseSafeBaseUrl } from './server/safeHttp';
+import { LibreHttpError } from './src/shared/libre';
 import { normalizeSourceLang } from './src/shared/sourceLang';
 import { sanitizeDeeplOptions } from './src/shared/deeplOptions';
 import { ProviderKeyError } from './src/shared/providerErrors';
@@ -235,6 +239,26 @@ async function startServer() {
     }
     const { providerType, apiKey, folderId } = validated.fields as Record<string, string>;
 
+    // A LibreTranslate instance is verified by what it says about itself, not by translating a word:
+    // that costs no translation and works on an instance with no Arabic model installed.
+    if (providerType === 'libretranslate') {
+      try {
+        const base = parseSafeBaseUrl(folderId || DEFAULT_LIBRE_INSTANCE);
+        const libreInstance = await checkLibreInstance(base);
+        return res.json({ success: true, matched: true, detectedType: 'libretranslate', libreInstance });
+      } catch (error) {
+        logProviderError('providers/test', error);
+        return res.status(400).json({
+          success: false,
+          matched: false,
+          ...(error instanceof LibreHttpError && (error.kind === 'invalid-key' || error.kind === 'quota-or-limit')
+            ? { errorKind: error.kind }
+            : {}),
+          error: toUserMessage(error, 'تعذّر الوصول إلى خادم LibreTranslate / Could not reach the LibreTranslate instance.'),
+        });
+      }
+    }
+
     // Small standard test word ("Install" -> Arabic "تثبيت")
     const testSource = 'Install';
     const testTargetLang = 'ar';
@@ -304,6 +328,9 @@ async function startServer() {
       logProviderError('providers/translate', error);
       return res.status(502).json({
         ...(error instanceof ProviderKeyError ? { errorKind: error.keyProblem } : {}),
+        ...(error instanceof LibreHttpError && (error.kind === 'invalid-key' || error.kind === 'quota-or-limit')
+          ? { errorKind: error.kind }
+          : {}),
         error: toUserMessage(error, 'فشلت الترجمة عبر المزود / Provider translation failed.'),
       });
     }

@@ -9,6 +9,7 @@ import { clearProviderRuntimeErrorOnSuccess, recordModelRuntimeSuccess, reportMo
 import { fetchGoogleGtxRaw, fetchWithTimeout, providerHttpError } from '../../shared/translateCore';
 import { directCallProviderWithKey } from './directProviders';
 import { GeminiHttpError, ProviderKeyError } from '../../shared/providerErrors';
+import { LibreHttpError } from '../../shared/libre';
 import { splitIcuBlocks, validatePlaceholders } from '../qa/placeholderCheck';
 import { API_BASE, SuggestionResult, TranslationEngine, activeSourceLang, decodeHtmlEntities, directProvidersAvailable, getActiveProvider, laraExtrasFor, logFallback, protectSegmentSyntax, restoreSegmentSyntax, serverProvidersAvailable, stripMetadataLabels, toArabicIndicDigits, updateCustomProvider, withRetry } from './translatorCore';
 import { cacheKeyFor, cacheSegmentResult, cachedSegmentLookup } from './translatorCache';
@@ -518,6 +519,10 @@ async function translateSingleSegmentUncached(
     } catch (err) {
       logFallback('direct provider', err);
       if (err instanceof ProviderKeyError) reportProviderKeyProblem(activeProvider.id, err.keyProblem);
+      // A LibreTranslate instance names its own key and rate-limit problems; keep them on the card.
+      if (err instanceof LibreHttpError && (err.kind === 'invalid-key' || err.kind === 'quota-or-limit')) {
+        reportProviderKeyProblem(activeProvider.id, err.kind);
+      }
     }
 
     return null;

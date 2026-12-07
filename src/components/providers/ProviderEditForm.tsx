@@ -12,6 +12,7 @@ import { textDirection } from '../../utils/editor/direction';
 import { useKeyTest } from './useKeyTest';
 import { inferEngineFromName } from './engineInference';
 import { testErrorText as testErrorTextFor } from './testErrorText';
+import { libreSupportsTarget } from '../../shared/libre';
 
 interface ProviderEditFormProps {
   provider: TranslationProviderConfig;
@@ -114,6 +115,8 @@ export const ProviderEditForm: React.FC<ProviderEditFormProps> = ({ provider: pr
       folderId: detectedType === 'libretranslate' ? editedFolderId : '',
       // A changed key may have different model availability than the old one.
       ...(result.workingModel ? { model: result.workingModel } : {}),
+      // A re-checked instance may have changed its languages or its key requirement.
+      ...(result.libreInstance ? { libreInstance: result.libreInstance } : {}),
     });
     refresh();
     onClose();
@@ -194,7 +197,8 @@ export const ProviderEditForm: React.FC<ProviderEditFormProps> = ({ provider: pr
                 ? t('access_key_id_or_id')
                 : t('api_key')
             }
-            required
+            // A self-hosted LibreTranslate instance often runs without keys.
+            required={!(prov.type === 'libretranslate' || inferEngineFromName(editProviderName, 'auto') === 'libretranslate')}
             // The key is always masked and can never be revealed
             style={{ WebkitTextSecurity: 'disc' } as React.CSSProperties}
             className="w-full px-2.5 pe-8 py-1.5 rounded-lg bg-white dark:bg-[#1B212E] border border-slate-300 dark:border-[#2E384D] text-xs font-mono text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#1EB996]/30 focus:border-[#1EB996]"
@@ -271,6 +275,21 @@ export const ProviderEditForm: React.FC<ProviderEditFormProps> = ({ provider: pr
             placeholder="https://libretranslate.example.com"
             className="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-[#1B212E] border border-slate-300 dark:border-[#2E384D] text-xs font-mono text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#1EB996]/30 focus:border-[#1EB996]"
           />
+        </div>
+      )}
+
+      {/* What a re-checked LibreTranslate instance reported about itself. */}
+      {editTest.result?.matched && editTest.result.libreInstance && (
+        <div className="p-2 rounded-lg border bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-300 text-[10px] flex flex-col gap-0.5">
+          <div className="flex items-center gap-1 font-semibold">
+            <Check className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+            <span data-i18n>{t('libre_instance_verified')}</span>
+          </div>
+          <div>{t('libre_instance_languages', String(editTest.result.libreInstance.targets.length))}</div>
+          {!libreSupportsTarget(editTest.result.libreInstance, 'ar') && (
+            <div className="font-semibold">{t('libre_instance_no_arabic')}</div>
+          )}
+          {editTest.result.libreInstance.keysEnabled && <div>{t('libre_instance_keys')}</div>}
         </div>
       )}
 

@@ -1,5 +1,6 @@
 // Translation core: source-language state, provider config and storage, retry and segment syntax protection.
 import { sanitizeDeeplOptions, type DeeplOptions } from '../../shared/deeplOptions';
+import type { LibreInstanceInfo } from '../../shared/libre';
 import { debugIgnored } from '../debug';
 import { getStoredItem, setStoredItem, removeStoredItem, getSecret, setSecret, deleteSecret, isSecretVaultReady, isStorageInitialized } from '../storage/storage';
 import { fetchWithTimeout } from '../../shared/translateCore';
@@ -296,6 +297,8 @@ export interface TranslationProviderConfig {
   apiKey?: string;
   /** LibreTranslate only: the instance URL. */
   folderId?: string;
+  /** LibreTranslate only: what the instance reported about itself the last time it was checked. */
+  libreInstance?: LibreInstanceInfo;
   isBuiltIn?: boolean;
   verifiedAt?: number;
   /** Pinned model for providers that offer a choice (e.g. Gemini). Empty means auto. */
@@ -661,6 +664,7 @@ export function addCustomProvider(input: {
   folderId?: string;
   model?: string;
   thinkingLevel?: string;
+  libreInstance?: LibreInstanceInfo;
 }): TranslationProviderConfig {
   const current = getCustomProviders();
   const newProvider: TranslationProviderConfig = {
@@ -671,6 +675,7 @@ export function addCustomProvider(input: {
     folderId: input.folderId?.trim() || undefined,
     model: input.model?.trim() || undefined,
     thinkingLevel: input.thinkingLevel || undefined,
+    libreInstance: input.libreInstance,
     isBuiltIn: false,
     verifiedAt: Date.now(),
   };
@@ -695,6 +700,7 @@ export function updateCustomProvider(
     laraNoTrace?: boolean;
     laraStyle?: string;
     deeplOptions?: DeeplOptions;
+    libreInstance?: LibreInstanceInfo;
   }
 ): TranslationProviderConfig | null {
   const current = getCustomProviders();
@@ -720,6 +726,7 @@ export function updateCustomProvider(
     laraStyle: updates.laraStyle !== undefined ? updates.laraStyle || undefined : existing.laraStyle,
     deeplOptions:
       updates.deeplOptions !== undefined ? sanitizeDeeplOptions(updates.deeplOptions) : existing.deeplOptions,
+    libreInstance: updates.libreInstance !== undefined ? updates.libreInstance : existing.libreInstance,
     verifiedAt: Date.now(),
   };
 
@@ -748,6 +755,8 @@ export interface ProviderTestResult {
   detectedType?: ProviderEngineType;
   /** Categorized failure for UI copy; the UI renders Arabic from this instead of the raw message. */
   errorKind?: ProviderKeyKind | 'unreachable' | 'provider-error' | 'unknown';
+  /** LibreTranslate only: what the instance reported about itself, stored with the provider. */
+  libreInstance?: LibreInstanceInfo;
   /** The model that answered the verification call, so it can become the provider's default. */
   workingModel?: string;
   /** Key authenticated but every model answered a model-scoped quota; accepted with a flag. */
