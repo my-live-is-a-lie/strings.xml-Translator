@@ -10,6 +10,7 @@ import {
   stripMetadataWrappers,
 } from '../src/shared/translateCore';
 import { classifyLaraError, ProviderKeyError, type LaraKeyProblem } from '../src/shared/providerErrors';
+import { logProviderError, toUserMessage } from './errorText';
 import { deeplRequestFields, type DeeplOptions } from '../src/shared/deeplOptions';
 import { normalizeSourceLang, deeplSourceCode, laraSourceCode } from '../src/shared/sourceLang';
 import {
@@ -368,6 +369,41 @@ export async function checkLibreInstance(
     }
   }
   return { targets, keysEnabled, charLimit };
+}
+
+export interface ProviderTestReply {
+  status: number;
+  body: Record<string, unknown>;
+}
+
+/**
+ * The LibreTranslate branch of POST /api/providers/test, as a plain value: an instance is verified
+ * by what it says about itself, and a failure is worded for the user with a key problem kept as a
+ * key problem. The route only forwards this to the response, so the whole branch is testable
+ * without starting the server.
+ */
+export async function libreProviderTestReply(folderId: string, apiKey: string): Promise<ProviderTestReply> {
+  try {
+    const base = parseSafeBaseUrl(folderId || DEFAULT_LIBRE_INSTANCE);
+    const libreInstance = await checkLibreInstance(base, apiKey);
+    return { status: 200, body: { success: true, matched: true, detectedType: 'libretranslate', libreInstance } };
+  } catch (error) {
+    logProviderError('providers/test', error);
+    return {
+      status: 400,
+      body: {
+        success: false,
+        matched: false,
+        ...(error instanceof LibreHttpError && (error.kind === 'invalid-key' || error.kind === 'quota-or-limit')
+          ? { errorKind: error.kind }
+          : {}),
+        error: toUserMessage(
+          error,
+          'تعذّر الوصول إلى خادم LibreTranslate / Could not reach the LibreTranslate instance.'
+        ),
+      },
+    };
+  }
 }
 
 /**

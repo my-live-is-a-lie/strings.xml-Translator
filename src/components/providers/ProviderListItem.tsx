@@ -5,6 +5,7 @@ import { useT } from '../../i18n/i18n';
 import type { ProviderRuntimeError } from '../../utils/translation/providerModels';
 import { KEY_KIND_UI_KEY } from './errorKindText';
 import { libreSupportsTarget } from '../../shared/libre';
+import { SUPPORTED_LANGUAGES, getArabicLanguageName } from '../../utils/language/languages';
 import { ProviderEditForm } from './ProviderEditForm';
 
 interface ProviderListItemProps {
@@ -21,6 +22,8 @@ interface ProviderListItemProps {
   onDelete: () => void;
   /** Called after the provider's settings are saved */
   refresh: () => void;
+  /** The language the file is being translated into right now */
+  targetLang: string;
 }
 
 /** One provider card in the selection list, with its edit and delete buttons and inline edit form. */
@@ -35,8 +38,14 @@ export const ProviderListItem: React.FC<ProviderListItemProps> = ({
   onCloseEdit,
   onDelete,
   refresh,
+  targetLang,
 }) => {
-  const { t } = useT();
+  const { t, lang } = useT();
+  // A language name the user will recognise, in the UI language.
+  const targetName =
+    lang === 'ar'
+      ? getArabicLanguageName(targetLang)
+      : SUPPORTED_LANGUAGES.find((l) => l.code === targetLang)?.name || targetLang;
   return (
     <div
       className={`flex flex-col rounded-xl px-2.5 py-2 border transition shrink-0 ${
@@ -81,7 +90,8 @@ export const ProviderListItem: React.FC<ProviderListItemProps> = ({
                 {t('libre_instance_languages', String(prov.libreInstance.targets.length))}
                 {prov.libreInstance.charLimit > 0 &&
                   ` · ${t('libre_char_limit', String(prov.libreInstance.charLimit))}`}
-                {!libreSupportsTarget(prov.libreInstance, 'ar') && ` · ${t('libre_instance_no_arabic')}`}
+                {!libreSupportsTarget(prov.libreInstance, targetLang) &&
+                  ` · ${t('libre_instance_no_target', targetName)}`}
               </span>
             )}
           </div>

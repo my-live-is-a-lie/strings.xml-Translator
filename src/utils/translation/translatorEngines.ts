@@ -9,7 +9,7 @@ import { clearProviderRuntimeErrorOnSuccess, recordModelRuntimeSuccess, reportMo
 import { fetchGoogleGtxRaw, fetchWithTimeout, providerHttpError } from '../../shared/translateCore';
 import { directCallProviderWithKey } from './directProviders';
 import { GeminiHttpError, ProviderKeyError } from '../../shared/providerErrors';
-import { LibreHttpError, libreTextTooLong } from '../../shared/libre';
+import { LibreHttpError, libreSupportsTarget, libreTextTooLong } from '../../shared/libre';
 import { splitIcuBlocks, validatePlaceholders } from '../qa/placeholderCheck';
 import { API_BASE, SuggestionResult, TranslationEngine, activeSourceLang, decodeHtmlEntities, directProvidersAvailable, getActiveProvider, laraExtrasFor, logFallback, protectSegmentSyntax, restoreSegmentSyntax, serverProvidersAvailable, stripMetadataLabels, toArabicIndicDigits, updateCustomProvider, withRetry } from './translatorCore';
 import { cacheKeyFor, cacheSegmentResult, cachedSegmentLookup } from './translatorCache';
@@ -426,6 +426,14 @@ async function translateSingleSegmentUncached(
     // A text past the instance's own limit can only be refused, so skip the provider instead of
     // spending a request that must fail. The next engine gets the segment.
     if (activeProvider.type === 'libretranslate' && libreTextTooLong(activeProvider.libreInstance, coreText)) {
+      return null;
+    }
+    // An instance that does not offer this target language refuses every text, so skip it and let
+    // the next engine answer instead of spending one failed request per string.
+    if (
+      activeProvider.type === 'libretranslate' &&
+      !libreSupportsTarget(activeProvider.libreInstance, directLang)
+    ) {
       return null;
     }
     // Narrowed once here so the retry closures below keep a string-typed key.

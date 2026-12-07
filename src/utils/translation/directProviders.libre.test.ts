@@ -37,6 +37,29 @@ const LANGUAGES = [
   { code: 'ar', name: 'Arabic', targets: ['en', 'ar'] },
 ];
 
+describe('directCheckLibreInstance: cancellation', () => {
+  it('stops waiting as soon as the request is cancelled', async () => {
+    // /languages never answers on its own; only the cancel can settle it.
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string, init?: RequestInit) => {
+        const path = new URL(String(url)).pathname;
+        if (path === '/languages') {
+          return new Promise<Response>((_resolve, reject) => {
+            init?.signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')));
+          });
+        }
+        return Promise.resolve(json(200, { apiKeys: false, charLimit: -1 }));
+      })
+    );
+
+    const controller = new AbortController();
+    const pending = directCheckLibreInstance('https://libre.example.com', controller.signal);
+    controller.abort();
+    await expect(pending).rejects.toThrow();
+  });
+});
+
 describe('directCheckLibreInstance', () => {
   it('reads the language list and the settings, and translates nothing', async () => {
     const fn = stubRoutes({

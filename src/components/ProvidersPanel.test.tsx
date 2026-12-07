@@ -135,6 +135,31 @@ describe('ProvidersPanel: how a failed key test is worded', () => {
   });
 });
 
+describe('ProvidersPanel: the card warning follows the file target language', () => {
+  const saved = (targets: string[]) =>
+    addCustomProvider({
+      name: 'LibreTranslate',
+      type: 'libretranslate',
+      apiKey: 'none',
+      folderId: 'https://lt.example.com',
+      libreInstance: { targets, keysEnabled: false, charLimit: -1 },
+    });
+
+  it('warns when the instance does not offer the language the file is translated into', () => {
+    saved(['en', 'fr']); // the panel renders with targetLang="de"
+    renderPanel();
+    click(byId('drawer-translate-providers-btn'));
+    expect(text()).toContain('لا يدعم الألمانية');
+  });
+
+  it('stays quiet when the instance does offer that language', () => {
+    saved(['en', 'de']);
+    renderPanel();
+    click(byId('drawer-translate-providers-btn'));
+    expect(text()).not.toContain('لا يدعم');
+  });
+});
+
 describe('ProvidersPanel: what the LibreTranslate card and form say', () => {
   const instance = { targets: ['en', 'ar', 'fr'], keysEnabled: true, charLimit: 2000 };
 

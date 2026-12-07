@@ -286,6 +286,7 @@ export const ProvidersPanel: React.FC<ProvidersPanelProps> = ({ isAr, onChanged,
                       onCloseEdit={() => setEditingProviderId(null)}
                       onDelete={() => setProviderToDelete(prov)}
                       refresh={refresh}
+                      targetLang={targetLang}
                     />
                   ))}
                 </div>
