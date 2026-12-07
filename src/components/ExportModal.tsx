@@ -402,7 +402,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
         {blockingIssues.length > 0 && (
           <div
             role="alert"
-            className="mx-6 mb-3 rounded-2xl border border-rose-500/40 bg-rose-500/10 p-3 text-xs text-rose-700 dark:text-rose-300"
+            className="mx-6 mt-4 rounded-2xl border border-rose-500/40 bg-rose-500/10 p-3 text-xs text-rose-700 dark:text-rose-300"
           >
             <button
               type="button"
