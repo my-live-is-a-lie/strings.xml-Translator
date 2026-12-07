@@ -258,27 +258,38 @@
   background: rgba(140, 145, 155, 0.5);
 }
 
-/* XML preview in the export dialog: keep the scrollbars clear of the rounded corners.
-   The 8px transparent border insets each thumb from the corner it would otherwise cross,
-   and the scrollbar corner marker is drawn inside the frame instead of on its edge. */
-.xml-preview::-webkit-scrollbar-thumb:vertical {
-  border-top: 8px solid transparent;
-  border-bottom: 8px solid transparent;
-  background-clip: padding-box;
+/* XML preview in the export dialog: each thumb stops 8px short of both ends of its track and
+   finishes in a round cap, so neither thumb crosses the frame's rounded corners.
+   The inset cannot come from a transparent border: a padding box keeps only (radius - border)
+   of corner radius, so an 8px border on a 6px thumb flattens every end square. The caps are
+   painted instead - a half circle at each end plus a straight body - and the colour lives in a
+   variable so the at-rest and while-scrolling states stay in one place. */
+.xml-preview {
+  --xml-thumb: transparent;
 }
-.xml-preview::-webkit-scrollbar-thumb:horizontal {
-  border-left: 8px solid transparent;
-  border-right: 8px solid transparent;
-  background-clip: padding-box;
+.xml-preview.is-scrolling {
+  --xml-thumb: rgba(140, 145, 155, 0.3);
 }
-/* the thumb stays invisible at rest and only shows at its full width while the block scrolls.
-   background-color, never the background shorthand: the shorthand would reset background-clip
-   and paint the thumb back over the 8px insets, putting it outside the rounded frame. */
 .xml-preview::-webkit-scrollbar-thumb {
   background-color: transparent;
+  border: none;
+  background-repeat: no-repeat;
 }
-.xml-preview.is-scrolling::-webkit-scrollbar-thumb {
-  background-color: rgba(140, 145, 155, 0.3);
+.xml-preview::-webkit-scrollbar-thumb:vertical {
+  background-image:
+    radial-gradient(circle 3px at 50% 11px, var(--xml-thumb) 0 3px, transparent 3px),
+    radial-gradient(circle 3px at 50% 0, var(--xml-thumb) 0 3px, transparent 3px),
+    linear-gradient(var(--xml-thumb), var(--xml-thumb));
+  background-size: 6px 11px, 6px 11px, 6px calc(100% - 22px);
+  background-position: 0 0, 0 100%, 0 11px;
+}
+.xml-preview::-webkit-scrollbar-thumb:horizontal {
+  background-image:
+    radial-gradient(circle 3px at 11px 50%, var(--xml-thumb) 0 3px, transparent 3px),
+    radial-gradient(circle 3px at 0 50%, var(--xml-thumb) 0 3px, transparent 3px),
+    linear-gradient(var(--xml-thumb), var(--xml-thumb));
+  background-size: 11px 6px, 11px 6px, calc(100% - 22px) 6px;
+  background-position: 0 0, 100% 0, 11px 0;
 }
 .xml-preview::-webkit-scrollbar-corner {
   background: transparent;
