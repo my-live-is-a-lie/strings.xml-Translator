@@ -79,6 +79,8 @@ export const ProviderListItem: React.FC<ProviderListItemProps> = ({
             {prov.type === 'libretranslate' && prov.libreInstance && (
               <span className="text-[9px] text-slate-500 dark:text-slate-500 truncate">
                 {t('libre_instance_languages', String(prov.libreInstance.targets.length))}
+                {prov.libreInstance.charLimit > 0 &&
+                  ` · ${t('libre_char_limit', String(prov.libreInstance.charLimit))}`}
                 {!libreSupportsTarget(prov.libreInstance, 'ar') && ` · ${t('libre_instance_no_arabic')}`}
               </span>
             )}

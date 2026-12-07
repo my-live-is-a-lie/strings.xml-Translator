@@ -244,7 +244,7 @@ async function startServer() {
     if (providerType === 'libretranslate') {
       try {
         const base = parseSafeBaseUrl(folderId || DEFAULT_LIBRE_INSTANCE);
-        const libreInstance = await checkLibreInstance(base);
+        const libreInstance = await checkLibreInstance(base, apiKey);
         return res.json({ success: true, matched: true, detectedType: 'libretranslate', libreInstance });
       } catch (error) {
         logProviderError('providers/test', error);

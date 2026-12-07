@@ -12,7 +12,7 @@ import { textDirection } from '../../utils/editor/direction';
 import { useKeyTest } from './useKeyTest';
 import { inferEngineFromName } from './engineInference';
 import { testErrorText as testErrorTextFor } from './testErrorText';
-import { libreSupportsTarget } from '../../shared/libre';
+import { isPublicLibreInstance, libreSupportsTarget } from '../../shared/libre';
 
 interface ProviderEditFormProps {
   provider: TranslationProviderConfig;
@@ -230,6 +230,13 @@ export const ProviderEditForm: React.FC<ProviderEditFormProps> = ({ provider: pr
             {editApiKey ? <X className="w-3 h-3" /> : <Clipboard className="w-3.5 h-3.5" />}
           </button>
         </div>
+        {/* A keyed instance limits or refuses keyless requests; say so while the field is empty. */}
+        {(prov.type === 'libretranslate' || inferEngineFromName(editProviderName, 'auto') === 'libretranslate') &&
+          (!editApiKey.trim() || editApiKey.trim() === 'none') && (
+            <p data-i18n className="text-[10px] leading-snug text-slate-600 dark:text-slate-400">
+              {t('libre_key_may_be_needed')}
+            </p>
+          )}
       </div>
 
       {(prov.type === 'lara' ||
@@ -275,6 +282,12 @@ export const ProviderEditForm: React.FC<ProviderEditFormProps> = ({ provider: pr
             placeholder="https://libretranslate.example.com"
             className="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-[#1B212E] border border-slate-300 dark:border-[#2E384D] text-xs font-mono text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#1EB996]/30 focus:border-[#1EB996]"
           />
+          {/* The public instance is usable but rate-limits hard without a paid key. */}
+          {isPublicLibreInstance(editFolderId) && (
+            <p data-i18n className="text-[10px] leading-snug text-amber-600 dark:text-amber-400">
+              {t('libre_public_instance_note')}
+            </p>
+          )}
         </div>
       )}
 

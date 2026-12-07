@@ -15,7 +15,7 @@ import { textDirection } from '../../utils/editor/direction';
 import { useKeyTest } from './useKeyTest';
 import { inferEngineFromName } from './engineInference';
 import { testErrorText as testErrorTextFor } from './testErrorText';
-import { libreSupportsTarget } from '../../shared/libre';
+import { isPublicLibreInstance, libreSupportsTarget } from '../../shared/libre';
 
 interface FormState {
   name: string;
@@ -251,6 +251,13 @@ export const AddProviderForm: React.FC<AddProviderFormProps> = ({ open, isAr, on
                       required={inferEngineFromName(newProviderName, newProviderEngine) !== 'libretranslate'}
                     />
 
+                    {/* A keyed instance limits or refuses keyless requests; say so while the field is empty. */}
+                    {inferEngineFromName(newProviderName, newProviderEngine) === 'libretranslate' && !newApiKey.trim() && (
+                      <p data-i18n className="text-[10px] leading-snug text-slate-600 dark:text-slate-400">
+                        {t('libre_key_may_be_needed')}
+                      </p>
+                    )}
+
                     {/* Optional Lara Access Key Secret Input when Lara Translate is selected */}
                     {inferEngineFromName(newProviderName, newProviderEngine) === 'lara' && (
                       <SecretField
@@ -291,6 +298,12 @@ export const AddProviderForm: React.FC<AddProviderFormProps> = ({ open, isAr, on
                         <p data-i18n className="text-[10px] leading-snug text-slate-600 dark:text-slate-400">
                           {t('must_start_with_https_the')}
                         </p>
+                        {/* The public instance is usable but rate-limits hard without a paid key. */}
+                        {isPublicLibreInstance(newFolderId) && (
+                          <p data-i18n className="text-[10px] leading-snug text-amber-600 dark:text-amber-400">
+                            {t('libre_public_instance_note')}
+                          </p>
+                        )}
                       </div>
                     )}
 

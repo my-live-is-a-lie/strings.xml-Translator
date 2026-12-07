@@ -16,6 +16,7 @@ import {
   DEFAULT_LIBRE_INSTANCE,
   LibreHttpError,
   libreHttpError,
+  libreProbeTarget,
   libreTarget,
   parseLibreLanguages,
   parseLibreSettings,
@@ -329,7 +330,11 @@ export function outputMatchesReference(providerOutput: string, reference: string
  * whether it runs with API keys. Both answers are public GETs, so verifying an instance costs no
  * translation and works on an instance that has no model for the app's test language.
  */
-export async function checkLibreInstance(base: URL, timeoutMs = 12000): Promise<LibreInstanceInfo> {
+export async function checkLibreInstance(
+  base: URL,
+  apiKey?: string,
+  timeoutMs = 12000
+): Promise<LibreInstanceInfo> {
   const [languages, settings] = await Promise.all([
     safeJsonGet(base, '/languages', timeoutMs),
     safeJsonGet(base, '/frontend/settings', timeoutMs).catch(() => null),
@@ -345,6 +350,23 @@ export async function checkLibreInstance(base: URL, timeoutMs = 12000): Promise<
   }
   const settingsJson = settings && settings.status >= 200 && settings.status < 300 ? settings.json : null;
   const { keysEnabled, charLimit } = parseLibreSettings(settingsJson);
+
+  // Neither public endpoint looks at the key, so a typo would pass. When a key was typed, one tiny
+  // translation settles it. Only a rejected key fails the check: a busy or failing instance does not.
+  const key = (apiKey || '').trim();
+  const probeTarget = libreProbeTarget(languages.json);
+  if (key && key !== 'none' && probeTarget) {
+    const probe = await safeJsonPost(
+      base,
+      '/translate',
+      { q: 'Save', source: 'en', target: probeTarget, format: 'text', api_key: key },
+      timeoutMs
+    ).catch(() => null);
+    if (probe && (probe.status < 200 || probe.status >= 300)) {
+      const err = libreHttpError(probe.status, probe.json);
+      if (err.kind === 'invalid-key') throw err;
+    }
+  }
   return { targets, keysEnabled, charLimit };
 }
 

@@ -9,7 +9,7 @@ import { clearProviderRuntimeErrorOnSuccess, recordModelRuntimeSuccess, reportMo
 import { fetchGoogleGtxRaw, fetchWithTimeout, providerHttpError } from '../../shared/translateCore';
 import { directCallProviderWithKey } from './directProviders';
 import { GeminiHttpError, ProviderKeyError } from '../../shared/providerErrors';
-import { LibreHttpError } from '../../shared/libre';
+import { LibreHttpError, libreTextTooLong } from '../../shared/libre';
 import { splitIcuBlocks, validatePlaceholders } from '../qa/placeholderCheck';
 import { API_BASE, SuggestionResult, TranslationEngine, activeSourceLang, decodeHtmlEntities, directProvidersAvailable, getActiveProvider, laraExtrasFor, logFallback, protectSegmentSyntax, restoreSegmentSyntax, serverProvidersAvailable, stripMetadataLabels, toArabicIndicDigits, updateCustomProvider, withRetry } from './translatorCore';
 import { cacheKeyFor, cacheSegmentResult, cachedSegmentLookup } from './translatorCache';
@@ -421,6 +421,11 @@ async function translateSingleSegmentUncached(
   // Helper for custom API key providers (DeepL, Lara, ...). Always needs the user's key.
   const tryCustomProvider = async (): Promise<string | null> => {
     if (!activeProvider.apiKey) {
+      return null;
+    }
+    // A text past the instance's own limit can only be refused, so skip the provider instead of
+    // spending a request that must fail. The next engine gets the segment.
+    if (activeProvider.type === 'libretranslate' && libreTextTooLong(activeProvider.libreInstance, coreText)) {
       return null;
     }
     // Narrowed once here so the retry closures below keep a string-typed key.

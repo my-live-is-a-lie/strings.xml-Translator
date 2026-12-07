@@ -135,6 +135,46 @@ describe('ProvidersPanel: how a failed key test is worded', () => {
   });
 });
 
+describe('ProvidersPanel: what the LibreTranslate card and form say', () => {
+  const instance = { targets: ['en', 'ar', 'fr'], keysEnabled: true, charLimit: 2000 };
+
+  it('shows the instance text limit on the card once it has been checked', async () => {
+    testProviderApiKey.mockResolvedValue({
+      success: true,
+      matched: true,
+      detectedType: 'libretranslate',
+      libreInstance: instance,
+    } as ProviderTestResult);
+    renderPanel();
+    openAddForm();
+    typeInto(byId<HTMLInputElement>('provider-custom-name-input'), 'LibreTranslate');
+    await act(async () => {
+      byId('provider-verify-add-btn')!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    });
+    expect(getCustomProviders()).toHaveLength(1);
+    expect(text()).toContain('حد النص: 2000 حرف');
+  });
+
+  it('warns that the public instance usually needs a paid key, and only for that instance', () => {
+    renderPanel();
+    openAddForm();
+    typeInto(byId<HTMLInputElement>('provider-custom-name-input'), 'LibreTranslate');
+    // The URL is still empty, which means the public instance.
+    expect(text()).toContain('مفتاحاً مدفوعاً');
+    typeInto(byId<HTMLInputElement>('provider-server-url-input'), 'https://lt.example.com');
+    expect(text()).not.toContain('مفتاحاً مدفوعاً');
+  });
+
+  it('hints that a keyless request may be limited while the key field is empty', () => {
+    renderPanel();
+    openAddForm();
+    typeInto(byId<HTMLInputElement>('provider-custom-name-input'), 'LibreTranslate');
+    expect(text()).toContain('وقد تُحدَّد الطلبات بدونه');
+    typeInto(byId<HTMLInputElement>('provider-api-key-input'), 'some-key');
+    expect(text()).not.toContain('وقد تُحدَّد الطلبات بدونه');
+  });
+});
+
 describe('ProvidersPanel: adding a provider', () => {
   it('sends the typed engine and key, and saves the provider only after a matched result', async () => {
     testProviderApiKey.mockResolvedValue({ success: true, matched: true, detectedType: 'deepl' });

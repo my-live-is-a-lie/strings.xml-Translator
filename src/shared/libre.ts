@@ -9,11 +9,14 @@ export const DEFAULT_LIBRE_INSTANCE = 'https://libretranslate.com';
 export interface LibreInstanceInfo {
   /** Every target code the instance can translate into, from the union of /languages targets. */
   targets: string[];
-  /** True when the instance runs with an API key database (it will reject keyless requests). */
+  /** True when the instance runs with an API key database (keyless requests may be limited or refused). */
   keysEnabled: boolean;
   /** Longest text the instance accepts in one item; -1 when it has no limit. */
   charLimit: number;
 }
+
+/** Longest piece of an instance's own error text that is kept. */
+const MAX_SERVER_TEXT = 200;
 
 export type LibreErrorKind = 'invalid-key' | 'quota-or-limit' | 'unsupported-language' | 'provider-error';
 
@@ -26,7 +29,34 @@ export function libreTarget(targetLang: string): string {
   const lower = targetLang.toLowerCase();
   if (lower === 'zh-rtw' || lower === 'zh-tw') return 'zt';
   if (lower === 'pt-rbr' || lower === 'pt-br') return 'pb';
-  return lower.split('-')[0];
+  const base = lower.split('-')[0];
+  // LibreTranslate has Norwegian Bokmål only, as 'nb'; Android still ships the legacy iw/in codes.
+  if (base === 'no' || base === 'nn') return 'nb';
+  if (base === 'iw') return 'he';
+  if (base === 'in') return 'id';
+  return base;
+}
+
+/** True when this URL is the public instance (an empty URL means the public instance too). */
+export function isPublicLibreInstance(base?: string): boolean {
+  const raw = (base || '').trim().toLowerCase();
+  if (!raw) return true;
+  try {
+    const host = new URL(raw.startsWith('http') ? raw : `https://${raw}`).hostname.toLowerCase();
+    return host === 'libretranslate.com' || host === 'www.libretranslate.com';
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * True when a text is longer than the instance's own per-text limit. Such a request can only be
+ * refused, so the caller skips it instead of spending a round trip on a guaranteed failure.
+ * An unknown or unlimited limit (-1) never blocks anything.
+ */
+export function libreTextTooLong(info: LibreInstanceInfo | undefined, text: string): boolean {
+  if (!info || !(info.charLimit > 0)) return false;
+  return text.length > info.charLimit;
 }
 
 /** True when the instance's target list covers this app language code. */
@@ -52,7 +82,9 @@ export function libreErrorInfo(status: number, serverText?: string): { kind: Lib
       message: `LibreTranslate: الخادم مشغول أو وصل حد الطلبات، انتظر قليلاً أو استخدم نسخة خاصة / The instance is busy or rate-limited${said}`,
     };
   }
-  if (status === 401 || status === 403) {
+  // An instance answers a bad key with 400, 401 or 403 depending on its version, so go by its words too.
+  const keyProblem = /api[ _-]?key/i.test(detail);
+  if (status === 401 || status === 403 || (status === 400 && keyProblem)) {
     return {
       kind: 'invalid-key',
       message: `LibreTranslate: هذه النسخة تطلب مفتاحاً صالحاً أو رفضت المفتاح الحالي / The instance needs a valid API key${said}`,
@@ -91,7 +123,22 @@ export function libreHttpError(status: number, json: unknown): LibreHttpError {
 /** The server's own explanation out of a LibreTranslate error body, if it sent one. */
 export function libreServerText(json: unknown): string | undefined {
   const error = (json as { error?: unknown } | null)?.error;
-  return typeof error === 'string' && error.trim() ? error.trim() : undefined;
+  // The text comes from a third-party server and is shown to the user: keep it short.
+  return typeof error === 'string' && error.trim() ? error.trim().slice(0, MAX_SERVER_TEXT) : undefined;
+}
+
+/**
+ * The target a key probe should translate into: one the instance really offers from English, with
+ * Arabic preferred. Null when the instance lists no English source, so no probe is attempted.
+ */
+export function libreProbeTarget(languagesJson: unknown): string | null {
+  if (!Array.isArray(languagesJson)) return null;
+  const en = languagesJson.find((e) => (e as { code?: unknown } | null)?.code === 'en') as
+    | { targets?: unknown }
+    | undefined;
+  const targets = Array.isArray(en?.targets) ? en.targets.filter((c): c is string => typeof c === 'string' && !!c) : [];
+  if (targets.length === 0) return null;
+  return targets.includes('ar') ? 'ar' : targets.find((c) => c !== 'en') ?? null;
 }
 
 /** Every target code an instance can translate into, from its GET /languages answer. */

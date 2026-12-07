@@ -17,6 +17,7 @@ import {
   DEFAULT_LIBRE_INSTANCE,
   LibreHttpError,
   libreHttpError,
+  libreProbeTarget,
   libreTarget,
   parseLibreLanguages,
   parseLibreSettings,
@@ -381,7 +382,8 @@ export async function directCallProviderWithKey(
  */
 export async function directCheckLibreInstance(
   folderId: string | undefined,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  apiKey?: string
 ): Promise<LibreInstanceInfo> {
   let base = folderId?.trim() ? folderId.trim().replace(/\/$/, '') : DEFAULT_LIBRE_INSTANCE;
   if (!base.startsWith('http://') && !base.startsWith('https://')) base = `https://${base}`;
@@ -401,6 +403,26 @@ export async function directCheckLibreInstance(
     );
   }
   const { keysEnabled, charLimit } = parseLibreSettings(settings && settings.ok ? settings.data : null);
+
+  // Neither public endpoint looks at the key, so a typo would pass. When a key was typed, one tiny
+  // translation settles it. Only a rejected key fails the check: a busy or failing instance does not.
+  const key = (apiKey || '').trim();
+  const probeTarget = libreProbeTarget(languages.data);
+  if (key && key !== 'none' && probeTarget) {
+    const probe = await abortable(
+      nativeFetch<unknown>(`${base}/translate`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        data: { q: 'Save', source: 'en', target: probeTarget, format: 'text', api_key: key },
+        timeoutMs: 12000,
+      }).catch(() => null),
+      signal
+    );
+    if (probe && !probe.ok) {
+      const err = libreHttpError(probe.status, probe.data);
+      if (err.kind === 'invalid-key') throw err;
+    }
+  }
   return { targets, keysEnabled, charLimit };
 }
 
@@ -420,7 +442,7 @@ export async function directTestProviderApiKey(
   try {
     // LibreTranslate is verified by what its instance reports, not by a test translation.
     if (providerType === 'libretranslate') {
-      const libreInstance = await directCheckLibreInstance(folderId, signal);
+      const libreInstance = await directCheckLibreInstance(folderId, signal, apiKey);
       return { success: true, matched: true, detectedType: 'libretranslate', libreInstance };
     }
 

@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
+  isPublicLibreInstance,
   libreErrorInfo,
   libreHttpError,
+  libreProbeTarget,
   libreServerText,
   libreSupportsTarget,
   libreTarget,
+  libreTextTooLong,
   parseLibreLanguages,
   parseLibreSettings,
 } from './libre';
@@ -122,5 +125,85 @@ describe('parseLibreSettings', () => {
   it('treats a missing or odd settings answer as "no key, no known limit"', () => {
     expect(parseLibreSettings(null)).toEqual({ keysEnabled: false, charLimit: -1 });
     expect(parseLibreSettings({ apiKeys: 'yes', charLimit: 'lots' })).toEqual({ keysEnabled: false, charLimit: -1 });
+  });
+});
+
+describe('libreTarget: codes the app uses that LibreTranslate spells differently', () => {
+  it('maps Norwegian to nb and the legacy Android codes to he and id', () => {
+    expect(libreTarget('no')).toBe('nb');
+    expect(libreTarget('nn')).toBe('nb');
+    expect(libreTarget('iw')).toBe('he');
+    expect(libreTarget('in')).toBe('id');
+    expect(libreTarget('he')).toBe('he');
+  });
+});
+
+describe('libreErrorInfo: a rejected key', () => {
+  it('reads "Invalid API key" as a key problem even on a 400', () => {
+    const { kind } = libreErrorInfo(400, 'Invalid API key');
+    expect(kind).toBe('invalid-key');
+  });
+
+  it('still reads an unsupported language on a 400 as that', () => {
+    expect(libreErrorInfo(400, 'ar is not supported').kind).toBe('unsupported-language');
+  });
+});
+
+describe('libreServerText: text from a server we do not control', () => {
+  it('keeps it short', () => {
+    const text = libreServerText({ error: 'x'.repeat(5000) });
+    expect(text).toHaveLength(200);
+  });
+});
+
+describe('libreProbeTarget', () => {
+  const list = (targets: string[]) => [{ code: 'en', name: 'English', targets }];
+
+  it('prefers Arabic when English can be translated into it', () => {
+    expect(libreProbeTarget(list(['fr', 'ar', 'en']))).toBe('ar');
+  });
+
+  it('falls back to another language the instance really offers, never English itself', () => {
+    expect(libreProbeTarget(list(['en', 'fr']))).toBe('fr');
+  });
+
+  it('gives up (no probe) when the instance has no English source or no targets', () => {
+    expect(libreProbeTarget([{ code: 'ar', targets: ['en'] }])).toBeNull();
+    expect(libreProbeTarget(list([]))).toBeNull();
+    expect(libreProbeTarget({ not: 'a list' })).toBeNull();
+  });
+});
+
+describe('isPublicLibreInstance', () => {
+  it('treats an empty URL and libretranslate.com as the public instance', () => {
+    expect(isPublicLibreInstance('')).toBe(true);
+    expect(isPublicLibreInstance(undefined)).toBe(true);
+    expect(isPublicLibreInstance('https://libretranslate.com')).toBe(true);
+    expect(isPublicLibreInstance('https://www.libretranslate.com/')).toBe(true);
+    expect(isPublicLibreInstance('libretranslate.com')).toBe(true);
+  });
+
+  it('leaves a self-hosted instance alone', () => {
+    expect(isPublicLibreInstance('https://lt.example.com')).toBe(false);
+    expect(isPublicLibreInstance('https://libretranslate.com.example.org')).toBe(false);
+  });
+});
+
+describe('libreTextTooLong', () => {
+  const info = (charLimit: number) => ({ charLimit }) as never;
+
+  it('skips a text past the instance limit', () => {
+    expect(libreTextTooLong(info(10), 'x'.repeat(11))).toBe(true);
+  });
+
+  it('sends a text at or under the limit', () => {
+    expect(libreTextTooLong(info(10), 'x'.repeat(10))).toBe(false);
+    expect(libreTextTooLong(info(10), 'x')).toBe(false);
+  });
+
+  it('never blocks when the limit is unknown or unlimited', () => {
+    expect(libreTextTooLong(info(-1), 'x'.repeat(5000))).toBe(false);
+    expect(libreTextTooLong(info(0), 'x'.repeat(5000))).toBe(false);
+    expect(libreTextTooLong(undefined, 'x'.repeat(5000))).toBe(false);
   });
 });

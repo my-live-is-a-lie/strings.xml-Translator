@@ -88,6 +88,45 @@ describe('directCheckLibreInstance', () => {
   });
 });
 
+describe('directCheckLibreInstance: a typed key', () => {
+  const ROUTES = {
+    '/languages': json(200, LANGUAGES),
+    '/frontend/settings': json(200, { apiKeys: true, charLimit: 2000 }),
+  };
+
+  it('sends one tiny translation with the key, into a language the instance offers', async () => {
+    const fn = stubRoutes({ ...ROUTES, '/translate': json(200, { translatedText: 'حفظ' }) });
+
+    await directCheckLibreInstance('https://libre.example.com', undefined, 'good-key');
+
+    expect(requested(fn).filter((p) => p === '/translate')).toHaveLength(1);
+    expect(bodyOf(fn, '/translate')).toMatchObject({ q: 'Save', source: 'en', target: 'ar', api_key: 'good-key' });
+  });
+
+  it('fails the check when the instance rejects the key, whatever status it uses', async () => {
+    stubRoutes({ ...ROUTES, '/translate': json(400, { error: 'Invalid API key' }) });
+    await expect(directCheckLibreInstance('https://libre.example.com', undefined, 'typo')).rejects.toMatchObject({
+      kind: 'invalid-key',
+    });
+  });
+
+  it('does not fail the check because the instance is busy or down', async () => {
+    stubRoutes({ ...ROUTES, '/translate': json(429, { error: 'Slowdown: 30 per minute' }) });
+    await expect(directCheckLibreInstance('https://libre.example.com', undefined, 'key')).resolves.toMatchObject({
+      keysEnabled: true,
+    });
+    stubRoutes({ ...ROUTES, '/translate': json(500, { error: 'boom' }) });
+    await expect(directCheckLibreInstance('https://libre.example.com', undefined, 'key')).resolves.toBeTruthy();
+  });
+
+  it('sends no translation when no key was typed, or the key is "none"', async () => {
+    const fn = stubRoutes({ ...ROUTES });
+    await directCheckLibreInstance('https://libre.example.com', undefined, '');
+    await directCheckLibreInstance('https://libre.example.com', undefined, 'none');
+    expect(requested(fn)).not.toContain('/translate');
+  });
+});
+
 describe('directTestProviderApiKey: LibreTranslate', () => {
   it('verifies an instance without spending a translation, and reports its languages', async () => {
     const fn = stubRoutes({
