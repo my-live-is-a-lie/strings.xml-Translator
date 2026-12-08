@@ -23,6 +23,16 @@ type OverlayRect = { top: number; left: number; width: number; height: number };
 const OVERLAY_MS = 320;
 const OVERLAY_EASE = 'cubic-bezier(0.22, 0.72, 0.2, 1)';
 const OVERLAY_MIN_HEIGHT = 150;
+// The gutter and the bottom controls move as part of the same motion. The gutter keeps the panel's
+// full timing so the code slides back in step with the shrinking panel; the controls leave faster
+// than the panel, so they are gone before the code reaches them.
+const STRIP_MS = 200;
+const STRIP_IN_DELAY = 80;
+// Collapsing by drag: a short deliberate pull or a quick flick lets go, anything smaller springs
+// back. The dead zone is what still counts as a plain press on the handle.
+const DRAG_DEAD_ZONE = 6;      // px of movement that still counts as a press
+const COLLAPSE_DISTANCE = 0.2; // share of the panel's height that collapses on release
+const COLLAPSE_FLICK = 0.5;    // px per ms upward that collapses on release
 
 interface ExportModalProps {
   isOpen: boolean;
@@ -143,8 +153,18 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   const [iconExpanded, setIconExpanded] = useState(false);
   const [backdropShown, setBackdropShown] = useState(false);
   const [expandedScrolling, setExpandedScrolling] = useState(false);
+  const gutterRef = useRef<HTMLPreElement>(null);
+  const [gutterW, setGutterW] = useState(0);
+  const [gutterShown, setGutterShown] = useState(false);
+  const [controlsShown, setControlsShown] = useState(false);
   const collapsePending = useRef(false);
-  const dragRef = useRef<{ startY: number; startHeight: number; height: number; moved: boolean } | null>(null);
+  const dragRef = useRef<{
+    startY: number;
+    startHeight: number;
+    height: number;
+    moved: boolean;
+    samples: { t: number; y: number }[];
+  } | null>(null);
   // The user's motion preference, kept live so switching it takes effect without a reload.
   const [reduceMotion, setReduceMotion] = useState(
     typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -190,6 +210,8 @@ export const ExportModal: React.FC<ExportModalProps> = ({
     setOverlayAnimating(false);
     setIconExpanded(false);
     setBackdropShown(false);
+    setGutterShown(false);
+    setControlsShown(false);
     setOverlayOpen(true);
   };
 
@@ -203,6 +225,8 @@ export const ExportModal: React.FC<ExportModalProps> = ({
     }
     setIconExpanded(false);
     setBackdropShown(false);
+    setGutterShown(false);
+    setControlsShown(false);
     if (reduceMotion) {
       setOverlayOpen(false);
       setOverlayRect(null);
@@ -222,16 +246,23 @@ export const ExportModal: React.FC<ExportModalProps> = ({
     if (overlayPanelRef.current && previewRef.current) {
       overlayPanelRef.current.scrollTop = previewRef.current.scrollTop;
     }
+    // The gutter's own width, measured while it is still clipped to nothing, gives the animation
+    // its end value whatever the line count.
+    if (gutterRef.current) setGutterW(gutterRef.current.getBoundingClientRect().width);
     if (reduceMotion) {
       setOverlayRect(m.expanded);
       setIconExpanded(true);
       setBackdropShown(true);
+      setGutterShown(true);
+      setControlsShown(true);
       return;
     }
     const frame = window.requestAnimationFrame(() => {
       setOverlayAnimating(true);
       setIconExpanded(true);
       setBackdropShown(true);
+      setGutterShown(true);
+      setControlsShown(true);
       setOverlayRect(m.expanded);
     });
     return () => window.cancelAnimationFrame(frame);
@@ -271,6 +302,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
       startHeight: overlayRect.height,
       height: overlayRect.height,
       moved: false,
+      samples: [{ t: e.timeStamp, y: e.clientY }],
     };
     setOverlayAnimating(false);
   };
@@ -279,7 +311,11 @@ export const ExportModal: React.FC<ExportModalProps> = ({
     const drag = dragRef.current;
     if (!drag) return;
     const raised = drag.startY - e.clientY;
-    if (Math.abs(raised) > 3) drag.moved = true;
+    if (Math.abs(raised) > DRAG_DEAD_ZONE) drag.moved = true;
+    // Only the last 120ms matter for the flick, so a slow start does not count against it.
+    drag.samples.push({ t: e.timeStamp, y: e.clientY });
+    const cutoff = e.timeStamp - 120;
+    while (drag.samples.length > 2 && drag.samples[0].t < cutoff) drag.samples.shift();
     const height = Math.min(drag.startHeight, Math.max(OVERLAY_MIN_HEIGHT, drag.startHeight - raised));
     drag.height = height;
     setOverlayRect((r) => (r ? { ...r, height } : r));
@@ -290,7 +326,13 @@ export const ExportModal: React.FC<ExportModalProps> = ({
     dragRef.current = null;
     if (!drag) return;
     if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
-    if (!drag.moved || drag.height < drag.startHeight * 0.72) {
+    const first = drag.samples[0];
+    const last = drag.samples[drag.samples.length - 1];
+    const dt = last.t - first.t;
+    const velocity = dt > 0 ? (first.y - last.y) / dt : 0; // px per ms upward
+    const pulled = drag.height <= drag.startHeight * (1 - COLLAPSE_DISTANCE);
+    const flicked = velocity >= COLLAPSE_FLICK;
+    if (!drag.moved || pulled || flicked) {
       closeOverlay();
       return;
     }
@@ -787,20 +829,42 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                 role="region"
                 aria-label={t('xml_preview')}
                 onScroll={handleExpandedScroll}
-                className={`xml-preview flex-1 min-h-0 overflow-x-hidden overflow-y-auto p-4 pb-2 font-mono text-[11px] leading-relaxed select-all${expandedScrolling ? ' is-scrolling' : ''}`}
+                className={`xml-preview flex-1 min-h-0 overflow-x-auto overflow-y-auto p-4 pb-2 font-mono text-[11px] leading-relaxed select-all${expandedScrolling ? ' is-scrolling' : ''}`}
               >
-                <div className="flex items-start" dir="ltr">
-                  <pre
-                    aria-hidden="true"
-                    className="preview-gutter sticky left-0 shrink-0 select-none whitespace-pre pe-3 text-left"
+                <div className="flex w-max items-start" dir="ltr">
+                  <div
+                    className="preview-gutter-wrap sticky left-0 shrink-0 select-none overflow-hidden"
+                    style={{
+                      width: gutterShown ? gutterW : 0,
+                      opacity: gutterShown ? 1 : 0,
+                      transition: overlayAnimating
+                        ? `width ${OVERLAY_MS}ms ${OVERLAY_EASE}, opacity ${OVERLAY_MS}ms ${OVERLAY_EASE}`
+                        : 'none',
+                    }}
                   >
-                    {previewLineNumbers}
-                  </pre>
+                    <pre
+                      ref={gutterRef}
+                      aria-hidden="true"
+                      className="preview-gutter w-max whitespace-pre pe-3 text-left"
+                    >
+                      {previewLineNumbers}
+                    </pre>
+                  </div>
                   <pre className="whitespace-pre"><HighlightedXml xml={generatedXml} /></pre>
                 </div>
               </div>
 
-              <div dir="ltr" className="relative flex h-8 shrink-0 items-center px-2">
+              <div
+                dir="ltr"
+                className="relative flex h-8 shrink-0 items-center px-2"
+                style={{
+                  opacity: controlsShown ? 1 : 0,
+                  transform: controlsShown ? 'translateY(0)' : 'translateY(8px)',
+                  transition: overlayAnimating
+                    ? `opacity ${STRIP_MS}ms ${OVERLAY_EASE} ${controlsShown ? STRIP_IN_DELAY : 0}ms, transform ${STRIP_MS}ms ${OVERLAY_EASE} ${controlsShown ? STRIP_IN_DELAY : 0}ms`
+                    : 'none',
+                }}
+              >
                 <div className="flex items-center">
                 <button
                   type="button"
