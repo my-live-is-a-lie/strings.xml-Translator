@@ -1,6 +1,6 @@
 import { sourceLangLabel } from '../shared/sourceLang';
 import React, { useState, useMemo, useRef, useEffect, useLayoutEffect } from 'react';
-import { X, Download, Share2, Copy, Check, Sliders, Filter, ShieldAlert, ChevronDown, ChevronUp, Maximize2, Minimize2 } from 'lucide-react';
+import { X, Download, Share2, Copy, Check, Sliders, Filter, ShieldAlert, TriangleAlert, ChevronDown, ChevronUp, Maximize2, Minimize2 } from 'lucide-react';
 import { useDialog } from '../utils/editor/useDialog';
 import { FilterStatus, SourceFilter, TranslationProject } from '../types';
 import { copyTextToClipboard } from '../utils/storage/storage';
@@ -98,6 +98,11 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   // 'documents' = in the device Documents folder, 'download' = a browser download; the share sheet is its own feedback
   const [saveState, setSaveState] = useState<'idle' | 'working' | 'documents' | 'download' | 'error' | 'share-error'>('idle');
   const [allowBroken, setAllowBroken] = useState(false);
+  // Expanded preview: error navigation. Off, the two arrows jump to the start and the end of the
+  // preview. On, they step through the file's errors in document order and the counter shows where
+  // the preview is standing.
+  const [errorNav, setErrorNav] = useState(false);
+  const [errorPos, setErrorPos] = useState(0);
   const blockingIssues = useMemo(
     () =>
       analyzeProjectQa(itemsToExport, project.targetLang).allIssues.filter(
@@ -111,6 +116,22 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   const generatedXml = useMemo(() => {
     return generateAndroidXml(itemsToExport, options, project);
   }, [itemsToExport, options, project]);
+
+  // Every problem the QA pass reports for the strings this preview shows, resolved to the line of
+  // the generated XML that declares it, in document order. Display only: nothing here touches the
+  // XML that gets copied or saved.
+  const previewIssues = useMemo(() => {
+    const issues = analyzeProjectQa(itemsToExport, project.targetLang).allIssues;
+    if (issues.length === 0) return [] as { id: string; line: number }[];
+    const lines = generatedXml.split('\n');
+    const out: { id: string; line: number }[] = [];
+    for (const iss of issues) {
+      const needle = `name="${iss.itemName}"`;
+      const line = lines.findIndex((l) => l.includes(needle));
+      if (line >= 0) out.push({ id: iss.id, line });
+    }
+    return out.sort((a, b) => a.line - b.line);
+  }, [itemsToExport, project.targetLang, generatedXml]);
 
   const previewRef = useRef<HTMLDivElement>(null);
   const [previewAtEnd, setPreviewAtEnd] = useState(false);
@@ -227,6 +248,9 @@ export const ExportModal: React.FC<ExportModalProps> = ({
     if (!overlayOpen || collapsePending.current) return;
     const m = measurePreview();
     if (!m) return;
+    // Error navigation belongs to the expanded panel only.
+    setErrorNav(false);
+    setErrorPos(0);
     // The list stays exactly where it was; the preview card keeps the code position it had before
     // the layer opened, so the hand-off shows the same lines at the same size.
     setIconExpanded(false);
@@ -383,6 +407,40 @@ export const ExportModal: React.FC<ExportModalProps> = ({
     const el = overlayPanelRef.current;
     if (!el) return;
     el.scrollTo({ top: where === 'start' ? 0 : el.scrollHeight, behavior: reduceMotion ? 'auto' : 'smooth' });
+  };
+
+  // Bring one preview line to the middle of the panel. Only the vertical position moves: the
+  // horizontal scroll is read and written back untouched, so stepping through errors never shifts
+  // the code sideways under the reader.
+  const scrollToPreviewLine = (line: number) => {
+    const sc = overlayPanelRef.current;
+    const gutter = gutterRef.current;
+    if (!sc || !gutter) return;
+    const lineCount = generatedXml.split('\n').length;
+    const lineH = gutter.scrollHeight / Math.max(1, lineCount);
+    const firstLineTop = gutter.getBoundingClientRect().top - sc.getBoundingClientRect().top + sc.scrollTop;
+    const left = sc.scrollLeft;
+    const target = firstLineTop + line * lineH - Math.max(0, (sc.clientHeight - lineH) / 2);
+    sc.scrollTop = Math.max(0, Math.min(sc.scrollHeight - sc.clientHeight, target));
+    sc.scrollLeft = left;
+  };
+
+  const toggleErrorNav = () => {
+    if (errorNav) {
+      setErrorNav(false);
+      return;
+    }
+    if (previewIssues.length === 0) return;
+    setErrorNav(true);
+    setErrorPos(0);
+    scrollToPreviewLine(previewIssues[0].line);
+  };
+
+  const stepError = (dir: 1 | -1) => {
+    if (previewIssues.length === 0) return;
+    const next = Math.max(0, Math.min(previewIssues.length - 1, errorPos + dir));
+    setErrorPos(next);
+    scrollToPreviewLine(previewIssues[next].line);
   };
 
   // The expanded panel keeps the preview's own habit: the thumb only shows while it is scrolling.
@@ -886,7 +944,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
 
               <div
                 dir="ltr"
-                className="relative flex h-8 shrink-0 items-center px-2"
+                className="relative flex h-8 shrink-0 items-center justify-between px-2"
                 style={{
                   opacity: controlsShown ? 1 : 0,
                   transform: controlsShown ? 'translateY(0)' : 'translateY(8px)',
@@ -895,13 +953,13 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                     : 'none',
                 }}
               >
-                <div className="flex items-center">
+                <div className="flex items-center gap-1.5">
                 <button
                   type="button"
                   id="export-preview-top"
-                  onClick={() => scrollExpandedTo('start')}
-                  aria-label={t('scroll_preview_to_start')}
-                  title={t('scroll_preview_to_start')}
+                  onClick={() => (errorNav ? stepError(-1) : scrollExpandedTo('start'))}
+                  aria-label={t(errorNav ? 'go_to_previous_error' : 'scroll_preview_to_start')}
+                  title={t(errorNav ? 'go_to_previous_error' : 'scroll_preview_to_start')}
                   className="inline-flex h-8 w-8 items-center justify-center rounded-full text-slate-500 transition hover:bg-slate-200/60 dark:text-slate-300 dark:hover:bg-white/10 cursor-pointer"
                 >
                   <ChevronUp className="h-3.5 w-3.5" />
@@ -909,13 +967,21 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                 <button
                   type="button"
                   id="export-preview-bottom"
-                  onClick={() => scrollExpandedTo('end')}
-                  aria-label={t('scroll_preview_to_end')}
-                  title={t('scroll_preview_to_end')}
+                  onClick={() => (errorNav ? stepError(1) : scrollExpandedTo('end'))}
+                  aria-label={t(errorNav ? 'go_to_next_error' : 'scroll_preview_to_end')}
+                  title={t(errorNav ? 'go_to_next_error' : 'scroll_preview_to_end')}
                   className="inline-flex h-8 w-8 items-center justify-center rounded-full text-slate-500 transition hover:bg-slate-200/60 dark:text-slate-300 dark:hover:bg-white/10 cursor-pointer"
                 >
                   <ChevronDown className="h-3.5 w-3.5" />
                 </button>
+                {errorNav && previewIssues.length > 0 && (
+                  <span
+                    id="export-preview-error-pos"
+                    className="ms-1 text-[10px] font-medium tabular-nums text-slate-500 dark:text-slate-200"
+                  >
+                    {errorPos + 1}/{previewIssues.length}
+                  </span>
+                )}
               </div>
               <button
                 type="button"
@@ -930,6 +996,33 @@ export const ExportModal: React.FC<ExportModalProps> = ({
               >
                 <span className="h-1 w-[22px] rounded-full bg-slate-400 dark:bg-white" />
               </button>
+              {previewIssues.length > 0 && (
+                <div className="flex items-center gap-2">
+                  <span
+                    id="export-preview-error-count"
+                    className="text-[10px] font-medium tabular-nums text-slate-500 dark:text-slate-200"
+                  >
+                    {previewIssues.length}
+                  </span>
+                  <button
+                    type="button"
+                    id="export-preview-errors-btn"
+                    aria-pressed={errorNav}
+                    aria-label={t('preview_errors')}
+                    title={t('preview_errors')}
+                    onClick={toggleErrorNav}
+                    className="inline-flex h-6 w-6 items-center justify-center cursor-pointer"
+                  >
+                    <span
+                      className={`inline-flex h-4 w-4 items-center justify-center rounded-[4px] border ${
+                        errorNav ? 'border-red-600/80' : 'border-transparent'
+                      }`}
+                    >
+                      <TriangleAlert className="h-3 w-3 text-red-600" aria-hidden="true" />
+                    </span>
+                  </button>
+                </div>
+              )}
               </div>
             </div>
           </div>
