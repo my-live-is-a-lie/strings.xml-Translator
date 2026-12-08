@@ -422,7 +422,9 @@ html[data-theme="black-hole"] .xml-preview {
 .preview-missing-flag {
   color: #dc2626;
   border: 1px solid rgba(220, 38, 38, 0.7);
-  background: rgba(220, 38, 38, 0.15);
+  /* Opaque: it sits over the code once the row scrolls sideways, and a see-through chip let the
+     characters behind it show through. */
+  background: #f6f8fa;
   border-radius: 4px;
   width: 13px;
   height: 13px;
@@ -434,7 +436,7 @@ html[data-theme="black-hole"] .xml-preview {
 .dark .preview-missing-flag {
   color: #f87171;
   border-color: rgba(248, 113, 113, 0.6);
-  background: rgba(248, 113, 113, 0.15);
+  background: #111318;
 }
 .preview-gutter {
   color: #6e7781;
