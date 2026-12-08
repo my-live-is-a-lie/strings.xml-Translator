@@ -897,7 +897,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
         {/* Content */}
         <div ref={bodyRef} className="relative flex-1 min-h-0 flex flex-col">
         <div className="export-content-cut-l flex-1 min-h-0 flex flex-col">
-        <div ref={listRef} inert={overlayOpen} className="export-content-cut-r px-6 pt-2 pb-2 space-y-4 flex-1 overflow-y-auto">
+        <div ref={listRef} inert={overlayOpen} className="export-content-cut-r px-6 pt-2 space-y-4 flex-1 overflow-y-auto">
           {/* Export Settings */}
           <div className="bg-slate-50/60 dark:bg-slate-800/40 p-4 rounded-2xl border border-slate-200/70 dark:border-slate-800/80 space-y-3">
             <span className="text-xs font-semibold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
@@ -1066,7 +1066,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
           </div>
 
           {/* Live XML Preview */}
-          <div className="space-y-1.5 pb-2">
+          <div className="space-y-1.5">
             <div ref={flowRowRef} className="flex items-center justify-between text-xs text-slate-600 dark:text-slate-400">
               <span data-i18n className="font-semibold text-slate-700 dark:text-slate-300">
                 {t('live_preview')}
