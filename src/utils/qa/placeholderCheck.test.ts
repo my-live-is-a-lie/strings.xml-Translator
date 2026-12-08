@@ -15,7 +15,7 @@ import {
   usesHashWithoutClauseNumber,
   validatePlaceholders,
 } from './placeholderCheck';
-import { SingleStringItem } from '../../types';
+import { ArrayStringItem, PluralStringItem, SingleStringItem } from '../../types';
 
 // A complete fixture: no `as` cast, so TypeScript checks every required field.
 function makeItem(source: string, target: string, name = 'test_string'): SingleStringItem {
@@ -1168,5 +1168,47 @@ describe('fixUnpairedQuoteMarks in stored form (literal \\n edges)', () => {
     expect(fixUnpairedQuoteMarks(broken, storedSource)).toBe(
       String.raw`\n        قال '{username}': ''مرحبًا!''\n    `
     );
+  });
+});
+
+// The QA panel, the string list, its rows and the editor show a message with nothing beside it, so
+// the message itself has to name the form it is about. Only the XML preview takes the prefix off
+// (stripSubKeyPrefix), because there the note sits under the very line it explains.
+describe('QA messages name the form they are about', () => {
+  it('leads a plural message with its quantity', () => {
+    const item: PluralStringItem = {
+      id: 'p1',
+      name: 'songs',
+      type: 'plural',
+      order: 0,
+      status: 'translated',
+      items: [
+        { quantity: 'one', source: '%d song', target: 'أغنية' },
+        { quantity: 'other', source: '%d songs', target: '%d أغنية' },
+      ],
+    };
+    const issue = getItemQaIssues(item, 'ar').find((i) => i.category === 'placeholder');
+    expect(issue?.subKey).toBe('one');
+    expect(issue?.messageEn.startsWith('[one] ')).toBe(true);
+    expect(issue?.messageAr.startsWith('[one] ')).toBe(true);
+  });
+
+  it('leads an array message with the item number', () => {
+    const item: ArrayStringItem = {
+      id: 'a1',
+      name: 'days',
+      type: 'array',
+      order: 0,
+      status: 'translated',
+      items: [{ index: 0, source: '%d day', target: 'يوم' }],
+    };
+    const issue = getItemQaIssues(item, 'ar')[0];
+    expect(issue?.subKey).toBe('#1');
+    expect(issue?.messageEn.startsWith('[#1] ')).toBe(true);
+  });
+
+  it('leaves a plain string message without a prefix', () => {
+    const issue = getItemQaIssues(makeItem('%s left', 'باقي'), 'ar')[0];
+    expect(issue?.messageEn.startsWith('[')).toBe(false);
   });
 });

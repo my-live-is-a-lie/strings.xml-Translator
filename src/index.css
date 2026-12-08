@@ -258,6 +258,308 @@
   background: rgba(140, 145, 155, 0.5);
 }
 
+/* XML preview in the export dialog: each thumb stops 8px short of both ends of its track and
+   finishes in a round cap, so neither thumb crosses the frame's rounded corners.
+   The inset cannot come from a transparent border: a padding box keeps only (radius - border)
+   of corner radius, so an 8px border on a 6px thumb flattens every end square. The caps are
+   painted instead - a half circle at each end plus a straight body - and the colour lives in a
+   variable so the at-rest and while-scrolling states stay in one place. */
+.xml-preview {
+  --xml-thumb: transparent;
+}
+.xml-preview.is-scrolling {
+  --xml-thumb: rgba(140, 145, 155, 0.3);
+}
+.xml-preview::-webkit-scrollbar-thumb {
+  background-color: transparent;
+  border: none;
+  background-repeat: no-repeat;
+}
+.xml-preview::-webkit-scrollbar-thumb:vertical {
+  background-image:
+    radial-gradient(circle 3px at 50% 11px, var(--xml-thumb) 0 3px, transparent 3px),
+    radial-gradient(circle 3px at 50% 0, var(--xml-thumb) 0 3px, transparent 3px),
+    linear-gradient(var(--xml-thumb), var(--xml-thumb));
+  background-size: 6px 11px, 6px 11px, 6px calc(100% - 22px);
+  background-position: 0 0, 0 100%, 0 11px;
+}
+.xml-preview::-webkit-scrollbar-thumb:horizontal {
+  background-image:
+    radial-gradient(circle 3px at 11px 50%, var(--xml-thumb) 0 3px, transparent 3px),
+    radial-gradient(circle 3px at 0 50%, var(--xml-thumb) 0 3px, transparent 3px),
+    linear-gradient(var(--xml-thumb), var(--xml-thumb));
+  background-size: 11px 6px, 11px 6px, calc(100% - 22px) 6px;
+  background-position: 0 0, 100% 0, 11px 0;
+}
+.xml-preview::-webkit-scrollbar-corner {
+  background: transparent;
+}
+/* Syntax colouring inside the XML preview. The day theme uses GitHub Light (+1: one step brighter
+   than the stock Primer colours), the dark themes keep GitHub Dark. Display only: the spans hold
+   the same characters the preview always rendered, so selection, copy and the exported file keep
+   the plain text. Colour is the only difference - no weight, size, style or bidi change - so glyph
+   metrics, wrapping and line breaks stay exactly where they were. */
+.xml-preview {
+  background: #f6f8fa;
+  color: #1f2328;
+  border-color: #d0d7de;
+}
+.xml-preview .xml-tok-punct {
+  color: #24292f;
+}
+.xml-preview .xml-tok-tag {
+  color: #1a7f37;
+}
+.xml-preview .xml-tok-attr {
+  color: #0969da;
+}
+.xml-preview .xml-tok-string {
+  color: #0550ae;
+}
+.xml-preview .xml-tok-comment {
+  color: #6e7781;
+}
+.xml-preview .xml-tok-decl {
+  color: #d1242f;
+}
+.dark .xml-preview {
+  background: #111318;
+  color: #e6edf3;
+  border-color: #1e293b;
+}
+html[data-theme="black-hole"] .xml-preview {
+  border-color: #171b22;
+}
+.dark .xml-preview .xml-tok-punct {
+  color: #c9d1d9;
+}
+.dark .xml-preview .xml-tok-tag {
+  color: #7ee787;
+}
+.dark .xml-preview .xml-tok-attr {
+  color: #79c0ff;
+}
+.dark .xml-preview .xml-tok-string {
+  color: #a5d6ff;
+}
+.dark .xml-preview .xml-tok-comment {
+  color: #8b949e;
+}
+.dark .xml-preview .xml-tok-decl {
+  color: #ff7b72;
+}
+/* Line numbers belong to the expanded preview only. They sit in their own gutter beside the code so
+   the code keeps its own line boxes and bidi behaviour, and they carry the comment colour, which is
+   the muted tone that still clears contrast on every theme's surface. */
+/* The preview is monospace so the XML keeps its columns, but a monospace advance puts every
+   Arabic letter on its own fixed cell, which leaves the word in separated letters. Two faces under
+   one family: Latin and punctuation keep the mono face, the Arabic ranges get a proportional face
+   that joins its letters. A range whose local font is missing falls through to the stack below. */
+@font-face {
+  font-family: 'preview-code';
+  src: local('Menlo'), local('SFMono-Regular'), local('Consolas'), local('DejaVu Sans Mono'),
+    local('Liberation Mono');
+  unicode-range: U+0000-05FF, U+1E00-1EFF, U+2000-2BFF, U+2E00-2E7F, U+FE00-FE0F, U+FFF0-FFFF;
+}
+@font-face {
+  font-family: 'preview-code';
+  src: local('Geeza Pro'), local('Noto Sans Arabic'), local('Noto Naskh Arabic'), local('Segoe UI'),
+    local('Tahoma'), local('DejaVu Sans'), local('Arial');
+  unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF;
+}
+.xml-preview.xml-preview {
+  font-family: 'preview-code', ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono',
+    monospace;
+}
+/* One number cell per preview row, sticky so the column survives horizontal scrolling. It also has
+   to sit above the row's own content: a line's explanation is a positioned element, so without a
+   level here it paints over the numbers and over the panel's padding while the code text beside it
+   slides underneath. */
+.preview-gutter-cell {
+  background: #f6f8fa;
+  /* The column fills the row's height, so its surface and the strip beside it leave no sliver of
+     the row's tint showing at the row's edge. */
+  align-self: stretch;
+  z-index: 2;
+}
+.dark .preview-gutter-cell {
+  background: #111318;
+}
+/* The same surface reaches over the panel's own padding to the left of the column, so code that
+   scrolls past the numbers is covered all the way to the panel's edge. It is a strip rather than a
+   shadow because the cell is as wide as the widest number and a shadow keeps that width: a cell
+   narrowed by the bar would leave a sliver of code showing beside it. */
+.preview-gutter-cell::before {
+  content: '';
+  position: absolute;
+  /* A pixel past the cell on each side: rows land on fractional heights, and without the overlap a
+     row's tint shows through as a hairline at the edge of the strip. The overlap is the same colour
+     as the strip, so it covers only what should never have been visible. */
+  inset-block: -1px;
+  inset-inline-end: 100%;
+  width: 16px;
+  background: inherit;
+}
+/* A row whose element is missing has nothing to underline: the tint alone has to carry it, so it
+   is strong enough to read against a plain row at a glance, and a step stronger on the current
+   row where the bar is already brighter. */
+.preview-row-missing {
+  background: rgba(220, 38, 38, 0.12);
+}
+.preview-row-missing.preview-row-current {
+  background: rgba(220, 38, 38, 0.22);
+}
+.dark .preview-row-missing {
+  background: rgba(248, 113, 113, 0.16);
+}
+.dark .preview-row-missing.preview-row-current {
+  background: rgba(248, 113, 113, 0.26);
+}
+/* An error row carries a 3px bar in the gap between its number and its code. The bar belongs to the
+   line, not to the number column: it travels with the code, so scrolling sideways takes it under
+   the sticky column instead of leaving it parked over the numbers. The current error is a step
+   brighter than the rest. */
+/* The bar's column carries the number column's own surface, so a tinted row does not show through
+   it, and turns red on a line that has a problem; the current error is a step brighter. */
+.preview-row-bar {
+  flex: 0 0 auto;
+  align-self: stretch;
+  background: #f6f8fa;
+}
+.dark .preview-row-bar {
+  background: #111318;
+}
+.preview-row-bar.is-issue {
+  background: #dc2626;
+}
+.dark .preview-row-bar.is-issue {
+  background: #ef4444;
+}
+.preview-row-bar.is-issue.is-current {
+  background: #ef4444;
+}
+.dark .preview-row-bar.is-issue.is-current {
+  background: #fb7185;
+}
+/* The collapsed preview has no number column, so the same 3px bar hangs on the row's own left
+   edge, immediately before the code, in the same red the expanded preview uses. */
+.preview-rows .preview-row-error {
+  box-shadow: -3px 0 0 0 #dc2626;
+}
+.dark .preview-rows .preview-row-error {
+  box-shadow: -3px 0 0 0 #ef4444;
+}
+/* The offending token, underlined without touching the text metrics. */
+.preview-bad-token {
+  box-shadow: inset 0 -2px 0 0 #dc2626;
+}
+.dark .preview-bad-token {
+  box-shadow: inset 0 -2px 0 0 #f87171;
+}
+/* How a search hit inside the preview is marked: a quiet wash behind the matched characters, with
+   the hit the arrows are standing on one step stronger. Painted behind the text, never in place of
+   it: the characters stay exactly what they were, so selection, copy and the exported file do not
+   change. */
+.preview-search-hit {
+  background: rgba(250, 204, 21, 0.16);
+  border-radius: 2px;
+}
+.dark .preview-search-hit {
+  background: rgba(250, 204, 21, 0.16);
+}
+.preview-search-hit.is-current {
+  background: rgba(250, 204, 21, 0.34);
+}
+.dark .preview-search-hit.is-current {
+  background: rgba(250, 204, 21, 0.34);
+}
+/* A translated value is one paragraph whose direction comes from its own first strong character,
+   so an Arabic sentence stays one sentence and does not break around the tags next to it. */
+.bidi-value {
+  unicode-bidi: plaintext;
+}
+/* A Latin or technical run inside an RTL value keeps its own direction and its logical place. */
+.bidi-iso {
+  unicode-bidi: isolate;
+  direction: ltr;
+}
+/* The explanation row: display only, never selectable, never counted. No inset of any kind, so
+   its first character sits on the same x as the first character of the line above it. */
+.preview-note {
+  color: #57606a;
+  font-size: 10px;
+  line-height: 1.35;
+  max-width: 40ch;
+  padding: 0 0 2px 0;
+  white-space: normal;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.dark .preview-note {
+  color: #8b949e;
+}
+.preview-gutter {
+  color: #6e7781;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.dark .preview-gutter {
+  color: #8b949e;
+}
+
+.xml-preview-corner {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  width: 6px;
+  height: 6px;
+  background: #dddee2;
+  pointer-events: none;
+}
+
+/* The dialog's scrolling list hides its scrollbar, and with no scrollbar to sit against, the two
+   side gutters are made equal: 27px each side of a 317px content area leaves the card its 263px
+   and centres it (24px of padding plus half of the 6px the scrollbar used to take). The corner
+   masks below carve at 27px from either edge to stay on the card's edges. The area still scrolls by
+   touch, wheel and keyboard. */
+.export-content-cut-r {
+  scrollbar-width: none;
+  padding-left: 27px;
+  padding-right: 27px;
+}
+.export-content-cut-r::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+/* The dialog content area is what clips: whatever is cut at its top or bottom edge keeps the
+   rounded corners of the boxes inside it - the options card leaving at the top, the preview
+   leaving at the bottom - so a cut edge never reads as a straight saw-off. Each corner is its
+   own mask layer, placed on the content's edges: the scroller hides its scrollbar and pads 27px
+   each side, which is why the corners start 27px from either edge. The layers combine with exclude
+   (xor) rather than subtract: the corner slivers never overlap, and Chrome only applies one
+   subtract layer per element, while xor applies every layer. */
+.export-content-cut-l,
+.export-content-cut-r {
+  --cut-r: 16px;
+  mask-image:
+    linear-gradient(#000 0 0),
+    radial-gradient(circle at 100% 0%, transparent calc(var(--cut-r) - 0.5px), #000 var(--cut-r)),
+    radial-gradient(circle at 0% 0%, transparent calc(var(--cut-r) - 0.5px), #000 var(--cut-r)),
+    radial-gradient(circle at 100% 100%, transparent calc(var(--cut-r) - 0.5px), #000 var(--cut-r)),
+    radial-gradient(circle at 0% 100%, transparent calc(var(--cut-r) - 0.5px), #000 var(--cut-r));
+  mask-size:
+    100% 100%,
+    var(--cut-r) var(--cut-r),
+    var(--cut-r) var(--cut-r),
+    var(--cut-r) var(--cut-r),
+    var(--cut-r) var(--cut-r);
+  mask-position: 0 0, 27px 100%, calc(100% - 27px) 100%, 27px 0, calc(100% - 27px) 0;
+  mask-repeat: no-repeat;
+  mask-composite: exclude;
+}
+
 /* Bind App Accent Classes to Dynamic Theme Tokens */
 .bg-\[\#1EB996\],
 .dark .dark\:bg-\[\#1EB996\],
