@@ -64,6 +64,9 @@ function resolveIssueLine(
 const OVERLAY_MS = 320;
 const OVERLAY_EASE = 'cubic-bezier(0.22, 0.72, 0.2, 1)';
 const OVERLAY_MIN_HEIGHT = 150;
+// The line numbers keep the panel's own left margin, and the code follows the digits straight after
+// them: the cell is exactly as wide as the widest number plus the 4px the bar needs.
+const GUTTER_INSET = 16;
 // The gutter and the bottom controls move as part of the same motion. The gutter keeps the panel's
 // full timing so the code slides back in step with the shrinking panel; the controls leave faster
 // than the panel, so they are gone before the code reaches them.
@@ -1133,12 +1136,13 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                 role="region"
                 aria-label={t('xml_preview')}
                 onScroll={handleExpandedScroll}
+                style={{ paddingLeft: GUTTER_INSET }}
                 className={`xml-preview flex-1 min-h-0 overflow-x-auto overflow-y-auto p-4 pb-2 font-mono text-[11px] leading-relaxed select-all${expandedScrolling ? ' is-scrolling' : ''}`}
               >
                 <div className="w-max" dir="ltr">
                   {/* Measured, never seen: gives the number column its exact width. */}
                   <div aria-hidden="true" className="pointer-events-none invisible h-0 w-0 overflow-hidden">
-                    <pre ref={gutterRef} className="preview-gutter w-max whitespace-pre pe-3 text-left">
+                    <pre ref={gutterRef} className="preview-gutter w-max whitespace-pre pe-1 text-left">
                       {previewLineNumbers}
                     </pre>
                   </div>
@@ -1159,7 +1163,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                         >
                           <span
                             aria-hidden="true"
-                            className="preview-gutter-cell preview-gutter sticky left-0 shrink-0 select-none whitespace-pre pe-3 text-left"
+                            className="preview-gutter-cell preview-gutter sticky left-0 shrink-0 select-none whitespace-pre pe-1 text-left"
                             style={gutterStyle}
                           >
                             {row.index + 1}
