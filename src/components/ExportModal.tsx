@@ -955,6 +955,24 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                 {t('live_preview')}
               </span>
               <div className="flex items-center gap-2">
+              {/* The count and the red triangle the expanded preview shows, so the two states read as
+                  one thing. They sit in this row rather than over the code: the row is already 16px
+                  tall, so the collapsed panel keeps its height and the code keeps its place. */}
+              {previewIssues.length > 0 && (
+                <span
+                  id="export-preview-error-badge"
+                  title={t('preview_errors')}
+                  aria-label={`${previewIssues.length} ${t('preview_errors')}`}
+                  className="inline-flex items-center gap-2"
+                >
+                  <span className="text-[10px] font-medium tabular-nums text-slate-500 dark:text-slate-200">
+                    {previewIssues.length}
+                  </span>
+                  <span className="inline-flex h-4 w-4 items-center justify-center rounded-[4px] border border-transparent">
+                    <TriangleAlert className="h-3 w-3 text-red-600" aria-hidden="true" />
+                  </span>
+                </span>
+              )}
               <button
                 type="button"
                 id="export-preview-expand-btn"
