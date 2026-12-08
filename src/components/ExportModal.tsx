@@ -90,6 +90,24 @@ interface ExportModalProps {
   appLang?: 'ar' | 'en';
 }
 
+// The x offset of the first character that shows ink inside a code cell: an explanation starts
+// where its line's code starts, not where the row's box starts.
+const firstInkOffset = (cell: HTMLElement): number | null => {
+  const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
+  let next: Node | null;
+  while ((next = walker.nextNode())) {
+    const text = next.nodeValue ?? '';
+    const at = text.search(/\S/);
+    if (at < 0) continue;
+    const range = document.createRange();
+    range.setStart(next, at);
+    range.setEnd(next, at + 1);
+    const left = range.getBoundingClientRect().left - cell.getBoundingClientRect().left;
+    return Math.round(left * 100) / 100;
+  }
+  return null;
+};
+
 export const ExportModal: React.FC<ExportModalProps> = ({
   isOpen,
   onClose,
@@ -353,6 +371,8 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   // explanation row is indented by its own line's amount, so its text begins on the same x as the
   // line it explains, including an item nested deeper than the file's usual indent.
   const [noteBoxes, setNoteBoxes] = useState<Record<number, { indent: number; width: number }>>({});
+  // Same measurement for the squeezed panel, which has no number column of its own.
+  const [collapsedNoteBoxes, setCollapsedNoteBoxes] = useState<Record<number, { indent: number; width: number }>>({});
   const [gutterShown, setGutterShown] = useState(false);
   const [controlsShown, setControlsShown] = useState(false);
   const collapsePending = useRef(false);
@@ -581,21 +601,6 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   useLayoutEffect(() => {
     const sc = overlayPanelRef.current;
     if (!sc) return;
-    const firstInkOffset = (cell: HTMLElement): number | null => {
-      const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
-      let next: Node | null;
-      while ((next = walker.nextNode())) {
-        const text = next.nodeValue ?? '';
-        const at = text.search(/\S/);
-        if (at < 0) continue;
-        const range = document.createRange();
-        range.setStart(next, at);
-        range.setEnd(next, at + 1);
-        const left = range.getBoundingClientRect().left - cell.getBoundingClientRect().left;
-        return Math.round(left * 100) / 100;
-      }
-      return null;
-    };
     // An explanation is read in place, so it wraps inside the panel's visible width instead of
     // running past the right edge the way a long code line does: the code can be scrolled, a note
     // that starts off-screen cannot be read where it is.
@@ -620,6 +625,31 @@ export const ExportModal: React.FC<ExportModalProps> = ({
     }
     setNoteBoxes(boxes);
   }, [previewRows, overlayOpen, gutterW, gutterShown]);
+
+  // The squeezed panel explains a marked line the same way: the note starts on the first ink of its
+  // line and wraps inside the panel's visible width. It is measured here because this panel has no
+  // number column to borrow the offset from.
+  useLayoutEffect(() => {
+    const p = previewRef.current;
+    if (!p) return;
+    const boxes: Record<number, { indent: number; width: number }> = {};
+    const edge = p.getBoundingClientRect().right - 16;
+    for (const row of p.querySelectorAll<HTMLElement>('[data-collapsed-line]')) {
+      const noteRow = row.nextElementSibling;
+      if (!noteRow || !noteRow.hasAttribute('data-collapsed-note')) continue;
+      const cell = row.firstElementChild as HTMLElement | null;
+      const note = noteRow.querySelector<HTMLElement>('.preview-note');
+      if (!cell || !note) continue;
+      const offset = firstInkOffset(cell);
+      if (offset === null) continue;
+      note.style.paddingLeft = `${offset}px`;
+      const left = note.getBoundingClientRect().left;
+      boxes[Number(row.dataset.collapsedLine)] = { indent: offset, width: Math.max(90, Math.round(edge - left)) };
+    }
+    setCollapsedNoteBoxes(boxes);
+    // isOpen is here because this panel is only in the document while the dialog is open: without it
+    // the measurement would run once against a panel that was not there yet and never run again.
+  }, [collapsedRows, previewIssues, overlayOpen, isOpen]);
 
   const scrollExpandedTo = (where: 'start' | 'end') => {
     const el = overlayPanelRef.current;
@@ -1006,14 +1036,33 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                     the panel keeps its height and the code keeps its place. */}
                 <div className="preview-rows w-max" dir="ltr">
                   {collapsedRows.map((row) => (
-                    <div
-                      key={row.index}
-                      data-collapsed-line={row.index}
-                      style={{ minHeight: '1.625em' }}
-                      className={`flex items-start${row.issues.length ? ' preview-row-error' : ''}${row.missing ? ' preview-row-missing' : ''}`}
-                    >
-                      <div className="whitespace-pre">{renderLineTokens(row.tokens, row.marks)}</div>
-                    </div>
+                    <React.Fragment key={row.index}>
+                      <div
+                        data-collapsed-line={row.index}
+                        style={{ minHeight: '1.625em' }}
+                        className={`flex items-start${row.issues.length ? ' preview-row-error' : ''}${row.missing ? ' preview-row-missing' : ''}`}
+                      >
+                        <div className="whitespace-pre">{renderLineTokens(row.tokens, row.marks)}</div>
+                      </div>
+                      {row.note && (
+                        <div data-collapsed-note="1" className="flex items-start">
+                          <div
+                            className="preview-note relative"
+                            style={{
+                              paddingLeft: collapsedNoteBoxes[row.index]?.indent ?? 0,
+                              maxWidth: collapsedNoteBoxes[row.index]?.width,
+                            }}
+                          >
+                            <TriangleAlert
+                              aria-hidden="true"
+                              className="pointer-events-none absolute h-2.5 w-2.5 text-amber-500"
+                              style={{ left: (collapsedNoteBoxes[row.index]?.indent ?? 0) - 12, top: 1.75 }}
+                            />
+                            <span className="bidi-value">{isolateRuns(row.note, 'note')}</span>
+                          </div>
+                        </div>
+                      )}
+                    </React.Fragment>
                   ))}
                 </div>
               </div>
