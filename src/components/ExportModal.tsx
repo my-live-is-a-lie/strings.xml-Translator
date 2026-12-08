@@ -437,8 +437,10 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   };
 
   const stepError = (dir: 1 | -1) => {
-    if (previewIssues.length === 0) return;
-    const next = Math.max(0, Math.min(previewIssues.length - 1, errorPos + dir));
+    const total = previewIssues.length;
+    if (total === 0) return;
+    // Wraps: past the last error comes the first, and before the first comes the last.
+    const next = (errorPos + dir + total) % total;
     setErrorPos(next);
     scrollToPreviewLine(previewIssues[next].line);
   };
