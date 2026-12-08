@@ -342,7 +342,7 @@ export const UI_STRINGS: Record<string, { en: string; ar: string }> = {
   "updated": { en: "Updated", ar: "معدّل" },
   "drag_to_resize_tap_to": { en: "Drag to resize, tap to swap sides", ar: "اسحب لتغيير العرض، انقر لعكس الجانبين" },
   "split_divider": { en: "Split divider", ar: "فاصل الشاشة" },
-  "search_key_or_text": { en: "Search key or text...", ar: "ابحث بالمفتاح أو النص..." },
+  "search_key_or_text": { en: "Search...", ar: "بحث..." },
   "clear_search": { en: "Clear search", ar: "مسح البحث" },
   "done_2": { en: "Done", ar: "مترجم" },
   "content_hidden": { en: "Content hidden", ar: "المحتوى مخفي" },
