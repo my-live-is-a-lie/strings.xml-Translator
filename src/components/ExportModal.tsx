@@ -1118,14 +1118,6 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                             {row.index + 1}
                           </span>
                           <div className="whitespace-pre">{renderLineTokens(row.tokens, row.marks)}</div>
-                          {row.missing && (
-                            <span
-                              aria-hidden="true"
-                              className="preview-missing-flag sticky right-1 mr-1 ml-auto shrink-0 self-center"
-                            >
-                              !
-                            </span>
-                          )}
                         </div>
                         {row.note && (
                           <div data-preview-note="1" className="flex items-start">

@@ -371,18 +371,20 @@ html[data-theme="black-hole"] .xml-preview {
   background: #111318;
   box-shadow: -16px 0 0 0 #111318;
 }
-/* A row whose element is missing has nothing to underline: it gets a tint instead. */
+/* A row whose element is missing has nothing to underline: the tint alone has to carry it, so it
+   is strong enough to read against a plain row at a glance, and a step stronger on the current
+   row where the bar is already brighter. */
 .preview-row-missing {
-  background: rgba(220, 38, 38, 0.07);
+  background: rgba(220, 38, 38, 0.12);
 }
 .preview-row-missing.preview-row-current {
-  background: rgba(220, 38, 38, 0.14);
+  background: rgba(220, 38, 38, 0.22);
 }
 .dark .preview-row-missing {
-  background: rgba(248, 113, 113, 0.1);
+  background: rgba(248, 113, 113, 0.16);
 }
 .dark .preview-row-missing.preview-row-current {
-  background: rgba(248, 113, 113, 0.18);
+  background: rgba(248, 113, 113, 0.26);
 }
 /* An error row carries the 3px bar on the gutter's right edge, drawn inside it so the numbers
    never move; the current error is a step brighter than the rest. */
@@ -429,25 +431,6 @@ html[data-theme="black-hole"] .xml-preview {
 }
 .dark .preview-note {
   color: #8b949e;
-}
-.preview-missing-flag {
-  color: #dc2626;
-  border: 1px solid rgba(220, 38, 38, 0.7);
-  /* Opaque: it sits over the code once the row scrolls sideways, and a see-through chip let the
-     characters behind it show through. */
-  background: #f6f8fa;
-  border-radius: 4px;
-  width: 13px;
-  height: 13px;
-  font-size: 9px;
-  font-weight: 700;
-  line-height: 11px;
-  text-align: center;
-}
-.dark .preview-missing-flag {
-  color: #f87171;
-  border-color: rgba(248, 113, 113, 0.6);
-  background: #111318;
 }
 .preview-gutter {
   color: #6e7781;
