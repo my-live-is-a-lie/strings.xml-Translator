@@ -1133,7 +1133,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                   </span>
                 </label>
 
-                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-[#D3E3FD]/80 text-[#041E49] dark:bg-[#0842A0]/70 dark:text-[#D3E3FD] tabular-nums">
+                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-[#D3E3FD]/80 text-[#041E49] dark:bg-[#0842A0]/70 dark:text-white tabular-nums">
                   <Filter className="w-3 h-3" />
                   <span>
                     {activeFilterLabel}: {filteredItems.length}/{totalCount}
