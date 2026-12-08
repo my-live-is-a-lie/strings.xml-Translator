@@ -481,6 +481,11 @@ export const ExportModal: React.FC<ExportModalProps> = ({
     setGutterShown(false);
     setControlsShown(false);
     setStripOpen(false);
+    // The squeezed panel takes over the same window the layer was left at, so the code does not
+    // move when the layer goes. It is behind the opaque layer here, so the change is not seen.
+    if (overlayPanelRef.current && previewRef.current) {
+      previewRef.current.scrollTop = overlayPanelRef.current.scrollTop;
+    }
     // The layer comes down with no scrollbar showing anywhere: the strip's indicator and the panel's
     // are both switched off for the length of the collapse.
     if (scrollTimer.current) {
@@ -1263,7 +1268,10 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                 role="region"
                 aria-label={t('xml_preview')}
                 onScroll={handleExpandedScroll}
-                style={{ paddingLeft: GUTTER_INSET }}
+                // No scroll anchoring here: while the layer shrinks the browser would otherwise
+                // keep the code pinned to the bottom edge and slide it up under the closing panel,
+                // so the text and the edge would move at the same time.
+                style={{ paddingLeft: GUTTER_INSET, overflowAnchor: 'none' }}
                 className={`xml-preview flex-1 min-h-0 overflow-x-auto overflow-y-auto p-4 pb-2 font-mono text-[11px] leading-relaxed select-all${expandedScrolling ? ' is-scrolling' : ''}`}
               >
                 <div className="w-max" dir="ltr">
