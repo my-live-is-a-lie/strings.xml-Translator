@@ -14,7 +14,7 @@ import {
 import { exportZipName, makeZipBlob } from '../utils/language/multiLang';
 import { saveToDevice, shareFile } from '../utils/storage/saveFile';
 import { useT, getActiveLanguage, isRtlLanguageCode } from '../i18n/i18n';
-import HighlightedXml, { isolateRuns, tokenizeXmlLines, tokenClassName, type Token as XmlToken } from './HighlightedXml';
+import { isolateRuns, tokenizeXmlLines, tokenClassName, type Token as XmlToken } from './HighlightedXml';
 
 type OverlayRect = { top: number; left: number; width: number; height: number };
 
@@ -222,6 +222,15 @@ export const ExportModal: React.FC<ExportModalProps> = ({
       return { index, tokens, issues, marks, note, missing };
     });
   }, [previewLines, previewIssues]);
+
+  // The collapsed panel shows the same rows without a trailing empty one: a file that ends with a
+  // newline would otherwise grow a blank line the panel never had before.
+  const collapsedRows = useMemo(
+    () => (previewRows.length > 1 && previewRows[previewRows.length - 1].tokens.length === 0
+      ? previewRows.slice(0, -1)
+      : previewRows),
+    [previewRows],
+  );
 
   // Colour a line's tokens, wrapping only the offending token so the underline lands on it and
   // nowhere else. A value (a text token) is laid out as one paragraph of its own direction, so an
@@ -955,24 +964,6 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                 {t('live_preview')}
               </span>
               <div className="flex items-center gap-2">
-              {/* The count and the red triangle the expanded preview shows, so the two states read as
-                  one thing. They sit in this row rather than over the code: the row is already 16px
-                  tall, so the collapsed panel keeps its height and the code keeps its place. */}
-              {previewIssues.length > 0 && (
-                <span
-                  id="export-preview-error-badge"
-                  title={t('preview_errors')}
-                  aria-label={`${previewIssues.length} ${t('preview_errors')}`}
-                  className="inline-flex items-center gap-2"
-                >
-                  <span className="text-[10px] font-medium tabular-nums text-slate-500 dark:text-slate-200">
-                    {previewIssues.length}
-                  </span>
-                  <span className="inline-flex h-4 w-4 items-center justify-center rounded-[4px] border border-transparent">
-                    <TriangleAlert className="h-3 w-3 text-red-600" aria-hidden="true" />
-                  </span>
-                </span>
-              )}
               <button
                 type="button"
                 id="export-preview-expand-btn"
@@ -1010,7 +1001,21 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                 aria-label={t('xml_preview')}
                 className={`xml-preview h-60 shrink-0 overflow-y-auto rounded-2xl border p-4 font-mono text-[11px] leading-relaxed select-all${previewScrolling ? ' is-scrolling' : ''}`}
               >
-                <pre className="whitespace-pre"><HighlightedXml xml={generatedXml} /></pre>
+                {/* One row per line, so a line that carries a problem wears the same tint and the
+                    same bar the expanded preview gives it. No numbers and no explanation rows here:
+                    the panel keeps its height and the code keeps its place. */}
+                <div className="preview-rows w-max" dir="ltr">
+                  {collapsedRows.map((row) => (
+                    <div
+                      key={row.index}
+                      data-collapsed-line={row.index}
+                      style={{ minHeight: '1.625em' }}
+                      className={`flex items-start${row.issues.length ? ' preview-row-error' : ''}${row.missing ? ' preview-row-missing' : ''}`}
+                    >
+                      <div className="whitespace-pre">{renderLineTokens(row.tokens, row.marks)}</div>
+                    </div>
+                  ))}
+                </div>
               </div>
               {previewAtEnd && <span aria-hidden="true" className="xml-preview-corner" />}
             </div>
@@ -1196,12 +1201,20 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                               style={gutterStyle}
                             />
                             <div
-                              className="preview-note"
+                              className="preview-note relative"
                               style={{
                                 paddingLeft: noteBoxes[row.index]?.indent ?? 0,
                                 maxWidth: noteBoxes[row.index]?.width,
                               }}
                             >
+                              {/* The warning mark sits in the room the explanation already leaves
+                                  before its text: it is taken out of the flow, so the note keeps its
+                                  height, its spacing above and below, and its start on the code. */}
+                              <TriangleAlert
+                                aria-hidden="true"
+                                className="pointer-events-none absolute h-2.5 w-2.5 text-amber-500"
+                                style={{ left: (noteBoxes[row.index]?.indent ?? 0) - 12, top: 1.75 }}
+                              />
                               <span className="bidi-value">{isolateRuns(row.note, 'note')}</span>
                             </div>
                           </div>

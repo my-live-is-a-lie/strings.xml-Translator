@@ -420,6 +420,14 @@ html[data-theme="black-hole"] .xml-preview {
 .dark .preview-row-current .preview-gutter-cell {
   box-shadow: -16px 0 0 0 #111318, inset -3px 0 0 0 #fb7185;
 }
+/* The collapsed preview has no number column, so the same 3px bar hangs on the row's own left
+   edge, immediately before the code, in the same red the expanded preview uses. */
+.preview-rows .preview-row-error {
+  box-shadow: -3px 0 0 0 #dc2626;
+}
+.dark .preview-rows .preview-row-error {
+  box-shadow: -3px 0 0 0 #ef4444;
+}
 /* The offending token, underlined without touching the text metrics. */
 .preview-bad-token {
   box-shadow: inset 0 -2px 0 0 #dc2626;
