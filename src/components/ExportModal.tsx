@@ -14,16 +14,11 @@ import {
 import { exportZipName, makeZipBlob } from '../utils/language/multiLang';
 import { saveToDevice, shareFile } from '../utils/storage/saveFile';
 import { useT, getActiveLanguage, isRtlLanguageCode } from '../i18n/i18n';
-import HighlightedXml, { tokenizeXmlLines, tokenClassName, type Token as XmlToken } from './HighlightedXml';
+import HighlightedXml, { isolateRuns, tokenizeXmlLines, tokenClassName, type Token as XmlToken } from './HighlightedXml';
 
 type OverlayRect = { top: number; left: number; width: number; height: number };
 
 // One problem, resolved onto the line of the preview it belongs to. Display only.
-// Latin and technical runs inside a translated value: placeholders, Latin words and entities.
-// Each one is isolated so the bidi algorithm cannot move it out of its logical place in an
-// Arabic line.
-const TECH_RUN = '%(?:\\d+\\$)?[-+ 0-9.]*[bcdefgopsx]|[A-Za-z][A-Za-z0-9_.:-]*|&(?:#\\d+|#x[0-9a-fA-F]+|[A-Za-z]+);';
-
 type PreviewIssue = {
   id: string;
   line: number;
@@ -193,36 +188,14 @@ export const ExportModal: React.FC<ExportModalProps> = ({
     });
   }, [previewLines, previewIssues]);
 
-  // Wrap the technical runs of one piece of text in their own isolated LTR boxes. Display only:
-  // every branch returns the characters it was given, in the order it was given them.
-  const isolateRuns = (text: string, keyPrefix: string) => {
-    const nodes: React.ReactNode[] = [];
-    const re = new RegExp(TECH_RUN, 'g');
-    let last = 0;
-    let match: RegExpExecArray | null;
-    while ((match = re.exec(text)) !== null) {
-      if (match.index > last) {
-        nodes.push(<React.Fragment key={`${keyPrefix}-t${match.index}`}>{text.slice(last, match.index)}</React.Fragment>);
-      }
-      nodes.push(
-        <span key={`${keyPrefix}-i${match.index}`} className="bidi-iso">
-          {match[0]}
-        </span>
-      );
-      last = match.index + match[0].length;
-    }
-    if (last < text.length) {
-      nodes.push(<React.Fragment key={`${keyPrefix}-t${last}`}>{text.slice(last)}</React.Fragment>);
-    }
-    return nodes;
-  };
-
   // Colour a line's tokens, wrapping only the offending token so the underline lands on it and
-  // nowhere else. Every branch returns the same characters the tokenizer produced.
+  // nowhere else. A value (a text token) is laid out as one paragraph of its own direction, so an
+  // Arabic value reads as one sentence and the technical runs inside it keep their logical places;
+  // the tags and attributes around it stay isolated LTR. Every branch returns the characters the
+  // tokenizer produced, in the order it produced them.
   const renderLineTokens = (tokens: XmlToken[], marks: string[]) => {
-    const out: React.ReactNode[] = [];
-    tokens.forEach((token, ti) => {
-      let parts: { text: string; bad: boolean }[] = [{ text: token.value, bad: false }];
+    const splitByMarks = (value: string) => {
+      let parts: { text: string; bad: boolean }[] = [{ text: value, bad: false }];
       for (const mark of marks) {
         const next: { text: string; bad: boolean }[] = [];
         for (const part of parts) {
@@ -242,20 +215,39 @@ export const ExportModal: React.FC<ExportModalProps> = ({
         }
         parts = next;
       }
+      return parts;
+    };
+
+    const out: React.ReactNode[] = [];
+    tokens.forEach((token, ti) => {
+      const parts = splitByMarks(token.value);
+      if (token.type === 'text') {
+        // One wrapper for the whole value: it is what keeps the sentence in one piece.
+        out.push(
+          <span key={ti} className="bidi-value">
+            {parts.map((part, pi) =>
+              part.bad ? (
+                <span key={`b${pi}`} className="preview-bad-token">
+                  {isolateRuns(part.text, `${ti}-${pi}`)}
+                </span>
+              ) : (
+                <React.Fragment key={`p${pi}`}>{isolateRuns(part.text, `${ti}-${pi}`)}</React.Fragment>
+              )
+            )}
+          </span>
+        );
+        return;
+      }
       const cls = tokenClassName(token.type);
-      // Tag, attribute and punctuation tokens are Latin by nature: isolating each of them keeps a
-      // neutral character such as ">" from drifting to the far end of the neighbouring Arabic run.
-      const base = token.type === 'text' ? (cls ?? '') : `${cls ?? ''} bidi-iso`.trim();
+      const base = `${cls ?? ''} bidi-iso`.trim();
       parts.forEach((part, pi) => {
         if (!part.text) return;
         if (part.bad) {
           out.push(
-            <span key={`${ti}-${pi}`} className={`${base} preview-bad-token`.trim()}>
-              {isolateRuns(part.text, `${ti}-${pi}`)}
+            <span key={`${ti}-${pi}`} className={`${base} preview-bad-token`}>
+              {part.text}
             </span>
           );
-        } else if (token.type === 'text') {
-          out.push(<React.Fragment key={`${ti}-${pi}`}>{isolateRuns(part.text, `${ti}-${pi}`)}</React.Fragment>);
         } else {
           out.push(
             <span key={`${ti}-${pi}`} className={base}>
@@ -1143,7 +1135,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                               style={gutterStyle}
                             />
                             <div className="preview-note" style={{ paddingLeft: noteIndent }}>
-                              {isolateRuns(row.note, 'note')}
+                              <span className="bidi-value">{isolateRuns(row.note, 'note')}</span>
                             </div>
                           </div>
                         )}

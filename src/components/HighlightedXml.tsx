@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { Fragment, useMemo, type ReactNode } from 'react';
 
 /**
  * Display-only syntax colouring for the XML preview.
@@ -155,15 +155,47 @@ export function tokenizeXmlLines(xml: string): Token[][] {
 
 export const tokenClassName = (type: TokenType): string | null => CLASS[type];
 
+// Latin and technical runs inside a translated value: placeholders, Latin words and entities.
+// Each one is isolated so the bidi algorithm cannot move it out of its logical place in an
+// Arabic line. Display only: every branch returns the characters it was given, in order.
+const TECH_RUN = '%(?:\\d+\\$)?[-+ 0-9.]*[bcdefgopsx]|[A-Za-z][A-Za-z0-9_.:-]*|&(?:#\\d+|#x[0-9a-fA-F]+|[A-Za-z]+);';
+
+export function isolateRuns(text: string, keyPrefix: string): ReactNode[] {
+  const nodes: ReactNode[] = [];
+  const re = new RegExp(TECH_RUN, 'g');
+  let last = 0;
+  let match: RegExpExecArray | null;
+  while ((match = re.exec(text)) !== null) {
+    if (match.index > last) {
+      nodes.push(<Fragment key={`${keyPrefix}-t${match.index}`}>{text.slice(last, match.index)}</Fragment>);
+    }
+    nodes.push(
+      <span key={`${keyPrefix}-i${match.index}`} className="bidi-iso">
+        {match[0]}
+      </span>
+    );
+    last = match.index + match[0].length;
+  }
+  if (last < text.length) nodes.push(<Fragment key={`${keyPrefix}-t${last}`}>{text.slice(last)}</Fragment>);
+  return nodes;
+}
+
 const HighlightedXml = ({ xml }: { xml: string }) => {
   const tokens = useMemo(() => tokenizeXml(xml), [xml]);
   return (
     <>
       {tokens.map((token, index) => {
-        const className = CLASS[token.type];
-        if (!className) return token.value;
+        // A value is one paragraph of its own direction; the tags and attributes around it are
+        // isolated Latin, so neither can drag the other out of place in an RTL translation.
+        if (token.type === 'text') {
+          return (
+            <span key={index} className="bidi-value">
+              {isolateRuns(token.value, `t${index}`)}
+            </span>
+          );
+        }
         return (
-          <span key={index} className={className}>
+          <span key={index} className={`${CLASS[token.type]} bidi-iso`}>
             {token.value}
           </span>
         );

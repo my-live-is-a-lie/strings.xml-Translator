@@ -405,6 +405,11 @@ html[data-theme="black-hole"] .xml-preview {
 .dark .preview-bad-token {
   box-shadow: inset 0 -2px 0 0 #f87171;
 }
+/* A translated value is one paragraph whose direction comes from its own first strong character,
+   so an Arabic sentence stays one sentence and does not break around the tags next to it. */
+.bidi-value {
+  unicode-bidi: plaintext;
+}
 /* A Latin or technical run inside an RTL value keeps its own direction and its logical place. */
 .bidi-iso {
   unicode-bidi: isolate;
