@@ -29,7 +29,7 @@ export const UI_STRINGS: Record<string, { en: string; ar: string }> = {
   "all_strings": { en: "All strings", ar: "جميع النصوص" },
   "export_android_strings_xml": { en: "Export Android strings.xml", ar: "تصدير ملف strings.xml لأندرويد" },
   "exporting_of_strings": { en: "Exporting %1$s of %2$s strings (%3$s)", ar: "تصدير %1$s من أصل %2$s نص (%3$s)" },
-  "production_ready_resource_file_of": { en: "Production-ready resource file (%1$s of %2$s translated)", ar: "ملف موارد جاهز للإنتاج (%1$s من %2$s مترجم)" },
+  "production_ready_resource_file_of": { en: "%1$s of %2$s translated", ar: "%1$s من %2$s مترجم" },
   "close": { en: "Close", ar: "إغلاق" },
   "android_studio_destination": { en: "Android Studio Destination:", ar: "مسار المجلد في أندرويد ستوديو:" },
   "export_options": { en: "Export Options", ar: "خيارات التصدير" },
