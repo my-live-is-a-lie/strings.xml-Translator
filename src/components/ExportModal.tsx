@@ -135,6 +135,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   }, [generatedXml]);
   useEffect(() => () => {
     if (scrollTimer.current) window.clearTimeout(scrollTimer.current);
+    if (collapseTimer.current) window.clearTimeout(collapseTimer.current);
   }, []);
 
   // ---- Expanded preview ---------------------------------------------------
@@ -162,6 +163,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   // The list's own scroll position, held while the expanded layer is up and put back when it goes,
   // so collapsing can never leave the list parked somewhere else.
   const listScrollRef = useRef(0);
+  const collapseTimer = useRef<number | null>(null);
   const dragRef = useRef<{
     startY: number;
     startHeight: number;
@@ -239,6 +241,17 @@ export const ExportModal: React.FC<ExportModalProps> = ({
     collapsePending.current = true;
     setOverlayAnimating(true);
     setOverlayRect(m.collapsed);
+    // If the height transition never reports back (an interrupted animation, a frame the browser
+    // drops), the layer still has to come down rather than sit there as a strip.
+    if (collapseTimer.current) window.clearTimeout(collapseTimer.current);
+    collapseTimer.current = window.setTimeout(() => {
+      collapseTimer.current = null;
+      if (!collapsePending.current) return;
+      collapsePending.current = false;
+      setOverlayAnimating(false);
+      setOverlayOpen(false);
+      setOverlayRect(null);
+    }, OVERLAY_MS + 140);
   };
 
   // The layer mounts on the panel's own box, then grows into the body on the next frame; without
@@ -296,6 +309,10 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   const handleOverlayTransitionEnd = (e: React.TransitionEvent<HTMLDivElement>) => {
     if (e.target !== overlayRef.current || e.propertyName !== 'height') return;
     setOverlayAnimating(false);
+    if (collapseTimer.current) {
+      window.clearTimeout(collapseTimer.current);
+      collapseTimer.current = null;
+    }
     if (collapsePending.current) {
       collapsePending.current = false;
       setOverlayOpen(false);
