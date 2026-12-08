@@ -144,6 +144,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   // and gutters exactly as they are.
   const bodyRef = useRef<HTMLDivElement>(null);
   const flowRowRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
   const overlayRef = useRef<HTMLDivElement>(null);
   const overlayPanelRef = useRef<HTMLDivElement>(null);
   const [overlayOpen, setOverlayOpen] = useState(false);
@@ -158,6 +159,9 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   const [gutterShown, setGutterShown] = useState(false);
   const [controlsShown, setControlsShown] = useState(false);
   const collapsePending = useRef(false);
+  // The list's own scroll position, held while the expanded layer is up and put back when it goes,
+  // so collapsing can never leave the list parked somewhere else.
+  const listScrollRef = useRef(0);
   const dragRef = useRef<{
     startY: number;
     startHeight: number;
@@ -205,6 +209,8 @@ export const ExportModal: React.FC<ExportModalProps> = ({
     if (overlayOpen) return;
     const m = measurePreview();
     if (!m) return;
+    const list = listRef.current;
+    if (list) listScrollRef.current = list.scrollTop;
     setOverlayRowInset(m.rowInset);
     setOverlayRect(m.collapsed);
     setOverlayAnimating(false);
@@ -219,10 +225,8 @@ export const ExportModal: React.FC<ExportModalProps> = ({
     if (!overlayOpen || collapsePending.current) return;
     const m = measurePreview();
     if (!m) return;
-    // Hand the reader's place back to the list, which has not moved underneath.
-    if (overlayPanelRef.current && previewRef.current) {
-      previewRef.current.scrollTop = overlayPanelRef.current.scrollTop;
-    }
+    // The list stays exactly where it was; the preview card keeps the code position it had before
+    // the layer opened, so the hand-off shows the same lines at the same size.
     setIconExpanded(false);
     setBackdropShown(false);
     setGutterShown(false);
@@ -266,6 +270,13 @@ export const ExportModal: React.FC<ExportModalProps> = ({
       setOverlayRect(m.expanded);
     });
     return () => window.cancelAnimationFrame(frame);
+  }, [overlayOpen]);
+
+  // Put the list back where it was when the layer closes, whatever moved it in between.
+  useEffect(() => {
+    if (overlayOpen) return;
+    const list = listRef.current;
+    if (list && list.scrollTop !== listScrollRef.current) list.scrollTop = listScrollRef.current;
   }, [overlayOpen]);
 
   // A rotation or a resize while the panel is open re-fits it to the body without animating.
@@ -475,7 +486,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
         {/* Content */}
         <div ref={bodyRef} className="relative flex-1 min-h-0 flex flex-col">
         <div className="export-content-cut-l flex-1 min-h-0 flex flex-col">
-        <div inert={overlayOpen} className="export-content-cut-r px-6 pt-2 space-y-4 flex-1 overflow-y-auto">
+        <div ref={listRef} inert={overlayOpen} className="export-content-cut-r px-6 pt-2 space-y-4 flex-1 overflow-y-auto">
           {/* Export Settings */}
           <div className="bg-slate-50/60 dark:bg-slate-800/40 p-4 rounded-2xl border border-slate-200/70 dark:border-slate-800/80 space-y-3">
             <span className="text-xs font-semibold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
