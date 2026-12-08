@@ -656,6 +656,16 @@ export const ExportModal: React.FC<ExportModalProps> = ({
     return out;
   }, [generatedXml]);
 
+  // The number column's width and the panel's inset from the body are needed before the preview is
+  // ever opened: the squeezed panel's left padding is built from them. Measured before paint, when
+  // the dialog opens and whenever the line count changes the column's width.
+  useLayoutEffect(() => {
+    if (gutterRef.current) setGutterW(gutterRef.current.getBoundingClientRect().width);
+    const m = measurePreview();
+    if (m) setOverlayRowInset(m.rowInset);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen, previewLineNumbers]);
+
   useLayoutEffect(() => {
     const sc = overlayPanelRef.current;
     if (!sc) return;
@@ -849,6 +859,12 @@ export const ExportModal: React.FC<ExportModalProps> = ({
     activeFilterParts.length > 0
       ? activeFilterParts.join(' • ')
       : t('all_strings');
+
+  // The squeezed panel and the expanded layer have to put the code on one x. The layer's box starts
+  // overlayRowInset further left and carries the number column beside the code, so the panel's own
+  // left padding gives that difference back; the layer's padding animates from GUTTER_INSET down to
+  // this same value, which keeps the code's left edge still for the whole motion.
+  const codeInset = Math.max(0, GUTTER_INSET + gutterW - overlayRowInset);
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4 overflow-y-auto">
@@ -1091,8 +1107,16 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                 tabIndex={0}
                 role="region"
                 aria-label={t('xml_preview')}
+                style={{ paddingLeft: codeInset }}
                 className={`xml-preview h-60 shrink-0 overflow-y-auto rounded-2xl border p-4 font-mono text-[11px] leading-relaxed select-all${previewScrolling ? ' is-scrolling' : ''}`}
               >
+                {/* Measured, never seen: gives the number column its exact width. It lives here, in
+                    the panel that is always mounted, so the width is known before the preview opens. */}
+                <div aria-hidden="true" className="pointer-events-none invisible h-0 w-0 overflow-hidden">
+                  <pre ref={gutterRef} className="preview-gutter w-max whitespace-pre pe-1 text-left">
+                    {previewLineNumbers}
+                  </pre>
+                </div>
                 {/* One row per line, so a line that carries a problem wears the same tint and the
                     same bar the expanded preview gives it. No numbers and no explanation rows here:
                     the panel keeps its height and the code keeps its place. */}
@@ -1276,19 +1300,13 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                 // two add, on the same curve. No scroll anchoring either: while the layer shrinks the
                 // browser would keep the code pinned to the bottom and slide it up under the panel.
                 style={{
-                  paddingLeft: gutterShown ? overlayRowInset + GUTTER_INSET - gutterW : GUTTER_INSET,
+                  paddingLeft: gutterShown ? GUTTER_INSET : codeInset,
                   overflowAnchor: 'none',
                   transition: overlayAnimating ? `padding-left ${OVERLAY_MS}ms ${OVERLAY_EASE}` : 'none',
                 }}
                 className={`xml-preview flex-1 min-h-0 overflow-x-auto overflow-y-auto p-4 pb-2 font-mono text-[11px] leading-relaxed select-all${expandedScrolling ? ' is-scrolling' : ''}`}
               >
                 <div className="w-max" dir="ltr">
-                  {/* Measured, never seen: gives the number column its exact width. */}
-                  <div aria-hidden="true" className="pointer-events-none invisible h-0 w-0 overflow-hidden">
-                    <pre ref={gutterRef} className="preview-gutter w-max whitespace-pre pe-1 text-left">
-                      {previewLineNumbers}
-                    </pre>
-                  </div>
                   {previewRows.map((row) => {
                     const current = errorNav && previewIssues[errorPos]?.line === row.index;
                     const gutterStyle = {
