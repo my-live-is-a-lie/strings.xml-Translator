@@ -1413,39 +1413,54 @@ export const ExportModal: React.FC<ExportModalProps> = ({
               }}
             >
               {searchOpen ? (
-                <div className="flex min-w-0 flex-1 items-center gap-1.5 rounded-full border border-slate-200 bg-white py-0.5 ps-1 pe-2 dark:border-slate-700 dark:bg-slate-900">
-                  {/* The run button sits at the far end of the bar from the X, so the two are never
-                      under the same finger. */}
+                <div className="me-2 flex min-w-0 flex-1 items-center gap-2 border-b border-slate-300 pb-0.5 dark:border-slate-600">
+                  <div className="flex min-w-0 flex-1 items-center gap-1.5">
+                    {/* The run button sits at the far end of the bar from the X, so the two are never
+                        under the same finger. */}
+                    <button
+                      type="button"
+                      id="export-preview-search-run"
+                      onClick={runSearch}
+                      aria-label={t('run_search')}
+                      title={t('run_search')}
+                      className="inline-flex h-4 w-4 shrink-0 items-center justify-center text-slate-500 dark:text-slate-400 hover:text-[#0B57D0] dark:hover:text-[#A8C7FA] cursor-pointer"
+                    >
+                      <Search className="h-3.5 w-3.5" />
+                    </button>
+                    <input
+                      ref={searchInputRef}
+                      id="export-preview-search-input"
+                      type="text"
+                      inputMode="search"
+                      dir="auto"
+                      autoComplete="off"
+                      spellCheck={false}
+                      placeholder={t('search_key_or_text')}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          runSearch();
+                        } else if (e.key === 'Escape') {
+                          e.preventDefault();
+                          closeSearch();
+                        }
+                      }}
+                      className="min-w-0 flex-1 bg-transparent text-xs text-slate-700 outline-none placeholder:text-slate-400 dark:text-slate-200"
+                    />
+                  </div>
+                  {/* The X sits inside the same underline as the field, so the rule runs the whole
+                      width of the search row and stops before the panel's own buttons. */}
                   <button
                     type="button"
-                    id="export-preview-search-run"
-                    onClick={runSearch}
-                    aria-label={t('run_search')}
-                    title={t('run_search')}
-                    className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[#0B57D0] hover:bg-slate-100 dark:text-[#A8C7FA] dark:hover:bg-slate-800 cursor-pointer"
+                    id="export-preview-search-btn-expanded"
+                    onClick={toggleSearch}
+                    aria-pressed
+                    aria-label={t('clear_search')}
+                    title={t('clear_search')}
+                    className="inline-flex h-3.5 w-3.5 shrink-0 items-center justify-center text-[#0B57D0] dark:text-[#A8C7FA] cursor-pointer"
                   >
-                    <Search className="h-3.5 w-3.5" />
+                    <X className="h-3.5 w-3.5" />
                   </button>
-                  <input
-                    ref={searchInputRef}
-                    id="export-preview-search-input"
-                    type="text"
-                    inputMode="search"
-                    dir="auto"
-                    autoComplete="off"
-                    spellCheck={false}
-                    placeholder={t('search_key_or_text')}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') {
-                        e.preventDefault();
-                        runSearch();
-                      } else if (e.key === 'Escape') {
-                        e.preventDefault();
-                        closeSearch();
-                      }
-                    }}
-                    className="min-w-0 flex-1 bg-transparent text-xs text-slate-700 outline-none placeholder:text-slate-400 dark:text-slate-200"
-                  />
                 </div>
               ) : (
                 <span data-i18n className="font-semibold text-slate-700 dark:text-slate-300">
@@ -1453,17 +1468,18 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                 </span>
               )}
               <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  id="export-preview-search-btn-expanded"
-                  onClick={toggleSearch}
-                  aria-pressed={searchOpen}
-                  aria-label={t(searchOpen ? 'clear_search' : 'search_in_preview')}
-                  title={t(searchOpen ? 'clear_search' : 'search_in_preview')}
-                  className="inline-flex h-3.5 w-3.5 items-center justify-center text-[#0B57D0] dark:text-[#A8C7FA] cursor-pointer"
-                >
-                  {searchOpen ? <X className="h-3.5 w-3.5" /> : <Search className="h-3.5 w-3.5" />}
-                </button>
+                {!searchOpen && (
+                  <button
+                    type="button"
+                    id="export-preview-search-btn-expanded"
+                    onClick={toggleSearch}
+                    aria-label={t('search_in_preview')}
+                    title={t('search_in_preview')}
+                    className="inline-flex h-3.5 w-3.5 items-center justify-center text-[#0B57D0] dark:text-[#A8C7FA] cursor-pointer"
+                  >
+                    <Search className="h-3.5 w-3.5" />
+                  </button>
+                )}
                 <button
                   type="button"
                   id="export-preview-collapse-btn"
