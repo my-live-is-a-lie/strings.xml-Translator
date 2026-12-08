@@ -503,7 +503,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
         {/* Content */}
         <div ref={bodyRef} className="relative flex-1 min-h-0 flex flex-col">
         <div className="export-content-cut-l flex-1 min-h-0 flex flex-col">
-        <div ref={listRef} inert={overlayOpen} className="export-content-cut-r px-6 pt-2 space-y-4 flex-1 overflow-y-auto">
+        <div ref={listRef} inert={overlayOpen} className="export-content-cut-r px-6 pt-2 pb-2 space-y-4 flex-1 overflow-y-auto">
           {/* Export Settings */}
           <div className="bg-slate-50/60 dark:bg-slate-800/40 p-4 rounded-2xl border border-slate-200/70 dark:border-slate-800/80 space-y-3">
             <span className="text-xs font-semibold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
@@ -713,66 +713,65 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                 tabIndex={0}
                 role="region"
                 aria-label={t('xml_preview')}
-                className={`xml-preview max-h-60 overflow-y-auto rounded-2xl border p-4 font-mono text-[11px] leading-relaxed select-all${previewScrolling ? ' is-scrolling' : ''}`}
+                className={`xml-preview h-60 shrink-0 overflow-y-auto rounded-2xl border p-4 font-mono text-[11px] leading-relaxed select-all${previewScrolling ? ' is-scrolling' : ''}`}
               >
                 <pre className="whitespace-pre"><HighlightedXml xml={generatedXml} /></pre>
               </div>
               {previewAtEnd && <span aria-hidden="true" className="xml-preview-corner" />}
             </div>
           </div>
+          {blockingIssues.length > 0 && (
+            <div
+              role="alert"
+              className="rounded-2xl border border-rose-500/40 bg-rose-500/10 p-3 text-xs text-rose-700 dark:text-rose-300"
+            >
+              <button
+                type="button"
+                onClick={() => setWarningExpanded((v) => !v)}
+                aria-expanded={warningExpanded}
+                className="w-full flex items-center justify-between gap-2 font-semibold cursor-pointer"
+              >
+                <span className="flex items-center gap-2">
+                  <ShieldAlert className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span data-i18n>
+                    {t('placeholder_tag_error_s_may', blockingIssues.length)}
+                  </span>
+                </span>
+                <ChevronDown
+                  className={`w-4 h-4 shrink-0 transition-transform ${warningExpanded ? 'rotate-180' : ''}`}
+                  aria-hidden="true"
+                />
+              </button>
+              {warningExpanded && (
+                <>
+                  <ul className="mt-2 space-y-0.5 ps-5 list-disc">
+                    {blockingIssues.slice(0, 5).map((iss) => (
+                      <li key={iss.id}>
+                        <span className="font-mono">{iss.itemName}</span>: {isAr ? iss.messageAr : iss.messageEn}
+                      </li>
+                    ))}
+                    {blockingIssues.length > 5 && (
+                      <li data-i18n>{t('and_more', blockingIssues.length - 5)}</li>
+                    )}
+                  </ul>
+                  <label className="mt-2 flex items-center gap-2 cursor-pointer select-none">
+                    <input
+                      id="export-allow-broken"
+                      type="checkbox"
+                      checked={allowBroken}
+                      onChange={(e) => setAllowBroken(e.target.checked)}
+                      className="w-4 h-4 accent-rose-600"
+                    />
+                    <span data-i18n>{t('i_understand_the_risk_export')}</span>
+                  </label>
+                </>
+              )}
+            </div>
+          )}
         </div>
         </div>
 
         {/* Footer Actions */}
-        {blockingIssues.length > 0 && (
-          <div
-            role="alert"
-            inert={overlayOpen}
-            className="mx-6 mt-4 rounded-2xl border border-rose-500/40 bg-rose-500/10 p-3 text-xs text-rose-700 dark:text-rose-300"
-          >
-            <button
-              type="button"
-              onClick={() => setWarningExpanded((v) => !v)}
-              aria-expanded={warningExpanded}
-              className="w-full flex items-center justify-between gap-2 font-semibold cursor-pointer"
-            >
-              <span className="flex items-center gap-2">
-                <ShieldAlert className="w-4 h-4 shrink-0" aria-hidden="true" />
-                <span data-i18n>
-                  {t('placeholder_tag_error_s_may', blockingIssues.length)}
-                </span>
-              </span>
-              <ChevronDown
-                className={`w-4 h-4 shrink-0 transition-transform ${warningExpanded ? 'rotate-180' : ''}`}
-                aria-hidden="true"
-              />
-            </button>
-            {warningExpanded && (
-              <>
-                <ul className="mt-2 space-y-0.5 ps-5 list-disc">
-                  {blockingIssues.slice(0, 5).map((iss) => (
-                    <li key={iss.id}>
-                      <span className="font-mono">{iss.itemName}</span>: {isAr ? iss.messageAr : iss.messageEn}
-                    </li>
-                  ))}
-                  {blockingIssues.length > 5 && (
-                    <li data-i18n>{t('and_more', blockingIssues.length - 5)}</li>
-                  )}
-                </ul>
-                <label className="mt-2 flex items-center gap-2 cursor-pointer select-none">
-                  <input
-                    id="export-allow-broken"
-                    type="checkbox"
-                    checked={allowBroken}
-                    onChange={(e) => setAllowBroken(e.target.checked)}
-                    className="w-4 h-4 accent-rose-600"
-                  />
-                  <span data-i18n>{t('i_understand_the_risk_export')}</span>
-                </label>
-              </>
-            )}
-          </div>
-        )}
 
         {/* Expanded preview: the same panel laid over the body, between the dialog's header and its
             footer, with the two jump arrows at the bottom left and the collapse handle at the
