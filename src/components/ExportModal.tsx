@@ -61,8 +61,10 @@ function resolveIssueLine(
   }
   return header;
 }
-const OVERLAY_MS = 320;
-const OVERLAY_EASE = 'cubic-bezier(0.22, 0.72, 0.2, 1)';
+// The preview travels a long way, so the motion is short and front-loaded: most of the distance is
+// covered in the first third and the rest eases out, which reads as quick rather than abrupt.
+const OVERLAY_MS = 240;
+const OVERLAY_EASE = 'cubic-bezier(0.05, 0.7, 0.1, 1)';
 const OVERLAY_MIN_HEIGHT = 150;
 // The line numbers keep the panel's own left margin, and the code follows the digits straight after
 // them: the cell is exactly as wide as the widest number plus the 4px the bar needs.
@@ -70,8 +72,8 @@ const GUTTER_INSET = 16;
 // The gutter and the bottom controls move as part of the same motion. The gutter keeps the panel's
 // full timing so the code slides back in step with the shrinking panel; the controls leave faster
 // than the panel, so they are gone before the code reaches them.
-const STRIP_MS = 200;
-const STRIP_IN_DELAY = 80;
+const STRIP_MS = 150;
+const STRIP_IN_DELAY = 60;
 // Collapsing by drag: a short deliberate pull or a quick flick lets go, anything smaller springs
 // back. The dead zone is what still counts as a plain press on the handle.
 const DRAG_DEAD_ZONE = 6;      // px of movement that still counts as a press
@@ -1004,10 +1006,10 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                 className="relative inline-flex h-3.5 w-3.5 items-center justify-center text-[#0B57D0] dark:text-[#A8C7FA] cursor-pointer"
               >
                 <Maximize2
-                  className={`absolute inset-0 h-3.5 w-3.5${reduceMotion ? '' : ' transition-all duration-300'} ${iconExpanded ? 'rotate-90 scale-50 opacity-0' : 'rotate-0 scale-100 opacity-100'}`}
+                  className={`absolute inset-0 h-3.5 w-3.5${reduceMotion ? '' : ' transition-all duration-200'} ${iconExpanded ? 'rotate-90 scale-50 opacity-0' : 'rotate-0 scale-100 opacity-100'}`}
                 />
                 <Minimize2
-                  className={`absolute inset-0 h-3.5 w-3.5${reduceMotion ? '' : ' transition-all duration-300'} ${iconExpanded ? 'rotate-0 scale-100 opacity-100' : '-rotate-90 scale-50 opacity-0'}`}
+                  className={`absolute inset-0 h-3.5 w-3.5${reduceMotion ? '' : ' transition-all duration-200'} ${iconExpanded ? 'rotate-0 scale-100 opacity-100' : '-rotate-90 scale-50 opacity-0'}`}
                 />
               </button>
               <button
@@ -1176,10 +1178,10 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                   className="relative inline-flex h-3.5 w-3.5 items-center justify-center text-[#0B57D0] dark:text-[#A8C7FA] cursor-pointer"
                 >
                   <Maximize2
-                    className={`absolute inset-0 h-3.5 w-3.5${reduceMotion ? '' : ' transition-all duration-300'} ${iconExpanded ? 'rotate-90 scale-50 opacity-0' : 'rotate-0 scale-100 opacity-100'}`}
+                    className={`absolute inset-0 h-3.5 w-3.5${reduceMotion ? '' : ' transition-all duration-200'} ${iconExpanded ? 'rotate-90 scale-50 opacity-0' : 'rotate-0 scale-100 opacity-100'}`}
                   />
                   <Minimize2
-                    className={`absolute inset-0 h-3.5 w-3.5${reduceMotion ? '' : ' transition-all duration-300'} ${iconExpanded ? 'rotate-0 scale-100 opacity-100' : '-rotate-90 scale-50 opacity-0'}`}
+                    className={`absolute inset-0 h-3.5 w-3.5${reduceMotion ? '' : ' transition-all duration-200'} ${iconExpanded ? 'rotate-0 scale-100 opacity-100' : '-rotate-90 scale-50 opacity-0'}`}
                   />
                 </button>
                 <button
