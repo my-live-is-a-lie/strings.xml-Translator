@@ -79,6 +79,8 @@ const OVERLAY_MIN_HEIGHT = 150;
 const GUTTER_INSET = 16;
 // Right padding of a gutter cell (pe-1): the gap between the number and the code.
 const GUTTER_GAP = 4;
+// Width of the bar an error line wears between its number and its code.
+const BAR_W = 3;
 // The gutter and the bottom controls move as part of the same motion. The gutter keeps the panel's
 // full timing so the code slides back in step with the shrinking panel; the controls leave faster
 // than the panel, so they are gone before the code reaches them.
@@ -1561,18 +1563,28 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                   {previewRows.map((row) => {
                     const current = errorNav && previewIssues[errorPos]?.line === row.index;
                     const rowHits = hitsByLine.get(row.index);
+                    // The line's number cell and its bar share the column: together they are
+                    // gutterW wide, so the code starts on the same x whether the bar is drawn or not.
+                    // Both widths animate on the column's curve, so the code keeps its x while the
+                    // numbers come and go; the bar takes its width out of the cell's own padding.
                     const gutterStyle = {
-                      width: gutterShown ? gutterW : 0,
-                      // The cell's right padding (pe-1) is a floor under a border-box width, so it has
-                      // to shrink with it or the column stops 4px short of zero and the code ends up
-                      // 4px right of where it started. With both on the same curve the column's total
-                      // width falls from gutterW to 0 in a straight line, which is what the padding
-                      // beside it takes back.
-                      paddingInlineEnd: gutterShown ? GUTTER_GAP : 0,
+                      width: gutterShown ? gutterW - BAR_W : 0,
+                      paddingInlineEnd: gutterShown ? GUTTER_GAP - BAR_W : 0,
                       opacity: gutterShown ? 1 : 0,
                       transition: overlayAnimating
                         ? `width ${OVERLAY_MS}ms ${OVERLAY_EASE}, padding-inline-end ${OVERLAY_MS}ms ${OVERLAY_EASE}, opacity ${OVERLAY_MS}ms ${OVERLAY_EASE}`
                         : 'none',
+                    };
+                    const barStyle = {
+                      width: gutterShown ? BAR_W : 0,
+                      transition: overlayAnimating ? `width ${OVERLAY_MS}ms ${OVERLAY_EASE}` : 'none',
+                    };
+                    // An explanation row has no bar, so its number cell keeps the whole column.
+                    const noteGutterStyle = {
+                      width: gutterShown ? gutterW : 0,
+                      paddingInlineEnd: gutterShown ? GUTTER_GAP : 0,
+                      opacity: gutterShown ? 1 : 0,
+                      transition: gutterStyle.transition,
                     };
                     return (
                       <React.Fragment key={row.index}>
@@ -1582,11 +1594,21 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                         >
                           <span
                             aria-hidden="true"
-                            className="preview-gutter-cell preview-gutter sticky left-0 shrink-0 select-none whitespace-pre pe-1 text-left"
+                            className="preview-gutter-cell preview-gutter sticky left-0 shrink-0 select-none whitespace-pre text-left"
                             style={gutterStyle}
                           >
                             {row.index + 1}
                           </span>
+                          {/* The bar belongs to the line, not to the number column: it stands in the gap
+                              between the number and the code and travels with the code, so scrolling
+                              sideways takes it under the sticky column instead of leaving it parked
+                              over the numbers. Its width rides the column's own curve, so the code
+                              keeps its x while the numbers come and go. */}
+                          <span
+                            aria-hidden="true"
+                            className={`preview-row-bar${row.issues.length || current ? ' is-issue' : ''}${current ? ' is-current' : ''}`}
+                            style={barStyle}
+                          />
                           <div className="whitespace-pre">{renderLineTokens(row.tokens, row.marks, rowHits, activeHit)}</div>
                         </div>
                         {row.note && (
@@ -1594,7 +1616,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                             <span
                               aria-hidden="true"
                               className="preview-gutter-cell preview-gutter sticky left-0 shrink-0 select-none self-stretch"
-                              style={gutterStyle}
+                              style={noteGutterStyle}
                             />
                             <div
                               className="preview-note relative"

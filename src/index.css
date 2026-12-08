@@ -388,12 +388,28 @@ html[data-theme="black-hole"] .xml-preview {
    slides underneath. */
 .preview-gutter-cell {
   background: #f6f8fa;
-  box-shadow: -16px 0 0 0 #f6f8fa;
+  /* The column fills the row's height, so its surface and the strip beside it leave no sliver of
+     the row's tint showing at the row's edge. */
+  align-self: stretch;
   z-index: 2;
 }
 .dark .preview-gutter-cell {
   background: #111318;
-  box-shadow: -16px 0 0 0 #111318;
+}
+/* The same surface reaches over the panel's own padding to the left of the column, so code that
+   scrolls past the numbers is covered all the way to the panel's edge. It is a strip rather than a
+   shadow because the cell is as wide as the widest number and a shadow keeps that width: a cell
+   narrowed by the bar would leave a sliver of code showing beside it. */
+.preview-gutter-cell::before {
+  content: '';
+  position: absolute;
+  /* A pixel past the cell on each side: rows land on fractional heights, and without the overlap a
+     row's tint shows through as a hairline at the edge of the strip. The overlap is the same colour
+     as the strip, so it covers only what should never have been visible. */
+  inset-block: -1px;
+  inset-inline-end: 100%;
+  width: 16px;
+  background: inherit;
 }
 /* A row whose element is missing has nothing to underline: the tint alone has to carry it, so it
    is strong enough to read against a plain row at a glance, and a step stronger on the current
@@ -410,19 +426,31 @@ html[data-theme="black-hole"] .xml-preview {
 .dark .preview-row-missing.preview-row-current {
   background: rgba(248, 113, 113, 0.26);
 }
-/* An error row carries the 3px bar on the gutter's right edge, drawn inside it so the numbers
-   never move; the current error is a step brighter than the rest. */
-.preview-row-error .preview-gutter-cell {
-  box-shadow: -16px 0 0 0 #f6f8fa, inset -3px 0 0 0 #dc2626;
+/* An error row carries a 3px bar in the gap between its number and its code. The bar belongs to the
+   line, not to the number column: it travels with the code, so scrolling sideways takes it under
+   the sticky column instead of leaving it parked over the numbers. The current error is a step
+   brighter than the rest. */
+/* The bar's column carries the number column's own surface, so a tinted row does not show through
+   it, and turns red on a line that has a problem; the current error is a step brighter. */
+.preview-row-bar {
+  flex: 0 0 auto;
+  align-self: stretch;
+  background: #f6f8fa;
 }
-.dark .preview-row-error .preview-gutter-cell {
-  box-shadow: -16px 0 0 0 #111318, inset -3px 0 0 0 #ef4444;
+.dark .preview-row-bar {
+  background: #111318;
 }
-.preview-row-current .preview-gutter-cell {
-  box-shadow: -16px 0 0 0 #f6f8fa, inset -3px 0 0 0 #ef4444;
+.preview-row-bar.is-issue {
+  background: #dc2626;
 }
-.dark .preview-row-current .preview-gutter-cell {
-  box-shadow: -16px 0 0 0 #111318, inset -3px 0 0 0 #fb7185;
+.dark .preview-row-bar.is-issue {
+  background: #ef4444;
+}
+.preview-row-bar.is-issue.is-current {
+  background: #ef4444;
+}
+.dark .preview-row-bar.is-issue.is-current {
+  background: #fb7185;
 }
 /* The collapsed preview has no number column, so the same 3px bar hangs on the row's own left
    edge, immediately before the code, in the same red the expanded preview uses. */
