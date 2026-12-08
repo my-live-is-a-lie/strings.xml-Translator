@@ -137,6 +137,24 @@ const CLASS: Record<TokenType, string | null> = {
   decl: 'xml-tok-decl',
 };
 
+export type { Token, TokenType };
+
+/** The same tokens, split at every newline so the preview can render one element per line and
+ *  slip a row of its own under any line without disturbing the others. */
+export function tokenizeXmlLines(xml: string): Token[][] {
+  const lines: Token[][] = [[]];
+  for (const token of tokenizeXml(xml)) {
+    const parts = token.value.split('\n');
+    parts.forEach((part, index) => {
+      if (index > 0) lines.push([]);
+      if (part) lines[lines.length - 1].push({ type: token.type, value: part });
+    });
+  }
+  return lines;
+}
+
+export const tokenClassName = (type: TokenType): string | null => CLASS[type];
+
 const HighlightedXml = ({ xml }: { xml: string }) => {
   const tokens = useMemo(() => tokenizeXml(xml), [xml]);
   return (

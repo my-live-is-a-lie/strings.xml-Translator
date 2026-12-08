@@ -13,10 +13,19 @@ import {
 } from '../utils/xml/xmlExporter';
 import { exportZipName, makeZipBlob } from '../utils/language/multiLang';
 import { saveToDevice, shareFile } from '../utils/storage/saveFile';
-import { useT } from '../i18n/i18n';
-import HighlightedXml from './HighlightedXml';
+import { useT, getActiveLanguage, isRtlLanguageCode } from '../i18n/i18n';
+import HighlightedXml, { tokenizeXmlLines, tokenClassName, type Token as XmlToken } from './HighlightedXml';
 
 type OverlayRect = { top: number; left: number; width: number; height: number };
+
+// One problem, resolved onto the line of the preview it belongs to. Display only.
+type PreviewIssue = {
+  id: string;
+  line: number;
+  tokens: string[];
+  missing: boolean;
+  message: string;
+};
 
 // The expanded preview travels between two boxes at the same speed, so the row above it and the
 // panel inside it stay in step while the layer grows over the dialog body.
@@ -122,16 +131,110 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   // XML that gets copied or saved.
   const previewIssues = useMemo(() => {
     const issues = analyzeProjectQa(itemsToExport, project.targetLang).allIssues;
-    if (issues.length === 0) return [] as { id: string; line: number }[];
+    if (issues.length === 0) return [] as PreviewIssue[];
     const lines = generatedXml.split('\n');
-    const out: { id: string; line: number }[] = [];
+    const arabic = isRtlLanguageCode(getActiveLanguage());
+    const out: PreviewIssue[] = [];
     for (const iss of issues) {
       const needle = `name="${iss.itemName}"`;
       const line = lines.findIndex((l) => l.includes(needle));
-      if (line >= 0) out.push({ id: iss.id, line });
+      if (line < 0) continue;
+      const text = lines[line] ?? '';
+      // A token the QA pass names but the line does not contain is the missing half of the pair:
+      // there is nothing to underline, so the row gets a tint and a flag instead.
+      const present = iss.tokens.filter((tok) => tok && text.includes(tok));
+      out.push({
+        id: iss.id,
+        line,
+        tokens: present,
+        missing: iss.tokens.length > 0 && present.length === 0,
+        message: arabic ? iss.messageAr : iss.messageEn,
+      });
     }
     return out.sort((a, b) => a.line - b.line);
   }, [itemsToExport, project.targetLang, generatedXml]);
+
+  // The preview is a grid of rows: one row per line of XML, plus a row of its own under any line
+  // that has a problem. Splitting the text into rows is what makes a line number correct by
+  // construction and lets an explanation sit under its line without a single character of the
+  // XML moving.
+  const previewLines = useMemo(() => tokenizeXmlLines(generatedXml), [generatedXml]);
+
+  const previewRows = useMemo(() => {
+    const byLine = new Map<number, PreviewIssue[]>();
+    for (const iss of previewIssues) {
+      const list = byLine.get(iss.line);
+      if (list) list.push(iss);
+      else byLine.set(iss.line, [iss]);
+    }
+    return previewLines.map((tokens, index) => {
+      const issues = byLine.get(index) ?? [];
+      const marks: string[] = [];
+      const messages: string[] = [];
+      let missing = false;
+      for (const iss of issues) {
+        for (const tok of iss.tokens) if (!marks.includes(tok)) marks.push(tok);
+        if (!messages.includes(iss.message)) messages.push(iss.message);
+        if (iss.missing) missing = true;
+      }
+      // Several problems on one line get one explanation line, with the rest counted.
+      const note =
+        messages.length === 0
+          ? ''
+          : messages.length === 1
+            ? messages[0]
+            : `${messages[0]} (+${messages.length - 1})`;
+      return { index, tokens, issues, marks, note, missing };
+    });
+  }, [previewLines, previewIssues]);
+
+  // Colour a line's tokens, wrapping only the offending token so the underline lands on it and
+  // nowhere else. Every branch returns the same characters the tokenizer produced.
+  const renderLineTokens = (tokens: XmlToken[], marks: string[]) => {
+    const out: React.ReactNode[] = [];
+    tokens.forEach((token, ti) => {
+      let parts: { text: string; bad: boolean }[] = [{ text: token.value, bad: false }];
+      for (const mark of marks) {
+        const next: { text: string; bad: boolean }[] = [];
+        for (const part of parts) {
+          if (part.bad || !part.text.includes(mark)) {
+            next.push(part);
+            continue;
+          }
+          let rest = part.text;
+          let at = rest.indexOf(mark);
+          while (at >= 0) {
+            if (at > 0) next.push({ text: rest.slice(0, at), bad: false });
+            next.push({ text: mark, bad: true });
+            rest = rest.slice(at + mark.length);
+            at = rest.indexOf(mark);
+          }
+          if (rest) next.push({ text: rest, bad: false });
+        }
+        parts = next;
+      }
+      const cls = tokenClassName(token.type);
+      parts.forEach((part, pi) => {
+        if (!part.text) return;
+        if (part.bad) {
+          out.push(
+            <span key={`${ti}-${pi}`} className={`${cls ?? ''} preview-bad-token`}>
+              {part.text}
+            </span>
+          );
+        } else if (cls) {
+          out.push(
+            <span key={`${ti}-${pi}`} className={cls}>
+              {part.text}
+            </span>
+          );
+        } else {
+          out.push(<React.Fragment key={`${ti}-${pi}`}>{part.text}</React.Fragment>);
+        }
+      });
+    });
+    return out;
+  };
 
   const previewRef = useRef<HTMLDivElement>(null);
   const [previewAtEnd, setPreviewAtEnd] = useState(false);
@@ -414,13 +517,21 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   // the code sideways under the reader.
   const scrollToPreviewLine = (line: number) => {
     const sc = overlayPanelRef.current;
-    const gutter = gutterRef.current;
-    if (!sc || !gutter) return;
-    const lineCount = generatedXml.split('\n').length;
-    const lineH = gutter.scrollHeight / Math.max(1, lineCount);
-    const firstLineTop = gutter.getBoundingClientRect().top - sc.getBoundingClientRect().top + sc.scrollTop;
+    if (!sc) return;
+    const row = sc.querySelector<HTMLElement>(`[data-preview-line="${line}"]`);
+    if (!row) return;
+    const scRect = sc.getBoundingClientRect();
+    const rowRect = row.getBoundingClientRect();
+    const rowTop = rowRect.top - scRect.top + sc.scrollTop;
+    const rowH = rowRect.height;
+    const note = row.nextElementSibling as HTMLElement | null;
+    const noteH = note && note.hasAttribute('data-preview-note') ? note.getBoundingClientRect().height : 0;
     const left = sc.scrollLeft;
-    const target = firstLineTop + line * lineH - Math.max(0, (sc.clientHeight - lineH) / 2);
+    // Centre the line itself; if that would leave its explanation below the fold, come down just
+    // far enough to keep the pair together.
+    let target = rowTop - Math.max(0, (sc.clientHeight - rowH) / 2);
+    const keepNote = rowTop + rowH + noteH + 6 - sc.clientHeight;
+    if (keepNote > target) target = keepNote;
     sc.scrollTop = Math.max(0, Math.min(sc.scrollHeight - sc.clientHeight, target));
     sc.scrollLeft = left;
   };
@@ -921,26 +1032,58 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                 onScroll={handleExpandedScroll}
                 className={`xml-preview flex-1 min-h-0 overflow-x-auto overflow-y-auto p-4 pb-2 font-mono text-[11px] leading-relaxed select-all${expandedScrolling ? ' is-scrolling' : ''}`}
               >
-                <div className="flex w-max items-start" dir="ltr">
-                  <div
-                    className="preview-gutter-wrap sticky left-0 shrink-0 select-none overflow-hidden"
-                    style={{
+                <div className="w-max" dir="ltr">
+                  {/* Measured, never seen: gives the number column its exact width. */}
+                  <div aria-hidden="true" className="pointer-events-none invisible h-0 w-0 overflow-hidden">
+                    <pre ref={gutterRef} className="preview-gutter w-max whitespace-pre pe-3 text-left">
+                      {previewLineNumbers}
+                    </pre>
+                  </div>
+                  {previewRows.map((row) => {
+                    const current = errorNav && previewIssues[errorPos]?.line === row.index;
+                    const gutterStyle = {
                       width: gutterShown ? gutterW : 0,
                       opacity: gutterShown ? 1 : 0,
                       transition: overlayAnimating
                         ? `width ${OVERLAY_MS}ms ${OVERLAY_EASE}, opacity ${OVERLAY_MS}ms ${OVERLAY_EASE}`
                         : 'none',
-                    }}
-                  >
-                    <pre
-                      ref={gutterRef}
-                      aria-hidden="true"
-                      className="preview-gutter w-max whitespace-pre pe-3 text-left"
-                    >
-                      {previewLineNumbers}
-                    </pre>
-                  </div>
-                  <pre className="whitespace-pre"><HighlightedXml xml={generatedXml} /></pre>
+                    };
+                    return (
+                      <React.Fragment key={row.index}>
+                        <div
+                          data-preview-line={row.index}
+                          className={`flex items-start${row.issues.length ? ' preview-row-error' : ''}${current ? ' preview-row-current' : ''}${row.missing ? ' preview-row-missing' : ''}`}
+                        >
+                          <span
+                            aria-hidden="true"
+                            className="preview-gutter-cell preview-gutter sticky left-0 shrink-0 select-none whitespace-pre pe-3 text-left"
+                            style={gutterStyle}
+                          >
+                            {row.index + 1}
+                          </span>
+                          <div className="whitespace-pre">{renderLineTokens(row.tokens, row.marks)}</div>
+                          {row.missing && (
+                            <span
+                              aria-hidden="true"
+                              className="preview-missing-flag sticky right-1 mr-1 ml-auto shrink-0 self-center"
+                            >
+                              !
+                            </span>
+                          )}
+                        </div>
+                        {row.note && (
+                          <div data-preview-note="1" className="flex items-start">
+                            <span
+                              aria-hidden="true"
+                              className="preview-gutter-cell preview-gutter sticky left-0 shrink-0 select-none self-stretch"
+                              style={gutterStyle}
+                            />
+                            <div className="preview-note">{row.note}</div>
+                          </div>
+                        )}
+                      </React.Fragment>
+                    );
+                  })}
                 </div>
               </div>
 

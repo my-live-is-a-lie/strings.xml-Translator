@@ -362,6 +362,80 @@ html[data-theme="black-hole"] .xml-preview {
   background: #111318;
   box-shadow: -16px 0 0 0 #111318;
 }
+/* One number cell per preview row, sticky so the column survives horizontal scrolling. */
+.preview-gutter-cell {
+  background: #f6f8fa;
+  box-shadow: -16px 0 0 0 #f6f8fa;
+}
+.dark .preview-gutter-cell {
+  background: #111318;
+  box-shadow: -16px 0 0 0 #111318;
+}
+/* A row whose element is missing has nothing to underline: it gets a tint instead. */
+.preview-row-missing {
+  background: rgba(220, 38, 38, 0.07);
+}
+.preview-row-missing.preview-row-current {
+  background: rgba(220, 38, 38, 0.14);
+}
+.dark .preview-row-missing {
+  background: rgba(248, 113, 113, 0.1);
+}
+.dark .preview-row-missing.preview-row-current {
+  background: rgba(248, 113, 113, 0.18);
+}
+/* An error row carries the 3px bar on the gutter's right edge, drawn inside it so the numbers
+   never move; the current error is a step brighter than the rest. */
+.preview-row-error .preview-gutter-cell {
+  box-shadow: -16px 0 0 0 #f6f8fa, inset -3px 0 0 0 #dc2626;
+}
+.dark .preview-row-error .preview-gutter-cell {
+  box-shadow: -16px 0 0 0 #111318, inset -3px 0 0 0 #ef4444;
+}
+.preview-row-current .preview-gutter-cell {
+  box-shadow: -16px 0 0 0 #f6f8fa, inset -3px 0 0 0 #ef4444;
+}
+.dark .preview-row-current .preview-gutter-cell {
+  box-shadow: -16px 0 0 0 #111318, inset -3px 0 0 0 #fb7185;
+}
+/* The offending token, underlined without touching the text metrics. */
+.preview-bad-token {
+  box-shadow: inset 0 -2px 0 0 #dc2626;
+}
+.dark .preview-bad-token {
+  box-shadow: inset 0 -2px 0 0 #f87171;
+}
+/* The explanation row: display only, never selectable, never counted. */
+.preview-note {
+  color: #57606a;
+  font-size: 10px;
+  line-height: 1.45;
+  max-width: 40ch;
+  padding: 1px 0 3px 2px;
+  white-space: normal;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.dark .preview-note {
+  color: #8b949e;
+}
+.preview-missing-flag {
+  color: #dc2626;
+  border: 1px solid rgba(220, 38, 38, 0.7);
+  background: rgba(220, 38, 38, 0.15);
+  border-radius: 4px;
+  width: 13px;
+  height: 13px;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 11px;
+  text-align: center;
+}
+.dark .preview-missing-flag {
+  color: #f87171;
+  border-color: rgba(248, 113, 113, 0.6);
+  background: rgba(248, 113, 113, 0.15);
+}
 .preview-gutter {
   color: #6e7781;
   -webkit-user-select: none;

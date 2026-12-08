@@ -67,6 +67,8 @@ function resolve(key: string, button: boolean): string {
 export const tg = (key: string, ...args: unknown[]): string => format(resolve(key, false), args);
 export const tgb = (key: string, ...args: unknown[]): string => format(resolve(key, true), args);
 
+export const getActiveLanguage = (): string => activeCode;
+
 export function useT() {
   useSyncExternalStore(
     (cb) => {
