@@ -69,6 +69,8 @@ const OVERLAY_MIN_HEIGHT = 150;
 // The line numbers keep the panel's own left margin, and the code follows the digits straight after
 // them: the cell is exactly as wide as the widest number plus the 4px the bar needs.
 const GUTTER_INSET = 16;
+// Right padding of a gutter cell (pe-1): the gap between the number and the code.
+const GUTTER_GAP = 4;
 // The gutter and the bottom controls move as part of the same motion. The gutter keeps the panel's
 // full timing so the code slides back in step with the shrinking panel; the controls leave faster
 // than the panel, so they are gone before the code reaches them.
@@ -1268,10 +1270,16 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                 role="region"
                 aria-label={t('xml_preview')}
                 onScroll={handleExpandedScroll}
-                // No scroll anchoring here: while the layer shrinks the browser would otherwise
-                // keep the code pinned to the bottom edge and slide it up under the closing panel,
-                // so the text and the edge would move at the same time.
-                style={{ paddingLeft: GUTTER_INSET, overflowAnchor: 'none' }}
+                // The code's left edge has to stay on one x for the whole motion: the layer's own
+                // left edge travels from the squeezed panel's inset out to the body's edge while the
+                // number column grows beside the code, so the padding takes back exactly what those
+                // two add, on the same curve. No scroll anchoring either: while the layer shrinks the
+                // browser would keep the code pinned to the bottom and slide it up under the panel.
+                style={{
+                  paddingLeft: gutterShown ? overlayRowInset + GUTTER_INSET - gutterW : GUTTER_INSET,
+                  overflowAnchor: 'none',
+                  transition: overlayAnimating ? `padding-left ${OVERLAY_MS}ms ${OVERLAY_EASE}` : 'none',
+                }}
                 className={`xml-preview flex-1 min-h-0 overflow-x-auto overflow-y-auto p-4 pb-2 font-mono text-[11px] leading-relaxed select-all${expandedScrolling ? ' is-scrolling' : ''}`}
               >
                 <div className="w-max" dir="ltr">
@@ -1285,9 +1293,15 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                     const current = errorNav && previewIssues[errorPos]?.line === row.index;
                     const gutterStyle = {
                       width: gutterShown ? gutterW : 0,
+                      // The cell's right padding (pe-1) is a floor under a border-box width, so it has
+                      // to shrink with it or the column stops 4px short of zero and the code ends up
+                      // 4px right of where it started. With both on the same curve the column's total
+                      // width falls from gutterW to 0 in a straight line, which is what the padding
+                      // beside it takes back.
+                      paddingInlineEnd: gutterShown ? GUTTER_GAP : 0,
                       opacity: gutterShown ? 1 : 0,
                       transition: overlayAnimating
-                        ? `width ${OVERLAY_MS}ms ${OVERLAY_EASE}, opacity ${OVERLAY_MS}ms ${OVERLAY_EASE}`
+                        ? `width ${OVERLAY_MS}ms ${OVERLAY_EASE}, padding-inline-end ${OVERLAY_MS}ms ${OVERLAY_EASE}, opacity ${OVERLAY_MS}ms ${OVERLAY_EASE}`
                         : 'none',
                     };
                     return (
