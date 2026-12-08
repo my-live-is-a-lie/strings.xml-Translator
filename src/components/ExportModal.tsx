@@ -1244,7 +1244,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                   {t('live_preview')}
                 </span>
               )}
-              <div className="flex items-center gap-2">
+              <div className="flex items-center" style={{ gap: CONTROL_GAP }}>
               <button
                 type="button"
                 id="export-preview-search-btn"
