@@ -31,6 +31,10 @@ type PreviewIssue = {
 // line, and where it stands in the whole run of hits.
 type SearchHit = { line: number; start: number; end: number; index: number };
 
+// Air between the row's three controls. At 14px the X, the expand and the copy button are far
+// enough apart that a thumb aimed at one does not land on its neighbour.
+const CONTROL_GAP = 14;
+
 // The expanded preview travels between two boxes at the same speed, so the row above it and the
 // panel inside it stay in step while the layer grows over the dialog body.
 // A problem inside a <plurals> or a <string-array> belongs to the <item> that carries it, not to the
@@ -1430,7 +1434,10 @@ export const ExportModal: React.FC<ExportModalProps> = ({
               }}
             >
               {searchOpen ? (
-                <div className="me-2 flex min-w-0 flex-1 items-center gap-2 border-b border-slate-300 pb-0.5 dark:border-slate-600">
+                <div
+                  className="flex min-w-0 flex-1 items-center gap-2 border-b border-slate-300 pb-0.5 dark:border-slate-600"
+                  style={{ marginInlineEnd: CONTROL_GAP }}
+                >
                   <div className="flex min-w-0 flex-1 items-center gap-1.5">
                     {/* The run button sits at the far end of the bar from the X, so the two are never
                         under the same finger. */}
@@ -1484,7 +1491,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                   {t('live_preview')}
                 </span>
               )}
-              <div className="flex items-center gap-2">
+              <div className="flex items-center" style={{ gap: CONTROL_GAP }}>
                 {!searchOpen && (
                   <button
                     type="button"
