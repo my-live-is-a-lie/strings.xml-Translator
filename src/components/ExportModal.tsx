@@ -74,6 +74,11 @@ const GUTTER_INSET = 16;
 // than the panel, so they are gone before the code reaches them.
 const STRIP_MS = 150;
 const STRIP_IN_DELAY = 60;
+// The strip's own box travels with the panel: it gives its height back to the code as the panel
+// collapses and takes it again as the panel opens. Without that the code keeps a strip-sized gap
+// above the bottom edge for the whole collapse, so the last stretch is a bare clipped line and the
+// code jumps by that gap the moment the squeezed panel takes over.
+const STRIP_H = 32;
 // Collapsing by drag: a short deliberate pull or a quick flick lets go, anything smaller springs
 // back. The dead zone is what still counts as a plain press on the handle.
 const DRAG_DEAD_ZONE = 6;      // px of movement that still counts as a press
@@ -384,6 +389,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   const [collapsedNoteBoxes, setCollapsedNoteBoxes] = useState<Record<number, { indent: number; width: number }>>({});
   const [gutterShown, setGutterShown] = useState(false);
   const [controlsShown, setControlsShown] = useState(false);
+  const [stripOpen, setStripOpen] = useState(false);
   const collapsePending = useRef(false);
   const expandPending = useRef(false);
   const expandTimer = useRef<number | null>(null);
@@ -474,6 +480,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
     setBackdropShown(false);
     setGutterShown(false);
     setControlsShown(false);
+    setStripOpen(false);
     // The layer comes down with no scrollbar showing anywhere: the strip's indicator and the panel's
     // are both switched off for the length of the collapse.
     if (scrollTimer.current) {
@@ -526,6 +533,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
       setBackdropShown(true);
       setGutterShown(true);
       setControlsShown(true);
+      setStripOpen(true);
       return;
     }
     const frame = window.requestAnimationFrame(() => {
@@ -534,6 +542,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
       setBackdropShown(true);
       setGutterShown(true);
       setControlsShown(true);
+      setStripOpen(true);
       setOverlayRect(m.expanded);
     });
     return () => window.cancelAnimationFrame(frame);
@@ -1322,12 +1331,13 @@ export const ExportModal: React.FC<ExportModalProps> = ({
 
               <div
                 dir="ltr"
-                className="relative flex h-8 shrink-0 items-center justify-between px-2"
+                className="relative flex shrink-0 items-center justify-between overflow-hidden px-2"
                 style={{
+                  height: stripOpen ? STRIP_H : 0,
                   opacity: controlsShown ? 1 : 0,
                   transform: controlsShown ? 'translateY(0)' : 'translateY(8px)',
                   transition: overlayAnimating
-                    ? `opacity ${STRIP_MS}ms ${OVERLAY_EASE} ${controlsShown ? STRIP_IN_DELAY : 0}ms, transform ${STRIP_MS}ms ${OVERLAY_EASE} ${controlsShown ? STRIP_IN_DELAY : 0}ms`
+                    ? `height ${OVERLAY_MS}ms ${OVERLAY_EASE}, opacity ${STRIP_MS}ms ${OVERLAY_EASE} ${controlsShown ? STRIP_IN_DELAY : 0}ms, transform ${STRIP_MS}ms ${OVERLAY_EASE} ${controlsShown ? STRIP_IN_DELAY : 0}ms`
                     : 'none',
                 }}
               >
