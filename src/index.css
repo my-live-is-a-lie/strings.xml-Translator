@@ -516,6 +516,12 @@ html[data-theme="black-hole"] .xml-preview {
   background: #dddee2;
   pointer-events: none;
 }
+/* The day theme's marker is a grey a shade off the panel: visible when you look for it, never a
+   speck. On the dark panel the same grey is a light square in the middle of the code, so the dark
+   themes get their own value, chosen to keep that same faint step (1.51:1 on #111318). */
+.dark .xml-preview-corner {
+  background: #31353b;
+}
 
 /* The dialog's scrolling list hides its scrollbar, and with no scrollbar to sit against, the two
    side gutters are made equal: 27px each side of a 317px content area leaves the card its 263px
