@@ -1,3 +1,5 @@
+/* eslint-disable react-hooks/immutability -- the preview's expand/collapse timers and pending flags are
+   refs written only from event handlers and their own timer callbacks, never during render */
 import { sourceLangLabel } from '../shared/sourceLang';
 import React, { useState, useMemo, useRef, useEffect, useLayoutEffect } from 'react';
 import { X, Download, Share2, Copy, Check, Sliders, Filter, ShieldAlert, TriangleAlert, ChevronDown, ChevronUp, Maximize2, Minimize2, Search } from 'lucide-react';
@@ -756,7 +758,6 @@ export const ExportModal: React.FC<ExportModalProps> = ({
     if (gutterRef.current) setGutterW(gutterRef.current.getBoundingClientRect().width);
     const m = measurePreview();
     if (m) setOverlayRowInset(m.rowInset);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, previewLineNumbers]);
 
   useLayoutEffect(() => {
