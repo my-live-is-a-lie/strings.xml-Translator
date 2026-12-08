@@ -1899,6 +1899,7 @@ function validateSourceTargetPair(
   }
 
   const issues: QaIssue[] = [];
+  const prefix = subKey ? `[${subKey}] ` : '';
 
   // 0. Unbalanced braces in the TARGET: the placeholder parser cannot
   // reliably extract tokens from a string with a missing `}`, so report
@@ -1919,8 +1920,8 @@ function validateSourceTargetPair(
       subKey,
       category: 'placeholder',
       severity: 'error',
-      messageEn: `Unbalanced braces in the translation (a "{" has no matching "}")`,
-      messageAr: `أقواس غير متوازنة في النص المترجم (يوجد "{" بلا "}" مطابقة)`,
+      messageEn: `${prefix}Unbalanced braces in the translation (a "{" has no matching "}")`,
+      messageAr: `${prefix}أقواس غير متوازنة في النص المترجم (يوجد "{" بلا "}" مطابقة)`,
       tokens: ['{', '}'],
     });
   }
@@ -1946,8 +1947,8 @@ function validateSourceTargetPair(
         subKey,
         category: 'placeholder',
         severity: 'error',
-        messageEn: `Missing placeholder${missingPrintf.length > 1 ? 's' : ''}: ${missingPrintf.join(', ')}`,
-        messageAr: `عنصر نائب مفقود: ${missingPrintf.join(', ')}`,
+        messageEn: `${prefix}Missing placeholder${missingPrintf.length > 1 ? 's' : ''}: ${missingPrintf.join(', ')}`,
+        messageAr: `${prefix}عنصر نائب مفقود: ${missingPrintf.join(', ')}`,
         tokens: missingPrintf,
       });
     }
@@ -1959,8 +1960,8 @@ function validateSourceTargetPair(
         subKey,
         category: 'placeholder',
         severity: 'warning',
-        messageEn: `Extra/mismatched placeholder${extraPrintf.length > 1 ? 's' : ''}: ${extraPrintf.join(', ')}`,
-        messageAr: `عنصر نائب إضافي أو غير متطابق: ${extraPrintf.join(', ')}`,
+        messageEn: `${prefix}Extra/mismatched placeholder${extraPrintf.length > 1 ? 's' : ''}: ${extraPrintf.join(', ')}`,
+        messageAr: `${prefix}عنصر نائب إضافي أو غير متطابق: ${extraPrintf.join(', ')}`,
         tokens: extraPrintf,
       });
     }
@@ -1985,8 +1986,8 @@ function validateSourceTargetPair(
         subKey,
         category: 'placeholder',
         severity: 'error',
-        messageEn: `Missing placeholder${plainMissing.length > 1 ? 's' : ''}: ${plainMissing.join(', ')}`,
-        messageAr: `عنصر نائب مفقود: ${plainMissing.join(', ')}`,
+        messageEn: `${prefix}Missing placeholder${plainMissing.length > 1 ? 's' : ''}: ${plainMissing.join(', ')}`,
+        messageAr: `${prefix}عنصر نائب مفقود: ${plainMissing.join(', ')}`,
         tokens: plainMissing,
       });
     }
@@ -1999,8 +2000,8 @@ function validateSourceTargetPair(
         subKey,
         category: 'placeholder',
         severity: 'warning',
-        messageEn: `Extra/mismatched placeholder${extraPlaceholders.length > 1 ? 's' : ''}: ${extraPlaceholders.join(', ')}`,
-        messageAr: `عنصر نائب إضافي أو غير متطابق: ${extraPlaceholders.join(', ')}`,
+        messageEn: `${prefix}Extra/mismatched placeholder${extraPlaceholders.length > 1 ? 's' : ''}: ${extraPlaceholders.join(', ')}`,
+        messageAr: `${prefix}عنصر نائب إضافي أو غير متطابق: ${extraPlaceholders.join(', ')}`,
         tokens: extraPlaceholders,
       });
     }
@@ -2027,8 +2028,8 @@ function validateSourceTargetPair(
         subKey,
         category: 'placeholder',
         severity: 'warning',
-        messageEn: `Missing plural forms for '${targetLocale}': ${blocks}`,
-        messageAr: `صيغ جمع ناقصة للغة '${targetLocale}': ${blocks}`,
+        messageEn: `${prefix}Missing plural forms for '${targetLocale}': ${blocks}`,
+        messageAr: `${prefix}صيغ جمع ناقصة للغة '${targetLocale}': ${blocks}`,
         tokens: missingCategories,
       });
     }
@@ -2046,8 +2047,8 @@ function validateSourceTargetPair(
         subKey,
         category: 'placeholder',
         severity: 'warning',
-        messageEn: `Unexpected plural forms for '${targetLocale}': ${blocks}`,
-        messageAr: `صيغ جمع غير متوقعة للغة '${targetLocale}': ${blocks}`,
+        messageEn: `${prefix}Unexpected plural forms for '${targetLocale}': ${blocks}`,
+        messageAr: `${prefix}صيغ جمع غير متوقعة للغة '${targetLocale}': ${blocks}`,
         tokens: extraCategories,
       });
     }
@@ -2063,8 +2064,8 @@ function validateSourceTargetPair(
         subKey,
         category: 'placeholder',
         severity: 'error',
-        messageEn: `Missing 'other' clause in ICU block${variables.length > 1 ? 's' : ''}: ${variables.map((v) => `{${v}}`).join(', ')}`,
-        messageAr: `فرع 'other' مفقود في بلوك ICU: ${variables.map((v) => `{${v}}`).join(', ')}`,
+        messageEn: `${prefix}Missing 'other' clause in ICU block${variables.length > 1 ? 's' : ''}: ${variables.map((v) => `{${v}}`).join(', ')}`,
+        messageAr: `${prefix}فرع 'other' مفقود في بلوك ICU: ${variables.map((v) => `{${v}}`).join(', ')}`,
         tokens: otherTokens,
       });
     }
@@ -2080,8 +2081,8 @@ function validateSourceTargetPair(
       subKey,
       category: 'html',
       severity: 'error',
-      messageEn: `${htmlCheck.issuesEn.join(' • ')}`,
-      messageAr: `${htmlCheck.issuesAr.join(' • ')}`,
+      messageEn: `${prefix}${htmlCheck.issuesEn.join(' • ')}`,
+      messageAr: `${prefix}${htmlCheck.issuesAr.join(' • ')}`,
       tokens: htmlCheck.tokens,
     });
   }
@@ -2102,12 +2103,12 @@ function validateSourceTargetPair(
       severity: 'error',
       messageEn:
         diff > 0
-          ? `${n} line break${n > 1 ? 's' : ''} missing (the source has ${srcBreaks}, the translation has ${tgtBreaks})`
-          : `${n} extra line break${n > 1 ? 's' : ''} (the source has ${srcBreaks}, the translation has ${tgtBreaks})`,
+          ? `${prefix}${n} line break${n > 1 ? 's' : ''} missing (the source has ${srcBreaks}, the translation has ${tgtBreaks})`
+          : `${prefix}${n} extra line break${n > 1 ? 's' : ''} (the source has ${srcBreaks}, the translation has ${tgtBreaks})`,
       messageAr:
         diff > 0
-          ? `ينقص ${arBreaks} (الأصل فيه ${srcBreaks} والترجمة فيها ${tgtBreaks})`
-          : `يزيد ${arBreaks} عن الأصل (الأصل فيه ${srcBreaks} والترجمة فيها ${tgtBreaks})`,
+          ? `${prefix}ينقص ${arBreaks} (الأصل فيه ${srcBreaks} والترجمة فيها ${tgtBreaks})`
+          : `${prefix}يزيد ${arBreaks} عن الأصل (الأصل فيه ${srcBreaks} والترجمة فيها ${tgtBreaks})`,
       tokens: ['\\n'],
     });
   }
@@ -2123,8 +2124,8 @@ function validateSourceTargetPair(
       subKey,
       category: 'formatting',
       severity: 'warning',
-      messageEn: `Multiple consecutive spaces detected between words`,
-      messageAr: `تم رصد مسافات متتالية متعددة بين الكلمات`,
+      messageEn: `${prefix}Multiple consecutive spaces detected between words`,
+      messageAr: `${prefix}تم رصد مسافات متتالية متعددة بين الكلمات`,
       tokens: ['  '],
     });
   }
@@ -2392,6 +2393,7 @@ export function getIcuStructureIssues(item: ResourceItem, targetLocale?: string)
   const quoteIssues = parts
     .filter((p) => p.target.trim())
     .map((p) => {
+      const prefix = p.subKey ? `${p.subKey}: ` : '';
       // Quoted ICU literals only matter when the string is an ICU message.
       if ((p.source || '').includes('{') && hasUnterminatedIcuQuote(p.target)) {
         return {
@@ -2401,8 +2403,8 @@ export function getIcuStructureIssues(item: ResourceItem, targetLocale?: string)
           subKey: p.subKey,
           category: 'placeholder' as QaIssueCategory,
           severity: 'error' as const,
-          messageEn: `An apostrophe opens quoted ICU text that is never closed, so this string would crash at runtime.`,
-          messageAr: `علامة اقتباس فتحت نص ICU مقتبس ولم تُغلق، وهذا النص سيتعطّل وقت التشغيل.`,
+          messageEn: `${prefix}An apostrophe opens quoted ICU text that is never closed, so this string would crash at runtime.`,
+          messageAr: `${prefix}علامة اقتباس فتحت نص ICU مقتبس ولم تُغلق، وهذا النص سيتعطّل وقت التشغيل.`,
           tokens: [],
         };
       }
@@ -2415,8 +2417,8 @@ export function getIcuStructureIssues(item: ResourceItem, targetLocale?: string)
           subKey: p.subKey,
           category: 'placeholder' as QaIssueCategory,
           severity: 'error' as const,
-          messageEn: `The closing quote marks from the source (${missingRun}) are missing at the end.`,
-          messageAr: `علامات الاقتباس الختامية الموجودة في الأصل (${missingRun}) مفقودة في النهاية.`,
+          messageEn: `${prefix}The closing quote marks from the source (${missingRun}) are missing at the end.`,
+          messageAr: `${prefix}علامات الاقتباس الختامية الموجودة في الأصل (${missingRun}) مفقودة في النهاية.`,
           tokens: [],
         };
       }
@@ -2429,8 +2431,8 @@ export function getIcuStructureIssues(item: ResourceItem, targetLocale?: string)
           subKey: p.subKey,
           category: 'placeholder' as QaIssueCategory,
           severity: 'error' as const,
-          messageEn: `A double quote mark is missing its pair, so a quotation is left open.`,
-          messageAr: `علامة التنصيص المزدوجة بدون زوجها، فيوجد اقتباس مفتوح في النص.`,
+          messageEn: `${prefix}A double quote mark is missing its pair, so a quotation is left open.`,
+          messageAr: `${prefix}علامة التنصيص المزدوجة بدون زوجها، فيوجد اقتباس مفتوح في النص.`,
           tokens: [],
         };
       }
@@ -2442,8 +2444,8 @@ export function getIcuStructureIssues(item: ResourceItem, targetLocale?: string)
           subKey: p.subKey,
           category: 'placeholder' as QaIssueCategory,
           severity: 'error' as const,
-          messageEn: `An apostrophe is missing its pair (''), so a quote is left open or broken.`,
-          messageAr: `علامة اقتباس مفردة بدون زوجها ('')، فيبدو أن هناك اقتباسًا مفتوحًا أو مكسورًا.`,
+          messageEn: `${prefix}An apostrophe is missing its pair (''), so a quote is left open or broken.`,
+          messageAr: `${prefix}علامة اقتباس مفردة بدون زوجها ('')، فيبدو أن هناك اقتباسًا مفتوحًا أو مكسورًا.`,
           tokens: [],
         };
       }
@@ -2455,6 +2457,7 @@ export function getIcuStructureIssues(item: ResourceItem, targetLocale?: string)
     .filter((p) => findClauseBodyOpens(p.source).size > 0 && p.target.trim())
     .filter((p) => !validatePlaceholders(p.source, p.target, targetLocale).valid)
     .map((p) => {
+      const prefix = p.subKey ? `${p.subKey}: ` : '';
       return {
         id: `${item.id}_${p.subKey || 'main'}_icu_structure`,
         itemId: item.id,
@@ -2462,8 +2465,8 @@ export function getIcuStructureIssues(item: ResourceItem, targetLocale?: string)
         subKey: p.subKey,
         category: 'placeholder' as QaIssueCategory,
         severity: 'error' as const,
-        messageEn: `The ICU MessageFormat block is damaged (a clause, a brace or the # was changed), so this string would crash at runtime.`,
-        messageAr: `كتلة ICU تالفة (فرع أو قوس أو # تغيّر)، وهذا النص سيتعطّل وقت التشغيل.`,
+        messageEn: `${prefix}The ICU MessageFormat block is damaged (a clause, a brace or the # was changed), so this string would crash at runtime.`,
+        messageAr: `${prefix}كتلة ICU تالفة (فرع أو قوس أو # تغيّر)، وهذا النص سيتعطّل وقت التشغيل.`,
         tokens: [],
       };
     });
@@ -2557,6 +2560,7 @@ export function getIcuIncompleteIssues(item: ResourceItem, targetLocale?: string
     if (!model) continue;
     const missing = Array.from(new Set(emptyRequiredFields(model)));
     if (missing.length === 0) continue;
+    const prefix = p.subKey ? `${p.subKey}: ` : '';
     const list = missing.join(', ');
     issues.push({
       id: `${item.id}_${p.subKey || 'main'}_icu_incomplete`,
@@ -2565,8 +2569,8 @@ export function getIcuIncompleteIssues(item: ResourceItem, targetLocale?: string
       subKey: p.subKey,
       category: 'placeholder',
       severity: 'error',
-      messageEn: `Some fields are empty (${list}). Translate every field, or none of them will be saved.`,
-      messageAr: `بعض الحقول فارغة (${list}). يجب ترجمة كل الحقول، وإلا فلن يُحفظ أي منها.`,
+      messageEn: `${prefix}Some fields are empty (${list}). Translate every field, or none of them will be saved.`,
+      messageAr: `${prefix}بعض الحقول فارغة (${list}). يجب ترجمة كل الحقول، وإلا فلن يُحفظ أي منها.`,
       tokens: [],
     });
   }

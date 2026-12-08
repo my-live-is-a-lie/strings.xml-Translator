@@ -4,9 +4,9 @@ import { sourceLangLabel } from '../shared/sourceLang';
 import React, { useState, useMemo, useRef, useEffect, useLayoutEffect } from 'react';
 import { X, Download, Share2, Copy, Check, Sliders, Filter, ShieldAlert, TriangleAlert, ChevronDown, ChevronUp, Maximize2, Minimize2, Search } from 'lucide-react';
 import { useDialog } from '../utils/editor/useDialog';
-import { FilterStatus, ResourceItem, SourceFilter, TranslationProject } from '../types';
+import { FilterStatus, SourceFilter, TranslationProject } from '../types';
 import { copyTextToClipboard } from '../utils/storage/storage';
-import { analyzeProjectQa, type QaIssue } from '../utils/qa/placeholderCheck';
+import { analyzeProjectQa } from '../utils/qa/placeholderCheck';
 import {
   generateAndroidXml,
   ExportOptions,
@@ -17,6 +17,7 @@ import { exportZipName, makeZipBlob } from '../utils/language/multiLang';
 import { saveToDevice, shareFile } from '../utils/storage/saveFile';
 import { useT, getActiveLanguage, isRtlLanguageCode } from '../i18n/i18n';
 import { isolateRuns, tokenizeXmlLines, tokenClassName, type Token as XmlToken } from './HighlightedXml';
+import { findSearchHits, indexNameLines, resolveIssueLine, stripSubKeyPrefix, type SearchHit } from '../utils/xml/previewLines';
 
 type OverlayRect = { top: number; left: number; width: number; height: number };
 
@@ -29,48 +30,29 @@ type PreviewIssue = {
   message: string;
 };
 
-// One occurrence of the search text: which line of the generated XML, which characters inside that
-// line, and where it stands in the whole run of hits.
-type SearchHit = { line: number; start: number; end: number; index: number };
-
 // Air between the row's three controls. At 14px the X, the expand and the copy button are far
 // enough apart that a thumb aimed at one does not land on its neighbour.
 const CONTROL_GAP = 14;
+// The icons are 14px, well under a thumb. This stretches each button's tap area 6px past the icon
+// on every side (26px, above the 24px WCAG 2.5.8 minimum) without moving anything: the stretch is an
+// invisible pseudo-element, and the 14px gap leaves room for neighbours not to overlap.
+const HIT_AREA = "relative after:absolute after:-inset-1.5 after:content-['']";
+
+type NoteBox = { indent: number; width: number };
+// The measuring effects run on every layout change; handing back the old object when nothing moved
+// saves a re-render of every row.
+const sameNoteBoxes = (a: Record<number, NoteBox>, b: Record<number, NoteBox>) => {
+  const keys = Object.keys(a);
+  if (keys.length !== Object.keys(b).length) return false;
+  return keys.every((key) => {
+    const x = a[Number(key)];
+    const y = b[Number(key)];
+    return !!y && x.indent === y.indent && x.width === y.width;
+  });
+};
 
 // The expanded preview travels between two boxes at the same speed, so the row above it and the
 // panel inside it stay in step while the layer grows over the dialog body.
-// A problem inside a <plurals> or a <string-array> belongs to the <item> that carries it, not to the
-// block's header line: the header names the whole block, so a mark there points at the wrong form.
-// An issue with no sub-key is about the block itself, and that one stays on the header.
-function resolveIssueLine(
-  lines: string[],
-  issue: QaIssue,
-  item: ResourceItem | undefined
-): number {
-  const header = lines.findIndex((line) => line.includes(`name="${issue.itemName}"`));
-  if (header < 0) return -1;
-  if (!item || !issue.subKey) return header;
-  if (item.type !== 'plural' && item.type !== 'array') return header;
-  const closing = item.type === 'plural' ? '</plurals>' : '</string-array>';
-  const end = lines.findIndex((line, index) => index > header && line.includes(closing));
-  const stop = end < 0 ? lines.length : end;
-  const isItem = (line: string) => /<item\b/.test(line);
-  if (item.type === 'plural') {
-    const quantity = new RegExp(`\\bquantity\\s*=\\s*["']${issue.subKey}["']`);
-    for (let index = header + 1; index < stop; index++) {
-      if (isItem(lines[index]) && quantity.test(lines[index])) return index;
-    }
-    return header;
-  }
-  const position = Number(issue.subKey.replace(/[^0-9]/g, ''));
-  let seen = 0;
-  for (let index = header + 1; index < stop; index++) {
-    if (!isItem(lines[index])) continue;
-    seen += 1;
-    if (seen === position) return index;
-  }
-  return header;
-}
 // The preview travels a long way, so the motion is short and front-loaded: most of the distance is
 // covered in the first third and the rest eases out, which reads as quick rather than abrupt.
 const OVERLAY_MS = 240;
@@ -142,7 +124,10 @@ export const ExportModal: React.FC<ExportModalProps> = ({
 }) => {
   const { t, tb } = useT();
   const isAr = appLang === 'ar';
-  const dialogRef = useDialog(isOpen, onClose);
+  // Escape peels the preview's layers one at a time: the search bar, then the expanded panel, then the
+  // dialog. useDialog listens on the document in the capture phase and stops the key there, so an
+  // onKeyDown on the search input never sees Escape; this is the one place it can be handled.
+  const dialogRef = useDialog(isOpen, () => handleDialogEscape());
   const [options, setOptions] = useState<ExportOptions>(defaultExportOptions);
   const [copied, setCopied] = useState(false);
   // The placeholder/tag warning starts expanded; its title toggles it open/closed.
@@ -195,12 +180,14 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   const searchInputRef = useRef<HTMLInputElement>(null);
   // Whether the bar is what opened the panel, so closing the bar can put the panel back.
   const searchOpenedPreview = useRef(false);
-  const blockingIssues = useMemo(
-    () =>
-      analyzeProjectQa(itemsToExport, project.targetLang).allIssues.filter(
-        (iss) => iss.severity === 'error' && (iss.category === 'placeholder' || iss.category === 'html')
-      ),
+  // One QA pass feeds both the export guard and the marks in the preview.
+  const qaIssues = useMemo(
+    () => analyzeProjectQa(itemsToExport, project.targetLang).allIssues,
     [itemsToExport, project.targetLang]
+  );
+  const blockingIssues = useMemo(
+    () => qaIssues.filter((iss) => iss.severity === 'error' && (iss.category === 'placeholder' || iss.category === 'html')),
+    [qaIssues]
   );
   const exportBlocked = blockingIssues.length > 0 && !allowBroken;
 
@@ -212,15 +199,19 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   // Every problem the QA pass reports for the strings this preview shows, resolved to the line of
   // the generated XML that declares it, in document order. Display only: nothing here touches the
   // XML that gets copied or saved.
+  // The generated XML split once: the QA marks and the search both read it.
+  const xmlLines = useMemo(() => generatedXml.split('\n'), [generatedXml]);
+  // Read on every render, so switching the app's language while the dialog is open refreshes the notes.
+  const arabicNotes = isRtlLanguageCode(getActiveLanguage());
+
   const previewIssues = useMemo(() => {
-    const issues = analyzeProjectQa(itemsToExport, project.targetLang).allIssues;
-    if (issues.length === 0) return [] as PreviewIssue[];
-    const lines = generatedXml.split('\n');
-    const arabic = isRtlLanguageCode(getActiveLanguage());
+    if (qaIssues.length === 0) return [] as PreviewIssue[];
+    const lines = xmlLines;
+    const nameIndex = indexNameLines(lines);
     const itemsById = new Map(itemsToExport.map((item) => [item.id, item]));
     const out: PreviewIssue[] = [];
-    for (const iss of issues) {
-      const line = resolveIssueLine(lines, iss, itemsById.get(iss.itemId));
+    for (const iss of qaIssues) {
+      const line = resolveIssueLine(lines, nameIndex, iss, itemsById.get(iss.itemId));
       if (line < 0) continue;
       const text = lines[line] ?? '';
       // A token the QA pass names but the line does not contain is the missing half of the pair:
@@ -231,11 +222,11 @@ export const ExportModal: React.FC<ExportModalProps> = ({
         line,
         tokens: present,
         missing: iss.tokens.length > 0 && present.length === 0,
-        message: arabic ? iss.messageAr : iss.messageEn,
+        message: stripSubKeyPrefix(arabicNotes ? iss.messageAr : iss.messageEn, iss.subKey),
       });
     }
     return out.sort((a, b) => a.line - b.line);
-  }, [itemsToExport, project.targetLang, generatedXml]);
+  }, [itemsToExport, qaIssues, xmlLines, arabicNotes]);
 
   // The preview is a grid of rows: one row per line of XML, plus a row of its own under any line
   // that has a problem. Splitting the text into rows is what makes a line number correct by
@@ -283,20 +274,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   // Every occurrence of the search text in reading order: line by line, and left to right inside a
   // line, so two hits on the same line are two separate stops. Case-insensitive, because a search
   // for a key name should find it whatever the tag around it looks like.
-  const searchHits = useMemo<SearchHit[]>(() => {
-    const term = searchTerm.toLowerCase();
-    if (!term) return [];
-    const out: SearchHit[] = [];
-    generatedXml.split('\n').forEach((line, index) => {
-      const hay = line.toLowerCase();
-      let at = hay.indexOf(term);
-      while (at >= 0) {
-        out.push({ line: index, start: at, end: at + term.length, index: out.length });
-        at = hay.indexOf(term, at + term.length);
-      }
-    });
-    return out;
-  }, [generatedXml, searchTerm]);
+  const searchHits = useMemo<SearchHit[]>(() => findSearchHits(xmlLines, searchTerm), [xmlLines, searchTerm]);
 
   const hitsByLine = useMemo(() => {
     const map = new Map<number, SearchHit[]>();
@@ -415,6 +393,8 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   // The scrollbar thumb is hidden at rest and only shows while the block is being scrolled.
   const [previewScrolling, setPreviewScrolling] = useState(false);
   const scrollTimer = useRef<number | null>(null);
+  // The expanded panel's indicator has its own timer: sharing one made each panel cancel the other's.
+  const expandedScrollTimer = useRef<number | null>(null);
   const handlePreviewScroll = () => {
     syncPreviewEnd();
     // While the layer is coming down nobody is scrolling the panel: an event here is the layout
@@ -432,6 +412,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   }, [generatedXml]);
   useEffect(() => () => {
     if (scrollTimer.current) window.clearTimeout(scrollTimer.current);
+    if (expandedScrollTimer.current) window.clearTimeout(expandedScrollTimer.current);
     if (collapseTimer.current) window.clearTimeout(collapseTimer.current);
     if (expandTimer.current) window.clearTimeout(expandTimer.current);
   }, []);
@@ -488,6 +469,36 @@ export const ExportModal: React.FC<ExportModalProps> = ({
     query.addEventListener('change', onChange);
     return () => query.removeEventListener('change', onChange);
   }, []);
+
+  // The dialog stays mounted while it is closed (App keeps it in the tree), so without this a dialog
+  // closed with the preview expanded, or with a search open, would come back that way. State is put
+  // away during the render that sees `isOpen` turn false (React's pattern for state that follows a
+  // prop); the refs are cleared in the effect below.
+  const [wasOpen, setWasOpen] = useState(isOpen);
+  if (wasOpen !== isOpen) {
+    setWasOpen(isOpen);
+    if (!isOpen) {
+      setOverlayOpen(false);
+      setOverlayRect(null);
+      setOverlayAnimating(false);
+      setIconExpanded(false);
+      setBackdropShown(false);
+      setGutterShown(false);
+      setControlsShown(false);
+      setStripOpen(false);
+      setErrorNav(false);
+      setErrorPos(0);
+      setSearchOpen(false);
+      setSearchTerm('');
+      setSearchPos(0);
+    }
+  }
+  useEffect(() => {
+    if (isOpen) return;
+    collapsePending.current = false;
+    expandPending.current = false;
+    searchOpenedPreview.current = false;
+  }, [isOpen]);
 
   // Where the preview block sits right now (its header row and its panel), and where the expanded
   // layer starts and ends inside the same body.
@@ -591,6 +602,10 @@ export const ExportModal: React.FC<ExportModalProps> = ({
       scrollTimer.current = null;
     }
     setPreviewScrolling(false);
+    if (expandedScrollTimer.current) {
+      window.clearTimeout(expandedScrollTimer.current);
+      expandedScrollTimer.current = null;
+    }
     setExpandedScrolling(false);
     expandPending.current = false;
     if (expandTimer.current) {
@@ -619,6 +634,9 @@ export const ExportModal: React.FC<ExportModalProps> = ({
     if (overlayPanelRef.current && previewRef.current) {
       overlayPanelRef.current.scrollTop = previewRef.current.scrollTop;
     }
+    // The button that opened the layer sits in the list that just became inert, so the focus would
+    // fall to the page. Put it on the panel (the search field, when it is open, takes it next).
+    overlayPanelRef.current?.focus({ preventScroll: true });
     // The gutter's own width, measured while it is still clipped to nothing, gives the animation
     // its end value whatever the line count.
     if (gutterRef.current) setGutterW(gutterRef.current.getBoundingClientRect().width);
@@ -644,10 +662,25 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   }, [overlayOpen]);
 
   // Put the list back where it was when the layer closes, whatever moved it in between.
+  const overlayWasOpen = useRef(false);
+  const isOpenRef = useRef(isOpen);
   useEffect(() => {
-    if (overlayOpen) return;
+    isOpenRef.current = isOpen;
+  }, [isOpen]);
+  useEffect(() => {
+    if (overlayOpen) {
+      overlayWasOpen.current = true;
+      return;
+    }
     const list = listRef.current;
     if (list && list.scrollTop !== listScrollRef.current) list.scrollTop = listScrollRef.current;
+    // The layer took the focus with it when it went: hand it back to the button that opened it.
+    if (overlayWasOpen.current) {
+      overlayWasOpen.current = false;
+      if (isOpenRef.current && (!document.activeElement || document.activeElement === document.body)) {
+        document.getElementById('export-preview-expand-btn')?.focus({ preventScroll: true });
+      }
+    }
   }, [overlayOpen]);
 
   // A rotation or a resize while the panel is open re-fits it to the body without animating.
@@ -742,14 +775,10 @@ export const ExportModal: React.FC<ExportModalProps> = ({
     setOverlayRect(m.expanded);
   };
 
-  // Line numbers for the expanded preview only. They live in their own gutter, so the code keeps
-  // its own line boxes and bidi behaviour, and they are never part of the copied or exported text.
-  const previewLineNumbers = useMemo(() => {
-    const count = generatedXml.split('\n').length;
-    let out = '';
-    for (let n = 1; n <= count; n++) out += (n === 1 ? '' : '\n') + n;
-    return out;
-  }, [generatedXml]);
+  // Line numbers are drawn per row, in their own gutter cell, so the code keeps its own line boxes and
+  // bidi behaviour and the numbers are never part of the copied or exported text. The column is as wide
+  // as the widest number, so measuring that one number is enough.
+  const widestLineNumber = String(previewRows.length);
 
   // The number column's width and the panel's inset from the body are needed before the preview is
   // ever opened: the squeezed panel's left padding is built from them. Measured before paint, when
@@ -758,7 +787,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
     if (gutterRef.current) setGutterW(gutterRef.current.getBoundingClientRect().width);
     const m = measurePreview();
     if (m) setOverlayRowInset(m.rowInset);
-  }, [isOpen, previewLineNumbers]);
+  }, [isOpen, widestLineNumber]);
 
   useLayoutEffect(() => {
     const sc = overlayPanelRef.current;
@@ -776,16 +805,16 @@ export const ExportModal: React.FC<ExportModalProps> = ({
       if (!cell || !note) continue;
       const offset = firstInkOffset(cell);
       if (offset === null) continue;
-      // Indent first, then measure where the note actually starts, so its width is what is left of
-      // the panel from there. Both values go into state for the next render.
-      note.style.paddingLeft = `${offset}px`;
+      // A note's box starts where the number column ends, whatever its own padding is, so reading it
+      // needs no write first. Reads only: one layout however many notes there are. Both values go
+      // into state for the next render.
       const left = note.getBoundingClientRect().left;
       boxes[Number(row.dataset.previewLine)] = {
         indent: offset,
         width: Math.max(90, Math.round(edge - left)),
       };
     }
-    setNoteBoxes(boxes);
+    setNoteBoxes((prev) => (sameNoteBoxes(prev, boxes) ? prev : boxes));
   }, [previewRows, overlayOpen, gutterW, gutterShown]);
 
   // The squeezed panel explains a marked line the same way: the note starts on the first ink of its
@@ -804,11 +833,10 @@ export const ExportModal: React.FC<ExportModalProps> = ({
       if (!cell || !note) continue;
       const offset = firstInkOffset(cell);
       if (offset === null) continue;
-      note.style.paddingLeft = `${offset}px`;
       const left = note.getBoundingClientRect().left;
       boxes[Number(row.dataset.collapsedLine)] = { indent: offset, width: Math.max(90, Math.round(edge - left)) };
     }
-    setCollapsedNoteBoxes(boxes);
+    setCollapsedNoteBoxes((prev) => (sameNoteBoxes(prev, boxes) ? prev : boxes));
     // isOpen is here because this panel is only in the document while the dialog is open: without it
     // the measurement would run once against a panel that was not there yet and never run again.
   }, [collapsedRows, previewIssues, overlayOpen, isOpen]);
@@ -868,7 +896,8 @@ export const ExportModal: React.FC<ExportModalProps> = ({
     // the arrows always mean one thing.
     setErrorNav(false);
     setSearchPos(0);
-    setSearchTerm(searchInputRef.current?.value ?? '');
+    // A term of only spaces is not a search: untrimmed it would mark every space in the file.
+    setSearchTerm((searchInputRef.current?.value ?? '').trim());
   };
 
   const openSearch = () => {
@@ -891,6 +920,13 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   };
 
   const toggleSearch = () => (searchOpen ? closeSearch() : openSearch());
+
+  // See useDialog above: the innermost open layer takes the Escape.
+  const handleDialogEscape = () => {
+    if (searchOpen) closeSearch();
+    else if (overlayOpen) closeOverlay();
+    else onClose();
+  };
 
   const stepSearch = (dir: 1 | -1) => {
     const total = searchHits.length;
@@ -950,8 +986,8 @@ export const ExportModal: React.FC<ExportModalProps> = ({
       return;
     }
     setExpandedScrolling(true);
-    if (scrollTimer.current) window.clearTimeout(scrollTimer.current);
-    scrollTimer.current = window.setTimeout(() => setExpandedScrolling(false), 700);
+    if (expandedScrollTimer.current) window.clearTimeout(expandedScrollTimer.current);
+    expandedScrollTimer.current = window.setTimeout(() => setExpandedScrolling(false), 700);
   };
 
   if (!isOpen) return null;
@@ -1255,7 +1291,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                 aria-pressed={searchOpen}
                 aria-label={t(searchOpen ? 'clear_search' : 'search_in_preview')}
                 title={t(searchOpen ? 'clear_search' : 'search_in_preview')}
-                className="inline-flex h-3.5 w-3.5 items-center justify-center text-[#0B57D0] dark:text-[#A8C7FA] cursor-pointer"
+                className={`inline-flex h-3.5 w-3.5 items-center justify-center text-[#0B57D0] dark:text-[#A8C7FA] cursor-pointer ${HIT_AREA}`}
               >
                 {searchOpen ? <X className="h-3.5 w-3.5" /> : <Search className="h-3.5 w-3.5" />}
               </button>
@@ -1266,7 +1302,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                 aria-expanded={overlayOpen}
                 aria-label={overlayOpen ? t('collapse_preview') : t('expand_preview')}
                 title={overlayOpen ? t('collapse_preview') : t('expand_preview')}
-                className="relative inline-flex h-3.5 w-3.5 items-center justify-center text-[#0B57D0] dark:text-[#A8C7FA] cursor-pointer"
+                className={`relative inline-flex h-3.5 w-3.5 items-center justify-center text-[#0B57D0] dark:text-[#A8C7FA] cursor-pointer ${HIT_AREA}`}
               >
                 <Maximize2
                   className={`absolute inset-0 h-3.5 w-3.5${reduceMotion ? '' : ' transition-all duration-200'} ${iconExpanded ? 'rotate-90 scale-50 opacity-0' : 'rotate-0 scale-100 opacity-100'}`}
@@ -1279,7 +1315,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                 onClick={handleCopy}
                 aria-label={copied ? t('copied') : t('copy_raw_xml')}
                 title={copied ? t('copied') : t('copy_raw_xml')}
-                className="inline-flex items-center text-[#0B57D0] dark:text-[#A8C7FA] cursor-pointer"
+                className={`inline-flex items-center text-[#0B57D0] dark:text-[#A8C7FA] cursor-pointer ${HIT_AREA}`}
               >
                 {copied ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
               </button>
@@ -1301,7 +1337,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                     the panel that is always mounted, so the width is known before the preview opens. */}
                 <div aria-hidden="true" className="pointer-events-none invisible h-0 w-0 overflow-hidden">
                   <pre ref={gutterRef} className="preview-gutter w-max whitespace-pre pe-1 text-left">
-                    {previewLineNumbers}
+                    {widestLineNumber}
                   </pre>
                 </div>
                 {/* One row per line, so a line that carries a problem wears the same tint and the
@@ -1450,7 +1486,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                       onClick={runSearch}
                       aria-label={t('run_search')}
                       title={t('run_search')}
-                      className="inline-flex h-4 w-4 shrink-0 items-center justify-center text-slate-500 dark:text-slate-400 hover:text-[#0B57D0] dark:hover:text-[#A8C7FA] cursor-pointer"
+                      className={`inline-flex h-4 w-4 shrink-0 items-center justify-center text-slate-500 dark:text-slate-400 hover:text-[#0B57D0] dark:hover:text-[#A8C7FA] cursor-pointer ${HIT_AREA}`}
                     >
                       <Search className="h-3.5 w-3.5" />
                     </button>
@@ -1462,14 +1498,11 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                       dir="auto"
                       autoComplete="off"
                       spellCheck={false}
-                      placeholder={t('search_key_or_text')}
+                      placeholder={t('search_in_preview_placeholder')}
                       onKeyDown={(e) => {
                         if (e.key === 'Enter') {
                           e.preventDefault();
                           runSearch();
-                        } else if (e.key === 'Escape') {
-                          e.preventDefault();
-                          closeSearch();
                         }
                       }}
                       className="min-w-0 flex-1 bg-transparent text-xs text-slate-700 outline-none placeholder:text-slate-400 dark:text-slate-200"
@@ -1484,7 +1517,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                     aria-pressed
                     aria-label={t('clear_search')}
                     title={t('clear_search')}
-                    className="inline-flex h-3.5 w-3.5 shrink-0 items-center justify-center text-[#0B57D0] dark:text-[#A8C7FA] cursor-pointer"
+                    className={`inline-flex h-3.5 w-3.5 shrink-0 items-center justify-center text-[#0B57D0] dark:text-[#A8C7FA] cursor-pointer ${HIT_AREA}`}
                   >
                     <X className="h-3.5 w-3.5" />
                   </button>
@@ -1502,7 +1535,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                     onClick={toggleSearch}
                     aria-label={t('search_in_preview')}
                     title={t('search_in_preview')}
-                    className="inline-flex h-3.5 w-3.5 items-center justify-center text-[#0B57D0] dark:text-[#A8C7FA] cursor-pointer"
+                    className={`inline-flex h-3.5 w-3.5 items-center justify-center text-[#0B57D0] dark:text-[#A8C7FA] cursor-pointer ${HIT_AREA}`}
                   >
                     <Search className="h-3.5 w-3.5" />
                   </button>
@@ -1513,7 +1546,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                   onClick={closeOverlay}
                   aria-label={t('collapse_preview')}
                   title={t('collapse_preview')}
-                  className="relative inline-flex h-3.5 w-3.5 items-center justify-center text-[#0B57D0] dark:text-[#A8C7FA] cursor-pointer"
+                  className={`relative inline-flex h-3.5 w-3.5 items-center justify-center text-[#0B57D0] dark:text-[#A8C7FA] cursor-pointer ${HIT_AREA}`}
                 >
                   <Maximize2
                     className={`absolute inset-0 h-3.5 w-3.5${reduceMotion ? '' : ' transition-all duration-200'} ${iconExpanded ? 'rotate-90 scale-50 opacity-0' : 'rotate-0 scale-100 opacity-100'}`}
@@ -1527,7 +1560,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                   onClick={handleCopy}
                   aria-label={copied ? t('copied') : t('copy_raw_xml')}
                   title={copied ? t('copied') : t('copy_raw_xml')}
-                  className="inline-flex items-center text-[#0B57D0] dark:text-[#A8C7FA] cursor-pointer"
+                  className={`inline-flex items-center text-[#0B57D0] dark:text-[#A8C7FA] cursor-pointer ${HIT_AREA}`}
                 >
                   {copied ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
                 </button>
@@ -1677,12 +1710,14 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                 >
                   <ChevronDown className="h-3.5 w-3.5" />
                 </button>
-                {searchNav ? (
+                {searchActive ? (
                   <span
                     id="export-preview-search-pos"
+                    role="status"
+                    aria-live="polite"
                     className="ms-1 text-[10px] font-medium tabular-nums text-slate-500 dark:text-slate-200"
                   >
-                    {searchPos + 1}/{searchHits.length}
+                    {searchNav ? searchPos + 1 : 0}/{searchHits.length}
                   </span>
                 ) : errorNav && previewIssues.length > 0 ? (
                   <span

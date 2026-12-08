@@ -1,12 +1,11 @@
-import { Fragment, useMemo, type ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 
 /**
  * Display-only syntax colouring for the XML preview.
  *
- * The tokens concatenate back to the exact input string, so the rendered <pre> holds the same
- * characters it always did: selection, copy and the generated file are unaffected. Colour is the
- * only thing added - no weights, no italics, no isolation - so glyph metrics, wrapping and bidi
- * order stay put.
+ * The tokens concatenate back to the exact input string, so the preview holds the same characters
+ * the generated file does: selection, copy and the file itself are unaffected. The tokenizer only
+ * adds colour; the bidi isolation lives in isolateRuns, which wraps runs without touching them.
  */
 
 type TokenType = 'text' | 'punct' | 'tag' | 'attr' | 'string' | 'comment' | 'decl';
@@ -179,29 +178,3 @@ export function isolateRuns(text: string, keyPrefix: string): ReactNode[] {
   if (last < text.length) nodes.push(<Fragment key={`${keyPrefix}-t${last}`}>{text.slice(last)}</Fragment>);
   return nodes;
 }
-
-const HighlightedXml = ({ xml }: { xml: string }) => {
-  const tokens = useMemo(() => tokenizeXml(xml), [xml]);
-  return (
-    <>
-      {tokens.map((token, index) => {
-        // A value is one paragraph of its own direction; the tags and attributes around it are
-        // isolated Latin, so neither can drag the other out of place in an RTL translation.
-        if (token.type === 'text') {
-          return (
-            <span key={index} className="bidi-value">
-              {isolateRuns(token.value, `t${index}`)}
-            </span>
-          );
-        }
-        return (
-          <span key={index} className={`${CLASS[token.type]} bidi-iso`}>
-            {token.value}
-          </span>
-        );
-      })}
-    </>
-  );
-};
-
-export default HighlightedXml;
