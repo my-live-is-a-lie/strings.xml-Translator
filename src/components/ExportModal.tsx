@@ -1,6 +1,6 @@
 import { sourceLangLabel } from '../shared/sourceLang';
 import React, { useState, useMemo, useRef, useEffect, useLayoutEffect } from 'react';
-import { X, Download, Share2, Copy, Check, Sliders, Filter, ShieldAlert, TriangleAlert, ChevronDown, ChevronUp, Maximize2, Minimize2 } from 'lucide-react';
+import { X, Download, Share2, Copy, Check, Sliders, Filter, ShieldAlert, TriangleAlert, ChevronDown, ChevronUp, Maximize2, Minimize2, Search } from 'lucide-react';
 import { useDialog } from '../utils/editor/useDialog';
 import { FilterStatus, ResourceItem, SourceFilter, TranslationProject } from '../types';
 import { copyTextToClipboard } from '../utils/storage/storage';
@@ -26,6 +26,10 @@ type PreviewIssue = {
   missing: boolean;
   message: string;
 };
+
+// One occurrence of the search text: which line of the generated XML, which characters inside that
+// line, and where it stands in the whole run of hits.
+type SearchHit = { line: number; start: number; end: number; index: number };
 
 // The expanded preview travels between two boxes at the same speed, so the row above it and the
 // panel inside it stay in step while the layer grows over the dialog body.
@@ -174,6 +178,15 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   // the preview is standing.
   const [errorNav, setErrorNav] = useState(false);
   const [errorPos, setErrorPos] = useState(0);
+  // Search inside the preview. The bar lives with the expanded panel: opening it expands the panel,
+  // and collapsing the panel closes it. The text is read from the input when the search runs, so
+  // typing never re-renders a thousand rows.
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchTerm, setSearchTerm] = useState('');
+  const [searchPos, setSearchPos] = useState(0);
+  const searchInputRef = useRef<HTMLInputElement>(null);
+  // Whether the bar is what opened the panel, so closing the bar can put the panel back.
+  const searchOpenedPreview = useRef(false);
   const blockingIssues = useMemo(
     () =>
       analyzeProjectQa(itemsToExport, project.targetLang).allIssues.filter(
@@ -259,46 +272,104 @@ export const ExportModal: React.FC<ExportModalProps> = ({
     [previewRows],
   );
 
+  // Every occurrence of the search text in reading order: line by line, and left to right inside a
+  // line, so two hits on the same line are two separate stops. Case-insensitive, because a search
+  // for a key name should find it whatever the tag around it looks like.
+  const searchHits = useMemo<SearchHit[]>(() => {
+    const term = searchTerm.toLowerCase();
+    if (!term) return [];
+    const out: SearchHit[] = [];
+    generatedXml.split('\n').forEach((line, index) => {
+      const hay = line.toLowerCase();
+      let at = hay.indexOf(term);
+      while (at >= 0) {
+        out.push({ line: index, start: at, end: at + term.length, index: out.length });
+        at = hay.indexOf(term, at + term.length);
+      }
+    });
+    return out;
+  }, [generatedXml, searchTerm]);
+
+  const hitsByLine = useMemo(() => {
+    const map = new Map<number, SearchHit[]>();
+    for (const hit of searchHits) {
+      const list = map.get(hit.line);
+      if (list) list.push(hit);
+      else map.set(hit.line, [hit]);
+    }
+    return map;
+  }, [searchHits]);
+
+  const searchActive = searchTerm.trim().length > 0;
+  // While a search has results the arrows belong to it: one pair of arrows, one counter, one thing
+  // they can be stepping through at a time.
+  const searchNav = searchActive && searchHits.length > 0;
+  const activeHit = searchNav ? searchHits[Math.min(searchPos, searchHits.length - 1)].index : -1;
+
   // Colour a line's tokens, wrapping only the offending token so the underline lands on it and
   // nowhere else. A value (a text token) is laid out as one paragraph of its own direction, so an
   // Arabic value reads as one sentence and the technical runs inside it keep their logical places;
   // the tags and attributes around it stay isolated LTR. Every branch returns the characters the
   // tokenizer produced, in the order it produced them.
-  const renderLineTokens = (tokens: XmlToken[], marks: string[]) => {
-    const splitByMarks = (value: string) => {
-      let parts: { text: string; bad: boolean }[] = [{ text: value, bad: false }];
+  const renderLineTokens = (
+    tokens: XmlToken[],
+    marks: string[],
+    hits?: SearchHit[],
+    activeHit?: number,
+  ) => {
+    // One pass over the token's own characters. A QA mark and a search hit both cut the token into
+    // pieces, and each piece carries whichever of the two covers it; the characters themselves are
+    // never touched, so selection, copy and the exported file stay exactly as they were.
+    const splitToken = (value: string, start: number) => {
+      const ranges: { s: number; e: number; bad: boolean; hit: number | null }[] = [];
       for (const mark of marks) {
-        const next: { text: string; bad: boolean }[] = [];
-        for (const part of parts) {
-          if (part.bad || !part.text.includes(mark)) {
-            next.push(part);
-            continue;
-          }
-          let rest = part.text;
-          let at = rest.indexOf(mark);
-          while (at >= 0) {
-            if (at > 0) next.push({ text: rest.slice(0, at), bad: false });
-            next.push({ text: mark, bad: true });
-            rest = rest.slice(at + mark.length);
-            at = rest.indexOf(mark);
-          }
-          if (rest) next.push({ text: rest, bad: false });
+        if (!mark) continue;
+        let at = value.indexOf(mark);
+        while (at >= 0) {
+          ranges.push({ s: at, e: at + mark.length, bad: true, hit: null });
+          at = value.indexOf(mark, at + mark.length);
         }
-        parts = next;
       }
+      for (const hit of hits ?? []) {
+        const s = Math.max(hit.start - start, 0);
+        const e = Math.min(hit.end - start, value.length);
+        if (e > s) ranges.push({ s, e, bad: false, hit: hit.index });
+      }
+      if (ranges.length === 0) return [{ text: value, bad: false, hit: null as number | null }];
+      ranges.sort((a, b) => a.s - b.s || b.e - a.e);
+      const parts: { text: string; bad: boolean; hit: number | null }[] = [];
+      let cur = 0;
+      for (const r of ranges) {
+        const from = Math.max(r.s, cur);
+        if (from > cur) parts.push({ text: value.slice(cur, from), bad: false, hit: null });
+        const to = Math.max(r.e, from);
+        if (to > from) parts.push({ text: value.slice(from, to), bad: r.bad, hit: r.hit });
+        cur = Math.max(cur, to);
+      }
+      if (cur < value.length) parts.push({ text: value.slice(cur), bad: false, hit: null });
       return parts;
     };
 
+    const hitClass = (hit: number | null) =>
+      hit === null ? '' : hit === activeHit ? ' preview-search-hit is-current' : ' preview-search-hit';
+    const hitAttr = (hit: number | null) => (hit === null ? undefined : { 'data-search-hit': hit });
+
     const out: React.ReactNode[] = [];
+    let offset = 0;
     tokens.forEach((token, ti) => {
-      const parts = splitByMarks(token.value);
+      const parts = splitToken(token.value, offset);
+      offset += token.value.length;
       if (token.type === 'text') {
         // One wrapper for the whole value: it is what keeps the sentence in one piece.
         out.push(
           <span key={ti} className="bidi-value">
             {parts.map((part, pi) =>
-              part.bad ? (
-                <span key={`b${pi}`} className="preview-bad-token">
+              part.bad || part.hit !== null ? (
+                <span
+                  key={`b${pi}`}
+                  className={`${part.bad ? 'preview-bad-token' : ''}${hitClass(part.hit)}`.trim()}
+                  {...hitAttr(part.hit)}
+                >
                   {isolateRuns(part.text, `${ti}-${pi}`)}
                 </span>
               ) : (
@@ -313,19 +384,12 @@ export const ExportModal: React.FC<ExportModalProps> = ({
       const base = `${cls ?? ''} bidi-iso`.trim();
       parts.forEach((part, pi) => {
         if (!part.text) return;
-        if (part.bad) {
-          out.push(
-            <span key={`${ti}-${pi}`} className={`${base} preview-bad-token`}>
-              {part.text}
-            </span>
-          );
-        } else {
-          out.push(
-            <span key={`${ti}-${pi}`} className={base}>
-              {part.text}
-            </span>
-          );
-        }
+        const extra = `${part.bad ? ' preview-bad-token' : ''}${hitClass(part.hit)}`;
+        out.push(
+          <span key={`${ti}-${pi}`} className={`${base}${extra}`} {...hitAttr(part.hit)}>
+            {part.text}
+          </span>
+        );
       });
     });
     return out;
@@ -473,9 +537,15 @@ export const ExportModal: React.FC<ExportModalProps> = ({
     if (!overlayOpen || collapsePending.current) return;
     const m = measurePreview();
     if (!m) return;
-    // Error navigation belongs to the expanded panel only.
+    // Error navigation belongs to the expanded panel only, and so does the search bar: collapsing
+    // the panel takes the bar and its marks down with it.
     setErrorNav(false);
     setErrorPos(0);
+    searchOpenedPreview.current = false;
+    setSearchOpen(false);
+    setSearchTerm('');
+    setSearchPos(0);
+    if (searchInputRef.current) searchInputRef.current.value = '';
     // The list stays exactly where it was; the preview card keeps the code position it had before
     // the layer opened, so the hand-off shows the same lines at the same size.
     setIconExpanded(false);
@@ -768,6 +838,86 @@ export const ExportModal: React.FC<ExportModalProps> = ({
     setErrorPos(next);
     scrollToPreviewLine(previewIssues[next].line);
   };
+
+  const runSearch = () => {
+    // The warning navigation gives the arrows up for the length of the search, so the counter and
+    // the arrows always mean one thing.
+    setErrorNav(false);
+    setSearchPos(0);
+    setSearchTerm(searchInputRef.current?.value ?? '');
+  };
+
+  const openSearch = () => {
+    setSearchOpen(true);
+    setSearchPos(0);
+    if (!overlayOpen) {
+      searchOpenedPreview.current = true;
+      openOverlay();
+    }
+  };
+
+  const closeSearch = () => {
+    const restore = searchOpenedPreview.current;
+    searchOpenedPreview.current = false;
+    setSearchOpen(false);
+    setSearchTerm('');
+    setSearchPos(0);
+    if (searchInputRef.current) searchInputRef.current.value = '';
+    if (restore && overlayOpen) closeOverlay();
+  };
+
+  const toggleSearch = () => (searchOpen ? closeSearch() : openSearch());
+
+  const stepSearch = (dir: 1 | -1) => {
+    const total = searchHits.length;
+    if (total === 0) return;
+    setSearchPos((pos) => (pos + dir + total) % total);
+  };
+
+  // Bring the current hit into view: the line it sits on is centred, and a hit that falls off the
+  // side of a long line scrolls the panel sideways just far enough to show it, clear of the number
+  // column. Both jump, the same way stepping through errors moves the panel.
+  const scrollToSearchHit = (hit: SearchHit | undefined) => {
+    const sc = overlayPanelRef.current;
+    if (!sc || !hit) return;
+    const el = sc.querySelector<HTMLElement>(`[data-search-hit="${hit.index}"]`);
+    if (!el) return;
+    const scRect = sc.getBoundingClientRect();
+    const left = sc.scrollLeft;
+    const row = el.closest<HTMLElement>('[data-preview-line]');
+    if (row) {
+      const rowRect = row.getBoundingClientRect();
+      const rowTop = rowRect.top - scRect.top + sc.scrollTop;
+      const note = row.nextElementSibling as HTMLElement | null;
+      const noteH = note && note.hasAttribute('data-preview-note') ? note.getBoundingClientRect().height : 0;
+      let target = rowTop - Math.max(0, (sc.clientHeight - rowRect.height) / 2);
+      const keepNote = rowTop + rowRect.height + noteH + 6 - sc.clientHeight;
+      if (keepNote > target) target = keepNote;
+      sc.scrollTop = Math.max(0, Math.min(sc.scrollHeight - sc.clientHeight, target));
+    }
+    const elRect = el.getBoundingClientRect();
+    const clearOfNumbers = scRect.left + GUTTER_INSET + gutterW + 8;
+    if (elRect.left < clearOfNumbers) {
+      sc.scrollLeft = Math.max(0, left + (elRect.left - clearOfNumbers));
+    } else if (elRect.right > scRect.right - 16) {
+      sc.scrollLeft = left + (elRect.right - (scRect.right - 16));
+    }
+  };
+
+  // The panel follows the search position, and the bar takes the focus as soon as it is there.
+  useEffect(() => {
+    if (!searchNav) return;
+    scrollToSearchHit(searchHits[Math.min(searchPos, searchHits.length - 1)]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchHits, searchPos, searchNav]);
+
+  useLayoutEffect(() => {
+    if (!searchOpen) return;
+    const el = searchInputRef.current;
+    if (!el) return;
+    el.focus();
+    el.select();
+  }, [searchOpen, overlayOpen]);
 
   // The expanded panel keeps the preview's own habit: the thumb only shows while it is scrolling.
   const handleExpandedScroll = () => {
@@ -1068,10 +1218,23 @@ export const ExportModal: React.FC<ExportModalProps> = ({
           {/* Live XML Preview */}
           <div className="space-y-1.5">
             <div ref={flowRowRef} className="flex items-center justify-between text-xs text-slate-600 dark:text-slate-400">
-              <span data-i18n className="font-semibold text-slate-700 dark:text-slate-300">
-                {t('live_preview')}
-              </span>
+              {!searchOpen && (
+                <span data-i18n className="font-semibold text-slate-700 dark:text-slate-300">
+                  {t('live_preview')}
+                </span>
+              )}
               <div className="flex items-center gap-2">
+              <button
+                type="button"
+                id="export-preview-search-btn"
+                onClick={toggleSearch}
+                aria-pressed={searchOpen}
+                aria-label={t(searchOpen ? 'clear_search' : 'search_in_preview')}
+                title={t(searchOpen ? 'clear_search' : 'search_in_preview')}
+                className="inline-flex h-3.5 w-3.5 items-center justify-center text-[#0B57D0] dark:text-[#A8C7FA] cursor-pointer"
+              >
+                {searchOpen ? <X className="h-3.5 w-3.5" /> : <Search className="h-3.5 w-3.5" />}
+              </button>
               <button
                 type="button"
                 id="export-preview-expand-btn"
@@ -1249,10 +1412,58 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                   : 'none',
               }}
             >
-              <span data-i18n className="font-semibold text-slate-700 dark:text-slate-300">
-                {t('live_preview')}
-              </span>
+              {searchOpen ? (
+                <div className="flex min-w-0 flex-1 items-center gap-1.5 rounded-full border border-slate-200 bg-white py-0.5 ps-1 pe-2 dark:border-slate-700 dark:bg-slate-900">
+                  {/* The run button sits at the far end of the bar from the X, so the two are never
+                      under the same finger. */}
+                  <button
+                    type="button"
+                    id="export-preview-search-run"
+                    onClick={runSearch}
+                    aria-label={t('run_search')}
+                    title={t('run_search')}
+                    className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[#0B57D0] hover:bg-slate-100 dark:text-[#A8C7FA] dark:hover:bg-slate-800 cursor-pointer"
+                  >
+                    <Search className="h-3.5 w-3.5" />
+                  </button>
+                  <input
+                    ref={searchInputRef}
+                    id="export-preview-search-input"
+                    type="text"
+                    inputMode="search"
+                    dir="auto"
+                    autoComplete="off"
+                    spellCheck={false}
+                    placeholder={t('search_key_or_text')}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        runSearch();
+                      } else if (e.key === 'Escape') {
+                        e.preventDefault();
+                        closeSearch();
+                      }
+                    }}
+                    className="min-w-0 flex-1 bg-transparent text-xs text-slate-700 outline-none placeholder:text-slate-400 dark:text-slate-200"
+                  />
+                </div>
+              ) : (
+                <span data-i18n className="font-semibold text-slate-700 dark:text-slate-300">
+                  {t('live_preview')}
+                </span>
+              )}
               <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  id="export-preview-search-btn-expanded"
+                  onClick={toggleSearch}
+                  aria-pressed={searchOpen}
+                  aria-label={t(searchOpen ? 'clear_search' : 'search_in_preview')}
+                  title={t(searchOpen ? 'clear_search' : 'search_in_preview')}
+                  className="inline-flex h-3.5 w-3.5 items-center justify-center text-[#0B57D0] dark:text-[#A8C7FA] cursor-pointer"
+                >
+                  {searchOpen ? <X className="h-3.5 w-3.5" /> : <Search className="h-3.5 w-3.5" />}
+                </button>
                 <button
                   type="button"
                   id="export-preview-collapse-btn"
@@ -1309,6 +1520,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                 <div className="w-max" dir="ltr">
                   {previewRows.map((row) => {
                     const current = errorNav && previewIssues[errorPos]?.line === row.index;
+                    const rowHits = hitsByLine.get(row.index);
                     const gutterStyle = {
                       width: gutterShown ? gutterW : 0,
                       // The cell's right padding (pe-1) is a floor under a border-box width, so it has
@@ -1335,7 +1547,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                           >
                             {row.index + 1}
                           </span>
-                          <div className="whitespace-pre">{renderLineTokens(row.tokens, row.marks)}</div>
+                          <div className="whitespace-pre">{renderLineTokens(row.tokens, row.marks, rowHits, activeHit)}</div>
                         </div>
                         {row.note && (
                           <div data-preview-note="1" className="flex items-start">
@@ -1385,9 +1597,9 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                 <button
                   type="button"
                   id="export-preview-top"
-                  onClick={() => (errorNav ? stepError(-1) : scrollExpandedTo('start'))}
-                  aria-label={t(errorNav ? 'go_to_previous_error' : 'scroll_preview_to_start')}
-                  title={t(errorNav ? 'go_to_previous_error' : 'scroll_preview_to_start')}
+                  onClick={() => (searchNav ? stepSearch(-1) : errorNav ? stepError(-1) : scrollExpandedTo('start'))}
+                  aria-label={t(searchNav ? 'go_to_previous_result' : errorNav ? 'go_to_previous_error' : 'scroll_preview_to_start')}
+                  title={t(searchNav ? 'go_to_previous_result' : errorNav ? 'go_to_previous_error' : 'scroll_preview_to_start')}
                   className="inline-flex h-8 w-8 items-center justify-center rounded-full text-slate-500 transition hover:bg-slate-200/60 dark:text-slate-300 dark:hover:bg-white/10 cursor-pointer"
                 >
                   <ChevronUp className="h-3.5 w-3.5" />
@@ -1395,21 +1607,28 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                 <button
                   type="button"
                   id="export-preview-bottom"
-                  onClick={() => (errorNav ? stepError(1) : scrollExpandedTo('end'))}
-                  aria-label={t(errorNav ? 'go_to_next_error' : 'scroll_preview_to_end')}
-                  title={t(errorNav ? 'go_to_next_error' : 'scroll_preview_to_end')}
+                  onClick={() => (searchNav ? stepSearch(1) : errorNav ? stepError(1) : scrollExpandedTo('end'))}
+                  aria-label={t(searchNav ? 'go_to_next_result' : errorNav ? 'go_to_next_error' : 'scroll_preview_to_end')}
+                  title={t(searchNav ? 'go_to_next_result' : errorNav ? 'go_to_next_error' : 'scroll_preview_to_end')}
                   className="inline-flex h-8 w-8 items-center justify-center rounded-full text-slate-500 transition hover:bg-slate-200/60 dark:text-slate-300 dark:hover:bg-white/10 cursor-pointer"
                 >
                   <ChevronDown className="h-3.5 w-3.5" />
                 </button>
-                {errorNav && previewIssues.length > 0 && (
+                {searchNav ? (
+                  <span
+                    id="export-preview-search-pos"
+                    className="ms-1 text-[10px] font-medium tabular-nums text-slate-500 dark:text-slate-200"
+                  >
+                    {searchPos + 1}/{searchHits.length}
+                  </span>
+                ) : errorNav && previewIssues.length > 0 ? (
                   <span
                     id="export-preview-error-pos"
                     className="ms-1 text-[10px] font-medium tabular-nums text-slate-500 dark:text-slate-200"
                   >
                     {errorPos + 1}/{previewIssues.length}
                   </span>
-                )}
+                ) : null}
               </div>
               <button
                 type="button"
@@ -1424,7 +1643,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
               >
                 <span className="h-1 w-[22px] rounded-full bg-slate-400 dark:bg-white" />
               </button>
-              {previewIssues.length > 0 && (
+              {previewIssues.length > 0 && !searchActive && (
                 <div className="flex items-center gap-2">
                   <span
                     id="export-preview-error-count"
