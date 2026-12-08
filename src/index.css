@@ -405,13 +405,19 @@ html[data-theme="black-hole"] .xml-preview {
 .dark .preview-bad-token {
   box-shadow: inset 0 -2px 0 0 #f87171;
 }
-/* The explanation row: display only, never selectable, never counted. */
+/* A Latin or technical run inside an RTL value keeps its own direction and its logical place. */
+.bidi-iso {
+  unicode-bidi: isolate;
+  direction: ltr;
+}
+/* The explanation row: display only, never selectable, never counted. No inset of any kind, so
+   its first character sits on the same x as the first character of the line above it. */
 .preview-note {
   color: #57606a;
   font-size: 10px;
   line-height: 1.45;
   max-width: 40ch;
-  padding: 1px 0 3px 2px;
+  padding: 1px 0 3px 0;
   white-space: normal;
   -webkit-user-select: none;
   user-select: none;

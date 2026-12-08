@@ -19,6 +19,11 @@ import HighlightedXml, { tokenizeXmlLines, tokenClassName, type Token as XmlToke
 type OverlayRect = { top: number; left: number; width: number; height: number };
 
 // One problem, resolved onto the line of the preview it belongs to. Display only.
+// Latin and technical runs inside a translated value: placeholders, Latin words and entities.
+// Each one is isolated so the bidi algorithm cannot move it out of its logical place in an
+// Arabic line.
+const TECH_RUN = '%(?:\\d+\\$)?[-+ 0-9.]*[bcdefgopsx]|[A-Za-z][A-Za-z0-9_.:-]*|&(?:#\\d+|#x[0-9a-fA-F]+|[A-Za-z]+);';
+
 type PreviewIssue = {
   id: string;
   line: number;
@@ -188,6 +193,30 @@ export const ExportModal: React.FC<ExportModalProps> = ({
     });
   }, [previewLines, previewIssues]);
 
+  // Wrap the technical runs of one piece of text in their own isolated LTR boxes. Display only:
+  // every branch returns the characters it was given, in the order it was given them.
+  const isolateRuns = (text: string, keyPrefix: string) => {
+    const nodes: React.ReactNode[] = [];
+    const re = new RegExp(TECH_RUN, 'g');
+    let last = 0;
+    let match: RegExpExecArray | null;
+    while ((match = re.exec(text)) !== null) {
+      if (match.index > last) {
+        nodes.push(<React.Fragment key={`${keyPrefix}-t${match.index}`}>{text.slice(last, match.index)}</React.Fragment>);
+      }
+      nodes.push(
+        <span key={`${keyPrefix}-i${match.index}`} className="bidi-iso">
+          {match[0]}
+        </span>
+      );
+      last = match.index + match[0].length;
+    }
+    if (last < text.length) {
+      nodes.push(<React.Fragment key={`${keyPrefix}-t${last}`}>{text.slice(last)}</React.Fragment>);
+    }
+    return nodes;
+  };
+
   // Colour a line's tokens, wrapping only the offending token so the underline lands on it and
   // nowhere else. Every branch returns the same characters the tokenizer produced.
   const renderLineTokens = (tokens: XmlToken[], marks: string[]) => {
@@ -214,22 +243,25 @@ export const ExportModal: React.FC<ExportModalProps> = ({
         parts = next;
       }
       const cls = tokenClassName(token.type);
+      // Tag, attribute and punctuation tokens are Latin by nature: isolating each of them keeps a
+      // neutral character such as ">" from drifting to the far end of the neighbouring Arabic run.
+      const base = token.type === 'text' ? (cls ?? '') : `${cls ?? ''} bidi-iso`.trim();
       parts.forEach((part, pi) => {
         if (!part.text) return;
         if (part.bad) {
           out.push(
-            <span key={`${ti}-${pi}`} className={`${cls ?? ''} preview-bad-token`}>
-              {part.text}
+            <span key={`${ti}-${pi}`} className={`${base} preview-bad-token`.trim()}>
+              {isolateRuns(part.text, `${ti}-${pi}`)}
             </span>
           );
-        } else if (cls) {
-          out.push(
-            <span key={`${ti}-${pi}`} className={cls}>
-              {part.text}
-            </span>
-          );
+        } else if (token.type === 'text') {
+          out.push(<React.Fragment key={`${ti}-${pi}`}>{isolateRuns(part.text, `${ti}-${pi}`)}</React.Fragment>);
         } else {
-          out.push(<React.Fragment key={`${ti}-${pi}`}>{part.text}</React.Fragment>);
+          out.push(
+            <span key={`${ti}-${pi}`} className={base}>
+              {part.text}
+            </span>
+          );
         }
       });
     });
@@ -281,6 +313,9 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   const [expandedScrolling, setExpandedScrolling] = useState(false);
   const gutterRef = useRef<HTMLPreElement>(null);
   const [gutterW, setGutterW] = useState(0);
+  // Where the code text actually starts inside its cell: the XML's own indentation. The
+  // explanation row is indented by the same amount so its text begins on the same x.
+  const [noteIndent, setNoteIndent] = useState(0);
   const [gutterShown, setGutterShown] = useState(false);
   const [controlsShown, setControlsShown] = useState(false);
   const collapsePending = useRef(false);
@@ -505,6 +540,35 @@ export const ExportModal: React.FC<ExportModalProps> = ({
     for (let n = 1; n <= count; n++) out += (n === 1 ? '' : '\n') + n;
     return out;
   }, [generatedXml]);
+
+  useLayoutEffect(() => {
+    const sc = overlayPanelRef.current;
+    if (!sc) return;
+    const rows = [...sc.querySelectorAll<HTMLElement>('[data-preview-line]')];
+    const cell = rows
+      .map((row) => row.querySelector<HTMLElement>('div.whitespace-pre'))
+      .find((el): el is HTMLElement => !!el && (el.textContent ?? '').startsWith('  '));
+    if (!cell) return;
+    const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
+    let node: Node | null = null;
+    let at = -1;
+    let next: Node | null;
+    while ((next = walker.nextNode())) {
+      const text = next.nodeValue ?? '';
+      const i = text.search(/\S/);
+      if (i >= 0) {
+        node = next;
+        at = i;
+        break;
+      }
+    }
+    if (!node || at < 0) return;
+    const range = document.createRange();
+    range.setStart(node, at);
+    range.setEnd(node, at + 1);
+    const indent = range.getBoundingClientRect().left - cell.getBoundingClientRect().left;
+    setNoteIndent(Math.round(indent * 100) / 100);
+  }, [previewRows, overlayOpen]);
 
   const scrollExpandedTo = (where: 'start' | 'end') => {
     const el = overlayPanelRef.current;
@@ -1078,7 +1142,9 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                               className="preview-gutter-cell preview-gutter sticky left-0 shrink-0 select-none self-stretch"
                               style={gutterStyle}
                             />
-                            <div className="preview-note">{row.note}</div>
+                            <div className="preview-note" style={{ paddingLeft: noteIndent }}>
+                              {isolateRuns(row.note, 'note')}
+                            </div>
                           </div>
                         )}
                       </React.Fragment>
