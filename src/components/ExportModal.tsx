@@ -533,6 +533,24 @@ export const ExportModal: React.FC<ExportModalProps> = ({
     }
   };
 
+  // The one way a collapse ends, whether the height transition reports back or the fallback timer
+  // has to do it, so the layer can never be left standing open.
+  const finishCollapse = () => {
+    if (!collapsePending.current) return;
+    collapsePending.current = false;
+    setOverlayAnimating(false);
+    setOverlayOpen(false);
+    setOverlayRect(null);
+  };
+
+  const armCollapseFallback = (ms: number) => {
+    if (collapseTimer.current) window.clearTimeout(collapseTimer.current);
+    collapseTimer.current = window.setTimeout(() => {
+      collapseTimer.current = null;
+      finishCollapse();
+    }, ms);
+  };
+
   const closeOverlay = () => {
     if (!overlayOpen || collapsePending.current) return;
     const m = measurePreview();
@@ -581,15 +599,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
     setOverlayRect(m.collapsed);
     // If the height transition never reports back (an interrupted animation, a frame the browser
     // drops), the layer still has to come down rather than sit there as a strip.
-    if (collapseTimer.current) window.clearTimeout(collapseTimer.current);
-    collapseTimer.current = window.setTimeout(() => {
-      collapseTimer.current = null;
-      if (!collapsePending.current) return;
-      collapsePending.current = false;
-      setOverlayAnimating(false);
-      setOverlayOpen(false);
-      setOverlayRect(null);
-    }, OVERLAY_MS + 140);
+    armCollapseFallback(OVERLAY_MS + 140);
   };
 
   // The layer mounts on the panel's own box, then grows into the body on the next frame; without
@@ -639,6 +649,17 @@ export const ExportModal: React.FC<ExportModalProps> = ({
       const m = measurePreview();
       if (!m) return;
       setOverlayRowInset(m.rowInset);
+      // A resize in the middle of a collapse (a phone's soft keyboard or its browser chrome coming
+      // back) moves the card, so the collapse has to be pointed at the card's new box. Snapping the
+      // layer back to the full body here is what left it standing open and then dropping in one
+      // frame when the fallback timer fired.
+      if (collapsePending.current) {
+        setOverlayRect(m.collapsed);
+        // The fallback moves out with it: a phone's keyboard can take a few hundred milliseconds to
+        // settle, and the height transition reports back on its own once the target stops moving.
+        armCollapseFallback(OVERLAY_MS + 400);
+        return;
+      }
       setOverlayAnimating(false);
       setOverlayRect(m.expanded);
     };
@@ -660,11 +681,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
         expandTimer.current = null;
       }
     }
-    if (collapsePending.current) {
-      collapsePending.current = false;
-      setOverlayOpen(false);
-      setOverlayRect(null);
-    }
+    finishCollapse();
   };
 
   // Pressing the handle collapses; dragging it upward shrinks the panel with the finger, then it
