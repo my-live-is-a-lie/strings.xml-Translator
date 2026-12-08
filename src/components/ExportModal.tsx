@@ -2,9 +2,9 @@ import { sourceLangLabel } from '../shared/sourceLang';
 import React, { useState, useMemo, useRef, useEffect, useLayoutEffect } from 'react';
 import { X, Download, Share2, Copy, Check, Sliders, Filter, ShieldAlert, TriangleAlert, ChevronDown, ChevronUp, Maximize2, Minimize2 } from 'lucide-react';
 import { useDialog } from '../utils/editor/useDialog';
-import { FilterStatus, SourceFilter, TranslationProject } from '../types';
+import { FilterStatus, ResourceItem, SourceFilter, TranslationProject } from '../types';
 import { copyTextToClipboard } from '../utils/storage/storage';
-import { analyzeProjectQa } from '../utils/qa/placeholderCheck';
+import { analyzeProjectQa, type QaIssue } from '../utils/qa/placeholderCheck';
 import {
   generateAndroidXml,
   ExportOptions,
@@ -29,6 +29,38 @@ type PreviewIssue = {
 
 // The expanded preview travels between two boxes at the same speed, so the row above it and the
 // panel inside it stay in step while the layer grows over the dialog body.
+// A problem inside a <plurals> or a <string-array> belongs to the <item> that carries it, not to the
+// block's header line: the header names the whole block, so a mark there points at the wrong form.
+// An issue with no sub-key is about the block itself, and that one stays on the header.
+function resolveIssueLine(
+  lines: string[],
+  issue: QaIssue,
+  item: ResourceItem | undefined
+): number {
+  const header = lines.findIndex((line) => line.includes(`name="${issue.itemName}"`));
+  if (header < 0) return -1;
+  if (!item || !issue.subKey) return header;
+  if (item.type !== 'plural' && item.type !== 'array') return header;
+  const closing = item.type === 'plural' ? '</plurals>' : '</string-array>';
+  const end = lines.findIndex((line, index) => index > header && line.includes(closing));
+  const stop = end < 0 ? lines.length : end;
+  const isItem = (line: string) => /<item\b/.test(line);
+  if (item.type === 'plural') {
+    const quantity = new RegExp(`\\bquantity\\s*=\\s*["']${issue.subKey}["']`);
+    for (let index = header + 1; index < stop; index++) {
+      if (isItem(lines[index]) && quantity.test(lines[index])) return index;
+    }
+    return header;
+  }
+  const position = Number(issue.subKey.replace(/[^0-9]/g, ''));
+  let seen = 0;
+  for (let index = header + 1; index < stop; index++) {
+    if (!isItem(lines[index])) continue;
+    seen += 1;
+    if (seen === position) return index;
+  }
+  return header;
+}
 const OVERLAY_MS = 320;
 const OVERLAY_EASE = 'cubic-bezier(0.22, 0.72, 0.2, 1)';
 const OVERLAY_MIN_HEIGHT = 150;
@@ -134,10 +166,10 @@ export const ExportModal: React.FC<ExportModalProps> = ({
     if (issues.length === 0) return [] as PreviewIssue[];
     const lines = generatedXml.split('\n');
     const arabic = isRtlLanguageCode(getActiveLanguage());
+    const itemsById = new Map(itemsToExport.map((item) => [item.id, item]));
     const out: PreviewIssue[] = [];
     for (const iss of issues) {
-      const needle = `name="${iss.itemName}"`;
-      const line = lines.findIndex((l) => l.includes(needle));
+      const line = resolveIssueLine(lines, iss, itemsById.get(iss.itemId));
       if (line < 0) continue;
       const text = lines[line] ?? '';
       // A token the QA pass names but the line does not contain is the missing half of the pair:
@@ -305,9 +337,10 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   const [expandedScrolling, setExpandedScrolling] = useState(false);
   const gutterRef = useRef<HTMLPreElement>(null);
   const [gutterW, setGutterW] = useState(0);
-  // Where the code text actually starts inside its cell: the XML's own indentation. The
-  // explanation row is indented by the same amount so its text begins on the same x.
-  const [noteIndent, setNoteIndent] = useState(0);
+  // Where the code text actually starts inside its cell: the XML's own indentation. Each
+  // explanation row is indented by its own line's amount, so its text begins on the same x as the
+  // line it explains, including an item nested deeper than the file's usual indent.
+  const [noteBoxes, setNoteBoxes] = useState<Record<number, { indent: number; width: number }>>({});
   const [gutterShown, setGutterShown] = useState(false);
   const [controlsShown, setControlsShown] = useState(false);
   const collapsePending = useRef(false);
@@ -536,31 +569,45 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   useLayoutEffect(() => {
     const sc = overlayPanelRef.current;
     if (!sc) return;
-    const rows = [...sc.querySelectorAll<HTMLElement>('[data-preview-line]')];
-    const cell = rows
-      .map((row) => row.querySelector<HTMLElement>('div.whitespace-pre'))
-      .find((el): el is HTMLElement => !!el && (el.textContent ?? '').startsWith('  '));
-    if (!cell) return;
-    const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
-    let node: Node | null = null;
-    let at = -1;
-    let next: Node | null;
-    while ((next = walker.nextNode())) {
-      const text = next.nodeValue ?? '';
-      const i = text.search(/\S/);
-      if (i >= 0) {
-        node = next;
-        at = i;
-        break;
+    const firstInkOffset = (cell: HTMLElement): number | null => {
+      const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
+      let next: Node | null;
+      while ((next = walker.nextNode())) {
+        const text = next.nodeValue ?? '';
+        const at = text.search(/\S/);
+        if (at < 0) continue;
+        const range = document.createRange();
+        range.setStart(next, at);
+        range.setEnd(next, at + 1);
+        const left = range.getBoundingClientRect().left - cell.getBoundingClientRect().left;
+        return Math.round(left * 100) / 100;
       }
+      return null;
+    };
+    // An explanation is read in place, so it wraps inside the panel's visible width instead of
+    // running past the right edge the way a long code line does: the code can be scrolled, a note
+    // that starts off-screen cannot be read where it is.
+    const boxes: Record<number, { indent: number; width: number }> = {};
+    const edge = sc.getBoundingClientRect().right - 16;
+    for (const row of sc.querySelectorAll<HTMLElement>('[data-preview-line]')) {
+      const noteRow = row.nextElementSibling;
+      if (!noteRow || !noteRow.hasAttribute('data-preview-note')) continue;
+      const cell = row.querySelector<HTMLElement>('div.whitespace-pre');
+      const note = noteRow.querySelector<HTMLElement>('.preview-note');
+      if (!cell || !note) continue;
+      const offset = firstInkOffset(cell);
+      if (offset === null) continue;
+      // Indent first, then measure where the note actually starts, so its width is what is left of
+      // the panel from there. Both values go into state for the next render.
+      note.style.paddingLeft = `${offset}px`;
+      const left = note.getBoundingClientRect().left;
+      boxes[Number(row.dataset.previewLine)] = {
+        indent: offset,
+        width: Math.max(90, Math.round(edge - left)),
+      };
     }
-    if (!node || at < 0) return;
-    const range = document.createRange();
-    range.setStart(node, at);
-    range.setEnd(node, at + 1);
-    const indent = range.getBoundingClientRect().left - cell.getBoundingClientRect().left;
-    setNoteIndent(Math.round(indent * 100) / 100);
-  }, [previewRows, overlayOpen]);
+    setNoteBoxes(boxes);
+  }, [previewRows, overlayOpen, gutterW, gutterShown]);
 
   const scrollExpandedTo = (where: 'start' | 'end') => {
     const el = overlayPanelRef.current;
@@ -1126,7 +1173,13 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                               className="preview-gutter-cell preview-gutter sticky left-0 shrink-0 select-none self-stretch"
                               style={gutterStyle}
                             />
-                            <div className="preview-note" style={{ paddingLeft: noteIndent }}>
+                            <div
+                              className="preview-note"
+                              style={{
+                                paddingLeft: noteBoxes[row.index]?.indent ?? 0,
+                                maxWidth: noteBoxes[row.index]?.width,
+                              }}
+                            >
                               <span className="bidi-value">{isolateRuns(row.note, 'note')}</span>
                             </div>
                           </div>

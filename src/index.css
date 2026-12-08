@@ -351,6 +351,26 @@ html[data-theme="black-hole"] .xml-preview {
 /* Line numbers belong to the expanded preview only. They sit in their own gutter beside the code so
    the code keeps its own line boxes and bidi behaviour, and they carry the comment colour, which is
    the muted tone that still clears contrast on every theme's surface. */
+/* The preview is monospace so the XML keeps its columns, but a monospace advance puts every
+   Arabic letter on its own fixed cell, which leaves the word in separated letters. Two faces under
+   one family: Latin and punctuation keep the mono face, the Arabic ranges get a proportional face
+   that joins its letters. A range whose local font is missing falls through to the stack below. */
+@font-face {
+  font-family: 'preview-code';
+  src: local('Menlo'), local('SFMono-Regular'), local('Consolas'), local('DejaVu Sans Mono'),
+    local('Liberation Mono');
+  unicode-range: U+0000-05FF, U+1E00-1EFF, U+2000-2BFF, U+2E00-2E7F, U+FE00-FE0F, U+FFF0-FFFF;
+}
+@font-face {
+  font-family: 'preview-code';
+  src: local('Geeza Pro'), local('Noto Sans Arabic'), local('Noto Naskh Arabic'), local('Segoe UI'),
+    local('Tahoma'), local('DejaVu Sans'), local('Arial');
+  unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF;
+}
+.xml-preview.xml-preview {
+  font-family: 'preview-code', ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono',
+    monospace;
+}
 /* The expanded preview scrolls sideways to reach the end of long lines. The gutter is sticky, so it
    stays where it is and the code runs under it; this surface plus the 16px shadow cover the code as
    it passes the gutter and the panel's own padding, so nothing shows through on either side. */
@@ -422,9 +442,9 @@ html[data-theme="black-hole"] .xml-preview {
 .preview-note {
   color: #57606a;
   font-size: 10px;
-  line-height: 1.45;
+  line-height: 1.35;
   max-width: 40ch;
-  padding: 1px 0 3px 0;
+  padding: 0 0 2px 0;
   white-space: normal;
   -webkit-user-select: none;
   user-select: none;
