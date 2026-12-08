@@ -382,10 +382,14 @@ html[data-theme="black-hole"] .xml-preview {
   background: #111318;
   box-shadow: -16px 0 0 0 #111318;
 }
-/* One number cell per preview row, sticky so the column survives horizontal scrolling. */
+/* One number cell per preview row, sticky so the column survives horizontal scrolling. It also has
+   to sit above the row's own content: a line's explanation is a positioned element, so without a
+   level here it paints over the numbers and over the panel's padding while the code text beside it
+   slides underneath. */
 .preview-gutter-cell {
   background: #f6f8fa;
   box-shadow: -16px 0 0 0 #f6f8fa;
+  z-index: 2;
 }
 .dark .preview-gutter-cell {
   background: #111318;
