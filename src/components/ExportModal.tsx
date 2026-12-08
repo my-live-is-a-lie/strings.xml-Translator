@@ -338,6 +338,12 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   const scrollTimer = useRef<number | null>(null);
   const handlePreviewScroll = () => {
     syncPreviewEnd();
+    // While the layer is coming down nobody is scrolling the panel: an event here is the layout
+    // settling, and it must not flash the indicator at the end of the collapse.
+    if (collapsePending.current || expandPending.current) {
+      setPreviewScrolling(false);
+      return;
+    }
     setPreviewScrolling(true);
     if (scrollTimer.current) window.clearTimeout(scrollTimer.current);
     scrollTimer.current = window.setTimeout(() => setPreviewScrolling(false), 700);
@@ -348,6 +354,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   useEffect(() => () => {
     if (scrollTimer.current) window.clearTimeout(scrollTimer.current);
     if (collapseTimer.current) window.clearTimeout(collapseTimer.current);
+    if (expandTimer.current) window.clearTimeout(expandTimer.current);
   }, []);
 
   // ---- Expanded preview ---------------------------------------------------
@@ -378,6 +385,8 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   const [gutterShown, setGutterShown] = useState(false);
   const [controlsShown, setControlsShown] = useState(false);
   const collapsePending = useRef(false);
+  const expandPending = useRef(false);
+  const expandTimer = useRef<number | null>(null);
   // The list's own scroll position, held while the expanded layer is up and put back when it goes,
   // so collapsing can never leave the list parked somewhere else.
   const listScrollRef = useRef(0);
@@ -439,6 +448,17 @@ export const ExportModal: React.FC<ExportModalProps> = ({
     setGutterShown(false);
     setControlsShown(false);
     setOverlayOpen(true);
+    // Growing from the strip to the full body fires scroll events of its own (the panel takes the
+    // strip's scroll position). Nobody is scrolling yet, so the indicators stay off until the
+    // animation lands.
+    if (!reduceMotion) {
+      expandPending.current = true;
+      if (expandTimer.current) window.clearTimeout(expandTimer.current);
+      expandTimer.current = window.setTimeout(() => {
+        expandTimer.current = null;
+        expandPending.current = false;
+      }, OVERLAY_MS + 140);
+    }
   };
 
   const closeOverlay = () => {
@@ -454,6 +474,19 @@ export const ExportModal: React.FC<ExportModalProps> = ({
     setBackdropShown(false);
     setGutterShown(false);
     setControlsShown(false);
+    // The layer comes down with no scrollbar showing anywhere: the strip's indicator and the panel's
+    // are both switched off for the length of the collapse.
+    if (scrollTimer.current) {
+      window.clearTimeout(scrollTimer.current);
+      scrollTimer.current = null;
+    }
+    setPreviewScrolling(false);
+    setExpandedScrolling(false);
+    expandPending.current = false;
+    if (expandTimer.current) {
+      window.clearTimeout(expandTimer.current);
+      expandTimer.current = null;
+    }
     if (reduceMotion) {
       setOverlayOpen(false);
       setOverlayRect(null);
@@ -533,6 +566,13 @@ export const ExportModal: React.FC<ExportModalProps> = ({
     if (collapseTimer.current) {
       window.clearTimeout(collapseTimer.current);
       collapseTimer.current = null;
+    }
+    if (expandPending.current) {
+      expandPending.current = false;
+      if (expandTimer.current) {
+        window.clearTimeout(expandTimer.current);
+        expandTimer.current = null;
+      }
     }
     if (collapsePending.current) {
       collapsePending.current = false;
@@ -705,6 +745,10 @@ export const ExportModal: React.FC<ExportModalProps> = ({
 
   // The expanded panel keeps the preview's own habit: the thumb only shows while it is scrolling.
   const handleExpandedScroll = () => {
+    if (collapsePending.current || expandPending.current) {
+      setExpandedScrolling(false);
+      return;
+    }
     setExpandedScrolling(true);
     if (scrollTimer.current) window.clearTimeout(scrollTimer.current);
     scrollTimer.current = window.setTimeout(() => setExpandedScrolling(false), 700);
