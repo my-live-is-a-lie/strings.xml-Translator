@@ -540,6 +540,30 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   const searchNav = searchActive && searchHits.length > 0;
   const activeHit = searchNav ? searchHits[Math.min(searchPos, searchHits.length - 1)].index : -1;
 
+  // The listener is on the document, not on the panels: a copy event is delivered to the node the
+  // selection starts in, and a panel that selects itself on a tap still has the page around it. Only
+  // a selection that is the preview's own content is replaced; a wider selection is left alone.
+  useEffect(() => {
+    if (!isOpen) return;
+    const onCopy = (event: ClipboardEvent) => {
+      const selection = window.getSelection();
+      if (!selection || selection.isCollapsed) return;
+      const anchor = selection.anchorNode;
+      const content = Array.from(document.querySelectorAll<HTMLElement>('[data-preview-content]')).find(
+        (el) => selection.containsNode(el, false) || (anchor !== null && el.contains(anchor))
+      );
+      if (!content) return;
+      const selected = selection.toString().length;
+      const rendered = content.textContent?.length ?? 0;
+      // A hair of slack: a selection leaves out what it cannot read, such as the number column.
+      if (rendered === 0 || selected < rendered * 0.9) return;
+      event.clipboardData?.setData('text/plain', generatedXml);
+      event.preventDefault();
+    };
+    document.addEventListener('copy', onCopy);
+    return () => document.removeEventListener('copy', onCopy);
+  }, [isOpen, generatedXml]);
+
   const previewRef = useRef<HTMLDivElement>(null);
   const [previewAtEnd, setPreviewAtEnd] = useState(false);
   // The scrollbar corner marker only belongs on screen when the reader has reached the last
@@ -1342,13 +1366,6 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   // The panels select their whole content on a tap (`select-all`), but only the rows in the window
   // are in the document, so the browser would copy a few dozen lines of the file. When the whole
   // content is what is selected, the copy carries the file itself.
-  const handlePreviewCopy = (event: React.ClipboardEvent<HTMLElement>) => {
-    const selection = window.getSelection();
-    const content = event.currentTarget.querySelector('[data-preview-content]');
-    if (!selection || selection.isCollapsed || !content || !selection.containsNode(content, false)) return;
-    event.clipboardData.setData('text/plain', generatedXml);
-    event.preventDefault();
-  };
 
   // Counts for filter pills and summary
   const totalCount = project.items.length;
@@ -1642,7 +1659,6 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                 id="export-preview-collapsed"
                 ref={previewRef}
                 onScroll={handlePreviewScroll}
-                onCopy={handlePreviewCopy}
                 dir="ltr"
                 tabIndex={0}
                 role="region"
@@ -1892,7 +1908,6 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                 role="region"
                 aria-label={t('xml_preview')}
                 onScroll={handleExpandedScroll}
-                onCopy={handlePreviewCopy}
                 // The code's left edge has to stay on one x for the whole motion: the layer's own
                 // left edge travels from the squeezed panel's inset out to the body's edge while the
                 // number column grows beside the code, so the padding takes back exactly what those
