@@ -3,7 +3,7 @@
 // the box the dialog has actually taken. Both are regression tests: the preview used to render the
 // whole file (a thousand-line export meant tens of thousands of nodes) and to keep the height it
 // measured before a phone's keyboard had finished moving the dialog.
-import { act } from 'react';
+import { act, Profiler } from 'react';
 import { createRoot, Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { SingleStringItem, TranslationProject } from '../types';
@@ -486,5 +486,50 @@ describe('an explanation that scrolls in above the viewport', () => {
     scrollPanelTo('collapsed', 1900);
     expect(document.querySelector('[data-collapsed-note]')).not.toBeNull();
     expect(panel.scrollTop).toBe(1900);
+  });
+});
+
+// A search jump must never draw the window it is about to leave. The window is cut at the first hit
+// in the same render that draws its marks, so the panel lands in one render instead of drawing the
+// rows from the top of the file and then jumping away from them: on his 1,166-line file that was a
+// whole extra render of 87 rows, and about 15% of what the run cost at 6x and 8x CPU.
+describe('a search run lands on its first hit in one render', () => {
+  it('draws the hit window in the first render after the run', () => {
+    const data = project(2000);
+    const commits: { lines: number[]; marks: number }[] = [];
+    const snapshot = () => {
+      commits.push({
+        lines: [...document.querySelectorAll('[data-preview-line]')].map((el) => Number(el.getAttribute('data-preview-line'))),
+        marks: document.querySelectorAll('[data-search-hit]').length,
+      });
+    };
+    act(() => {
+      root.render(
+        <Profiler id="export" onRender={snapshot}>
+          <ExportModal isOpen onClose={() => {}} project={data} />
+        </Profiler>
+      );
+    });
+    flushFrames();
+    click('export-preview-expand-btn');
+    click('export-preview-search-btn-expanded');
+
+    const input = byId('export-preview-search-input') as HTMLInputElement;
+    input.value = 'key_1500';
+    commits.length = 0;
+    click('export-preview-search-run');
+
+    const hit = document.querySelector('[data-search-hit]');
+    expect(hit).not.toBeNull();
+    const hitLine = Number(hit?.closest<HTMLElement>('[data-preview-line]')?.dataset.previewLine);
+    expect(hitLine).toBeGreaterThan(1000);
+
+    // The first render after the run already draws the hit's window: the panel never commits a
+    // window it is about to leave. Before, the first commit drew the rows from the top of the file
+    // with no hit in them, and only the second one jumped.
+    expect(commits.length).toBeGreaterThan(0);
+    const first = commits[0];
+    expect(Math.min(...first.lines)).toBeLessThanOrEqual(hitLine);
+    expect(Math.max(...first.lines)).toBeGreaterThanOrEqual(hitLine);
   });
 });

@@ -684,14 +684,47 @@ export const ExportModal: React.FC<ExportModalProps> = ({
     () => buildRowOffsets(previewRows.length, (index) => lineH + (noteHeights[`e:${index}`] ?? 0)),
     [previewRows.length, lineH, noteHeights]
   );
+  // Where the expanded panel has to be scrolled to put a row in view: the row is centred, and comes
+  // down just far enough to keep its explanation with it. It is pure, worked out from the row table,
+  // so a jump can be decided while rendering instead of after a render has drawn the window it is
+  // about to leave.
+  const topForRow = (line: number) => {
+    const index = Math.max(0, Math.min(previewRows.length - 1, line));
+    const top = rowTop(expandedOffsets, index) + EXPANDED_PAD.top;
+    // The panel's own box, not the scroller's: this is worked out while rendering, and reading a ref
+    // there is exactly what React forbids. The scroll that lands the jump corrects any difference.
+    const height = expandedBox.height;
+    const noteH = noteHeights[`e:${index}`] ?? 0;
+    let target = top - Math.max(0, (height - lineH) / 2);
+    const keepNote = top + lineH + noteH + 6 - height;
+    if (keepNote > target) target = keepNote;
+    const max = Math.max(
+      0,
+      rowTop(expandedOffsets, previewRows.length) + EXPANDED_PAD.top + EXPANDED_PAD.bottom - height
+    );
+    return Math.max(0, Math.min(max, target));
+  };
+
   // The slice of each panel that is in the document: the visible rows and a few either side.
   const collapsedWindow = useMemo(
     () => rowsInWindow(collapsedOffsets, collapsedTop - COLLAPSED_PAD.top, collapsedBox.height, PREVIEW_OVERSCAN),
     [collapsedOffsets, collapsedTop, collapsedBox.height]
   );
+  // A search jump is decided here, while rendering: the row table already knows where the first hit
+  // is, so the window is cut at the hit in the same render that draws its marks. Before, the term
+  // and the window were set in two steps, so the panel drew the old window with the new marks and
+  // then jumped away from it, which on his file cost a whole extra render of 87 rows.
+  const [searchJumpSeq, setSearchJumpSeq] = useState<number | null>(null);
+  // The jump stays the window's position until the panel scrolls: the scroll that lands it, or the
+  // reader's own, is what hands the position back to the scroll handler.
+  const [landedJumpSeq, setLandedJumpSeq] = useState<number | null>(null);
+  const jumpPending = searchJumpSeq !== null && searchJumpSeq !== landedJumpSeq;
+  const jumpLine = jumpPending ? (searchHits[0]?.line ?? null) : null;
+  const jumpTop = jumpLine === null ? null : topForRow(jumpLine);
+  const expandedWindowTop = jumpTop ?? expandedTop;
   const expandedWindow = useMemo(
-    () => rowsInWindow(expandedOffsets, expandedTop - EXPANDED_PAD.top, expandedBox.height, PREVIEW_OVERSCAN),
-    [expandedOffsets, expandedTop, expandedBox.height]
+    () => rowsInWindow(expandedOffsets, expandedWindowTop - EXPANDED_PAD.top, expandedBox.height, PREVIEW_OVERSCAN),
+    [expandedOffsets, expandedWindowTop, expandedBox.height]
   );
   // The longest line decides how wide the code is, so the horizontal scroll range stays put while
   // rows come and go instead of jumping to whatever happens to be on screen.
@@ -1076,6 +1109,17 @@ export const ExportModal: React.FC<ExportModalProps> = ({
     setNoteHeights((prev) => noteMeasured(prev, heights));
   };
 
+  // The jump's scroll position lands before the paint: the window was cut at the hit above, so this
+  // commit has to be painted showing that part of the file, not the part it was scrolled to before.
+  useLayoutEffect(() => {
+    if (!jumpPending || jumpTop === null) return;
+    const sc = overlayPanelRef.current;
+    // The window was cut at the hit, so the panel has to be showing that part of the file when this
+    // commit is painted. The scroll event that follows hands the position to the scroll handler,
+    // which takes the jump down.
+    if (sc && Math.abs(sc.scrollTop - jumpTop) > 0.5) sc.scrollTop = jumpTop;
+  }, [jumpPending, jumpTop]);
+
   useLayoutEffect(() => {
     readNotes(previewRef.current, 'c', 'data-collapsed-note', 'data-collapsed-line', collapsedWindow, setCollapsedTop);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1229,6 +1273,9 @@ export const ExportModal: React.FC<ExportModalProps> = ({
     setSearchPos(0);
     // A term of only spaces is not a search: untrimmed it would mark every space in the file.
     setSearchTerm((searchInputRef.current?.value ?? '').trim());
+    // The window is cut at the first hit in the same render as its marks, so the run lands in one
+    // render instead of drawing the old window and then jumping away from it.
+    setSearchJumpSeq((seq) => (seq ?? 0) + 1);
   };
 
   const openSearch = () => {
@@ -1338,6 +1385,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
 
   // The expanded panel keeps the preview's own habit: the thumb only shows while it is scrolling.
   const handleExpandedScroll = () => {
+    if (searchJumpSeq !== null && searchJumpSeq !== landedJumpSeq) setLandedJumpSeq(searchJumpSeq);
     trackScroll('e', overlayPanelRef.current, setExpandedTop);
     if (collapsePending.current || expandPending.current) {
       setExpandedScrolling(false);
