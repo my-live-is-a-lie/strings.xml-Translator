@@ -32,6 +32,19 @@ describe('tokenizeXmlLines', () => {
 });
 
 describe('isolateRuns', () => {
+  // A value with nothing technical in it is already one run. Answering with the string itself,
+  // rather than a fragment wrapped around it, is what keeps a row's mount cheap: a window of a
+  // hundred rows calls this once per text token, and most of his Arabic values carry no Latin.
+  it('answers text with no technical run as the string itself', () => {
+    expect(isolateRuns('عنصر نائب مفقود', 'k')).toEqual(['عنصر نائب مفقود']);
+  });
+
+  it('still isolates a placeholder and a Latin word', () => {
+    const html = renderToStaticMarkup(<>{isolateRuns('قيمة %1$s و App', 'k')}</>);
+    expect(html).toContain('<span class="bidi-iso">%1$s</span>');
+    expect(html).toContain('<span class="bidi-iso">App</span>');
+  });
+
   it('adds only wrappers: the visible text is unchanged', () => {
     const text = 'قيمة %1$s و%d و App و &amp; و &#8230;';
     const html = renderToStaticMarkup(<>{isolateRuns(text, 'k')}</>);

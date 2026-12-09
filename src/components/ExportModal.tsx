@@ -100,6 +100,11 @@ type TokenPart = { text: string; bad: boolean; hit: number | null };
 // pieces, and each piece carries whichever of the two covers it; the characters themselves are
 // never touched, so selection, copy and the exported file stay exactly as they were.
 const splitToken = (value: string, start: number, marks: string[], hits?: SearchHit[]): TokenPart[] => {
+  // Nothing to cut this token for: no warning mark and no search hit reaches it, which is most
+  // tokens of most rows. Answer without walking the token or building a range list.
+  if (marks.length === 0 && (hits === undefined || hits.length === 0)) {
+    return [{ text: value, bad: false, hit: null }];
+  }
   const ranges: { s: number; e: number; bad: boolean; hit: number | null }[] = [];
   for (const mark of marks) {
     if (!mark) continue;
