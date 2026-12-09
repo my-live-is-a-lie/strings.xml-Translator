@@ -159,7 +159,13 @@ export const tokenClassName = (type: TokenType): string | null => CLASS[type];
 // Arabic line. Display only: every branch returns the characters it was given, in order.
 const TECH_RUN = '%(?:\\d+\\$)?[-+ 0-9.]*[bcdefgopsx]|[A-Za-z][A-Za-z0-9_.:-]*|&(?:#\\d+|#x[0-9a-fA-F]+|[A-Za-z]+);';
 
+// The cheap answer for text that carries no technical run at all: an Arabic value with no
+// placeholder, no entity and no Latin word in it is already one run, and building an array of
+// nodes around it costs a regex walk and a fragment per call, on every row a window mounts.
+const MAY_HOLD_TECH_RUN = /[%&A-Za-z]/;
+
 export function isolateRuns(text: string, keyPrefix: string): ReactNode[] {
+  if (!MAY_HOLD_TECH_RUN.test(text)) return [text];
   const nodes: ReactNode[] = [];
   const re = new RegExp(TECH_RUN, 'g');
   let last = 0;
