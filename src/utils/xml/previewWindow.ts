@@ -70,3 +70,29 @@ export function rowsInWindow(
   const end = Math.min(count, lastVisible + overscan);
   return { start, end, top: offsets[start], bottom: Math.max(0, total - offsets[end]) };
 }
+
+/**
+ * How far the content moved when rows that were not in the document before entered it above the
+ * viewport. The row table only knows the height of an explanation once it has been rendered, so a
+ * row that scrolls in from the top lands taller (or shorter) than the table said: the spacer above
+ * it shrinks by the old height while the row adds the real one, and everything below slides by the
+ * difference. The caller adds this to the panel's scrollTop in the same layout pass, so the reader
+ * sees nothing move.
+ *
+ * Only rows outside the previous window count: a row that was already in the document had its real
+ * height drawn the whole time, and updating the table for it moves nothing.
+ */
+export function enteringShift(
+  notes: { index: number; height: number; top: number }[],
+  knownHeight: (index: number) => number,
+  previous: { start: number; end: number },
+  viewportTop: number
+): number {
+  let shift = 0;
+  for (const note of notes) {
+    if (note.index >= previous.start && note.index < previous.end) continue;
+    if (note.top >= viewportTop) continue;
+    shift += note.height - knownHeight(note.index);
+  }
+  return shift;
+}

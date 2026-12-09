@@ -8,6 +8,7 @@ import { createRoot, Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { SingleStringItem, TranslationProject } from '../types';
 import { ExportModal } from './ExportModal';
+import { PREVIEW_OVERSCAN } from '../utils/xml/previewWindow';
 
 (globalThis as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -44,13 +45,62 @@ const sizes = new Map<string, { width: number; height: number }>([
   ['export-preview-collapsed', { width: 352, height: 240 }],
   ['export-preview-scroller', { width: 376, height: 665 }],
 ]);
+const initialBoxes = new Map(boxes);
+const initialSizes = new Map(sizes);
 // An explanation row measured at the given height; 0 means "not measured yet".
 let noteHeight = 0;
+// Where an explanation row sits on screen: below the top of the panels unless a test says otherwise.
+let noteTop = 1000;
+
+// Frames run when the test says so, the way a browser's do: after the event that asked for them,
+// never inside it. A frame that ran inline would hide every bug that depends on the order.
+let frames: Array<[number, FrameRequestCallback]> = [];
+let frameId = 0;
+const flushFrames = () => {
+  act(() => {
+    // A frame may ask for the next one; run until none is left.
+    for (let guard = 0; guard < 20 && frames.length > 0; guard++) {
+      const batch = frames;
+      frames = [];
+      batch.forEach(([, cb]) => cb(0));
+    }
+  });
+};
+
+// The dialog observes its panels; the test reports a change of box when it chooses to.
+type FakeObserver = { callback: ResizeObserverCallback; targets: Element[] };
+let observers: FakeObserver[] = [];
+const reportResize = () => {
+  act(() => {
+    for (const o of observers) o.callback(o.targets.map((target) => ({ target }) as ResizeObserverEntry), {} as ResizeObserver);
+  });
+  flushFrames();
+};
 
 let host: HTMLDivElement;
 let root: Root;
 
 beforeEach(() => {
+  boxes.clear();
+  initialBoxes.forEach((v, k) => boxes.set(k, { ...v }));
+  sizes.clear();
+  initialSizes.forEach((v, k) => sizes.set(k, { ...v }));
+  frames = [];
+  observers = [];
+  (globalThis as Record<string, unknown>).ResizeObserver = class {
+    private entry: FakeObserver;
+    constructor(callback: ResizeObserverCallback) {
+      this.entry = { callback, targets: [] };
+      observers.push(this.entry);
+    }
+    observe(target: Element) {
+      this.entry.targets.push(target);
+    }
+    unobserve() {}
+    disconnect() {
+      observers = observers.filter((o) => o !== this.entry);
+    }
+  };
   window.matchMedia = ((query: string) => ({
     matches: true, // reduced motion: the layer opens and closes without a transition
     media: query,
@@ -64,7 +114,10 @@ beforeEach(() => {
   // No canvas in this environment, and no layout engine: answer both directly.
   HTMLCanvasElement.prototype.getContext = (() => null) as unknown as typeof HTMLCanvasElement.prototype.getContext;
   Element.prototype.getBoundingClientRect = function (this: Element) {
-    const box = boxes.get(this.id) ?? { top: 0, left: 0, width: 0, height: 0 };
+    const isNote = this.hasAttribute('data-collapsed-note') || this.hasAttribute('data-preview-note');
+    const box = isNote
+      ? { top: noteTop, left: 0, width: 300, height: noteHeight }
+      : (boxes.get(this.id) ?? { top: 0, left: 0, width: 0, height: 0 });
     return { ...box, bottom: box.top + box.height, right: box.left + box.width, x: box.left, y: box.top, toJSON: () => ({}) } as DOMRect;
   };
   Object.defineProperty(HTMLElement.prototype, 'clientWidth', {
@@ -85,12 +138,13 @@ beforeEach(() => {
       return this.hasAttribute('data-collapsed-note') || this.hasAttribute('data-preview-note') ? noteHeight : 0;
     },
   });
-  // The frame the dialog re-fits itself on runs inline, so a resize is observable in the same act().
   window.requestAnimationFrame = ((cb: FrameRequestCallback) => {
-    cb(0);
-    return 1;
+    frames.push([++frameId, cb]);
+    return frameId;
   }) as typeof window.requestAnimationFrame;
-  window.cancelAnimationFrame = (() => {}) as typeof window.cancelAnimationFrame;
+  window.cancelAnimationFrame = ((id: number) => {
+    frames = frames.filter(([queued]) => queued !== id);
+  }) as typeof window.cancelAnimationFrame;
   host = document.createElement('div');
   document.body.appendChild(host);
   root = createRoot(host);
@@ -100,12 +154,14 @@ afterEach(() => {
   act(() => root.unmount());
   host.remove();
   noteHeight = 0;
+  noteTop = 1000;
 });
 
 const renderDialog = (data: TranslationProject) => {
   act(() => {
     root.render(<ExportModal isOpen onClose={() => {}} project={data} />);
   });
+  flushFrames();
 };
 
 const byId = (id: string) => document.getElementById(id);
@@ -113,6 +169,7 @@ const click = (id: string) => {
   const el = byId(id);
   expect(el, `#${id} should be in the document`).not.toBeNull();
   act(() => (el as HTMLButtonElement).click());
+  flushFrames();
 };
 const rows = (panel: 'collapsed' | 'expanded') =>
   [...document.querySelectorAll<HTMLElement>(panel === 'collapsed' ? '[data-collapsed-line]' : '[data-preview-line]')].map((el) =>
@@ -128,6 +185,7 @@ const scrollPanelTo = (panel: 'collapsed' | 'expanded', top: number) => {
   act(() => {
     el.dispatchEvent(new Event('scroll', { bubbles: false }));
   });
+  flushFrames();
 };
 
 describe('the preview keeps only the rows it can show', () => {
@@ -201,6 +259,7 @@ describe('the layer follows the box the dialog has', () => {
     act(() => {
       window.dispatchEvent(new Event('resize'));
     });
+    flushFrames();
   };
 
   it('re-fits to the body after a keyboard-sized resize, both ways', () => {
@@ -215,6 +274,37 @@ describe('the layer follows the box the dialog has', () => {
     // And it closes again.
     resizeBodyTo(721);
     expect(byId('export-preview-overlay')?.style.height).toBe('721px');
+  });
+
+  it('reads the box a frame after the resize event, not the one the event found', () => {
+    renderDialog(project(2000));
+    click('export-preview-expand-btn');
+    expect(byId('export-preview-overlay')?.style.height).toBe('721px');
+
+    // The soft keyboard raises `resize` while the dialog still has its old box; the box it ends up
+    // with lands afterwards. Reading inside the event (what the dialog used to do) keeps 721.
+    act(() => {
+      window.dispatchEvent(new Event('resize'));
+    });
+    boxes.set('export-preview-body', { top: 100, left: 0, width: 400, height: 326 });
+    sizes.set('export-preview-body', { width: 400, height: 326 });
+    sizes.set('export-preview-scroller', { width: 376, height: 270 });
+    flushFrames();
+
+    expect(byId('export-preview-overlay')?.style.height).toBe('326px');
+  });
+
+  it('re-fits when only the box changes and no window event comes at all', () => {
+    renderDialog(project(2000));
+    click('export-preview-expand-btn');
+    expect(observers.length).toBeGreaterThan(0);
+
+    boxes.set('export-preview-body', { top: 100, left: 0, width: 400, height: 326 });
+    sizes.set('export-preview-body', { width: 400, height: 326 });
+    sizes.set('export-preview-scroller', { width: 376, height: 270 });
+    reportResize();
+
+    expect(byId('export-preview-overlay')?.style.height).toBe('326px');
   });
 
   it('windows the layer from its new height, not the one it opened at', () => {
@@ -258,7 +348,96 @@ describe('search in a windowed preview', () => {
     // The row it landed on is in the document because the panel scrolled to it, not because the
     // whole file is rendered.
     expect(rows('expanded')).toContain(row);
-    expect(rows('expanded').length).toBeLessThan(40);
+    // The 665px panel holds under 40 lines at 11px; the window is those plus the overscan.
+    expect(rows('expanded').length).toBeLessThanOrEqual(40 + 2 * PREVIEW_OVERSCAN);
     expect((byId('export-preview-scroller') as HTMLDivElement).scrollTop).toBeGreaterThan(0);
+  });
+});
+
+describe('rows are one line tall whatever they hold', () => {
+  it('gives every code row the measured line height, in both panels', () => {
+    renderDialog(project(50, 2));
+    click('export-preview-expand-btn');
+    const heights = [...document.querySelectorAll<HTMLElement>('[data-collapsed-line], [data-preview-line]')].map(
+      (el) => el.style.height
+    );
+    expect(heights.length).toBeGreaterThan(0);
+    expect(new Set(heights).size).toBe(1);
+    expect(heights[0]).toMatch(/px$/);
+  });
+});
+
+describe('copying the preview', () => {
+  const selectAll = (panelId: string) => {
+    const panel = byId(panelId) as HTMLElement;
+    const content = panel.querySelector('[data-preview-content]') as HTMLElement;
+    const range = document.createRange();
+    range.selectNodeContents(panel);
+    const selection = window.getSelection()!;
+    selection.removeAllRanges();
+    selection.addRange(range);
+    expect(selection.containsNode(content, false)).toBe(true);
+    return panel;
+  };
+  const copyFrom = (panel: HTMLElement) => {
+    const store: Record<string, string> = {};
+    const event = new Event('copy', { bubbles: true, cancelable: true }) as Event & { clipboardData: unknown };
+    event.clipboardData = { setData: (type: string, value: string) => (store[type] = value) };
+    act(() => {
+      panel.dispatchEvent(event);
+    });
+    return { store, prevented: event.defaultPrevented };
+  };
+
+  it('hands over the whole file when the whole panel is selected, not the rows in the window', () => {
+    renderDialog(project(2000));
+    const { store, prevented } = copyFrom(selectAll('export-preview-collapsed'));
+    expect(prevented).toBe(true);
+    const lines = store['text/plain'].split('\n');
+    expect(lines.length).toBeGreaterThan(2000);
+    expect(store['text/plain']).toContain('key_1999');
+  });
+
+  it('leaves a partial selection to the browser', () => {
+    renderDialog(project(2000));
+    const panel = byId('export-preview-collapsed') as HTMLElement;
+    const row = panel.querySelector('[data-collapsed-line]') as HTMLElement;
+    const range = document.createRange();
+    range.selectNodeContents(row);
+    const selection = window.getSelection()!;
+    selection.removeAllRanges();
+    selection.addRange(range);
+    expect(copyFrom(panel).prevented).toBe(false);
+  });
+});
+
+describe('an explanation that scrolls in above the viewport', () => {
+  it('moves the scroll position by its height, so nothing under it slides', () => {
+    noteHeight = 40;
+    renderDialog(project(400, 100));
+    const panel = byId('export-preview-collapsed') as HTMLDivElement;
+
+    // Far below the line that carries the explanation: it is not in the document, so the table has
+    // never seen its height.
+    scrollPanelTo('collapsed', 2300);
+    expect(document.querySelector('[data-collapsed-note]')).toBeNull();
+
+    // Scrolling back up brings it in above the top edge. The spacer above it shrinks by a bare line
+    // while the row adds the line and its 40px explanation, so the panel is carried by those 40px.
+    noteTop = -60;
+    scrollPanelTo('collapsed', 1900);
+    expect(document.querySelector('[data-collapsed-note]')).not.toBeNull();
+    expect(panel.scrollTop).toBe(1940);
+  });
+
+  it('leaves the scroll position alone for an explanation that comes in below the top edge', () => {
+    noteHeight = 40;
+    noteTop = 1000;
+    renderDialog(project(400, 100));
+    const panel = byId('export-preview-collapsed') as HTMLDivElement;
+    scrollPanelTo('collapsed', 2300);
+    scrollPanelTo('collapsed', 1900);
+    expect(document.querySelector('[data-collapsed-note]')).not.toBeNull();
+    expect(panel.scrollTop).toBe(1900);
   });
 });

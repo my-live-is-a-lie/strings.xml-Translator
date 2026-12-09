@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildRowOffsets, rowTop, rowsInWindow } from './previewWindow';
+import { buildRowOffsets, enteringShift, rowTop, rowsInWindow } from './previewWindow';
 
 const uniform = (count: number, height = 18) => buildRowOffsets(count, () => height);
 
@@ -9,57 +9,57 @@ describe('rowsInWindow', () => {
   });
 
   it('keeps a one-line file in the document whole', () => {
-    const window = rowsInWindow(uniform(1), 0, 500);
-    expect(window).toEqual({ start: 0, end: 1, top: 0, bottom: 0 });
+    const slice = rowsInWindow(uniform(1), 0, 500);
+    expect(slice).toEqual({ start: 0, end: 1, top: 0, bottom: 0 });
   });
 
   it('keeps a file shorter than the viewport whole', () => {
-    const window = rowsInWindow(uniform(5), 0, 500);
-    expect(window.start).toBe(0);
-    expect(window.end).toBe(5);
-    expect(window.bottom).toBe(0);
+    const slice = rowsInWindow(uniform(5), 0, 500);
+    expect(slice.start).toBe(0);
+    expect(slice.end).toBe(5);
+    expect(slice.bottom).toBe(0);
   });
 
   it('covers the viewport and the overscan, and leaves the rest to the spacers', () => {
     const offsets = uniform(1000);
-    const window = rowsInWindow(offsets, 0, 180, 2);
+    const slice = rowsInWindow(offsets, 0, 180, 2);
     // ten rows fit in 180px, plus two either side
-    expect(window.start).toBe(0);
-    expect(window.end).toBe(12);
-    expect(window.top).toBe(0);
-    expect(window.bottom).toBe(offsets[1000] - offsets[12]);
+    expect(slice.start).toBe(0);
+    expect(slice.end).toBe(12);
+    expect(slice.top).toBe(0);
+    expect(slice.bottom).toBe(offsets[1000] - offsets[12]);
   });
 
   it('follows the scroll position and keeps the rows above and below it', () => {
     const offsets = uniform(1000);
-    const window = rowsInWindow(offsets, 900, 180, 2);
-    expect(window.start).toBe(48);
-    expect(window.end).toBe(62);
-    expect(window.top).toBe(offsets[48]);
-    expect(window.bottom).toBe(offsets[1000] - offsets[62]);
+    const slice = rowsInWindow(offsets, 900, 180, 2);
+    expect(slice.start).toBe(48);
+    expect(slice.end).toBe(62);
+    expect(slice.top).toBe(offsets[48]);
+    expect(slice.bottom).toBe(offsets[1000] - offsets[62]);
   });
 
   it('includes a row taller than the viewport instead of skipping it', () => {
     // row 3 carries an explanation taller than the panel; scrolled to the middle of it
     const offsets = buildRowOffsets(6, (index) => (index === 3 ? 400 : 18));
-    const window = rowsInWindow(offsets, 100, 180, 0);
-    expect(window.start).toBeLessThanOrEqual(3);
-    expect(window.end).toBeGreaterThan(3);
+    const slice = rowsInWindow(offsets, 100, 180, 0);
+    expect(slice.start).toBeLessThanOrEqual(3);
+    expect(slice.end).toBeGreaterThan(3);
   });
 
   it('clamps a scroll position past the end', () => {
     const offsets = uniform(10);
-    const window = rowsInWindow(offsets, 99999, 180, 1);
-    expect(window.end).toBe(10);
-    expect(window.bottom).toBe(0);
-    expect(window.top).toBeLessThanOrEqual(offsets[10]);
+    const slice = rowsInWindow(offsets, 99999, 180, 1);
+    expect(slice.end).toBe(10);
+    expect(slice.bottom).toBe(0);
+    expect(slice.top).toBeLessThanOrEqual(offsets[10]);
   });
 
   it('renders a row at a scroll position that lands between two rows', () => {
     const offsets = uniform(10);
-    const window = rowsInWindow(offsets, 5, 180, 0);
-    expect(window.start).toBe(0);
-    expect(window.end).toBe(10);
+    const slice = rowsInWindow(offsets, 5, 180, 0);
+    expect(slice.start).toBe(0);
+    expect(slice.end).toBe(10);
   });
 });
 
@@ -69,5 +69,33 @@ describe('rowTop', () => {
     expect(rowTop(offsets, -3)).toBe(0);
     expect(rowTop(offsets, 99)).toBe(offsets[4]);
     expect(rowTop(offsets, 2)).toBe(36);
+  });
+});
+
+describe('enteringShift', () => {
+  const none = { start: 20, end: 40 };
+
+  it('is zero when nothing entered', () => {
+    expect(enteringShift([{ index: 25, height: 30, top: -50 }], () => 0, none, 0)).toBe(0);
+  });
+
+  it('counts the height a row brings in above the viewport that the table did not know', () => {
+    expect(enteringShift([{ index: 18, height: 30, top: -50 }], () => 0, none, 0)).toBe(30);
+  });
+
+  it('counts only the difference when the table already had a stale height', () => {
+    expect(enteringShift([{ index: 18, height: 30, top: -50 }], () => 24, none, 0)).toBe(6);
+  });
+
+  it('ignores rows that enter below the top edge of the viewport', () => {
+    expect(enteringShift([{ index: 41, height: 30, top: 400 }], () => 0, none, 0)).toBe(0);
+  });
+
+  it('adds up every row of a window that was replaced by a jump', () => {
+    const notes = [
+      { index: 3, height: 20, top: -90 },
+      { index: 5, height: 30, top: -40 },
+    ];
+    expect(enteringShift(notes, () => 0, none, 0)).toBe(50);
   });
 });

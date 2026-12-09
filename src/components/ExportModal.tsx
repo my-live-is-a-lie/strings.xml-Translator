@@ -18,7 +18,7 @@ import { saveToDevice, shareFile } from '../utils/storage/saveFile';
 import { useT, getActiveLanguage, isRtlLanguageCode } from '../i18n/i18n';
 import { isolateRuns, tokenizeXmlLines, tokenClassName, type Token as XmlToken } from './HighlightedXml';
 import { findSearchHits, indexNameLines, resolveIssueLine, stripSubKeyPrefix, type SearchHit } from '../utils/xml/previewLines';
-import { PREVIEW_OVERSCAN, buildRowOffsets, rowTop, rowsInWindow } from '../utils/xml/previewWindow';
+import { PREVIEW_OVERSCAN, buildRowOffsets, enteringShift, rowTop, rowsInWindow } from '../utils/xml/previewWindow';
 
 type OverlayRect = { top: number; left: number; width: number; height: number };
 
@@ -43,6 +43,12 @@ const HIT_AREA = "relative after:absolute after:-inset-1.5 after:content-['']";
 const FALLBACK_LINE_H = 18;
 // The narrowest an explanation is allowed to get before it wraps into a column too thin to read.
 const MIN_NOTE_WIDTH = 90;
+// The preview's leading (`leading-relaxed`), used only when a browser reports `line-height: normal`.
+const LEADING = 1.625;
+// The panels' own padding (`p-4`, and `pb-2` on the expanded one) scrolls with the rows, so the row
+// table starts this far into the scroll range and ends this far before its end.
+const COLLAPSED_PAD = { top: 16, bottom: 16 };
+const EXPANDED_PAD = { top: 16, bottom: 8 };
 
 // The expanded preview travels between two boxes at the same speed, so the row above it and the
 // panel inside it stay in step while the layer grows over the dialog body.
@@ -74,7 +80,6 @@ const DRAG_DEAD_ZONE = 6;      // px of movement that still counts as a press
 const COLLAPSE_DISTANCE = 0.2; // share of the panel's height that collapses on release
 const COLLAPSE_FLICK = 0.5;    // px per ms upward that collapses on release
 
-
 // One line of the preview, as the row components below receive it.
 type PreviewRowData = {
   index: number;
@@ -87,53 +92,60 @@ type PreviewRowData = {
   indent: number;
 };
 
+type TokenPart = { text: string; bad: boolean; hit: number | null };
+
+// One pass over a token's own characters. A QA mark and a search hit both cut the token into
+// pieces, and each piece carries whichever of the two covers it; the characters themselves are
+// never touched, so selection, copy and the exported file stay exactly as they were.
+const splitToken = (value: string, start: number, marks: string[], hits?: SearchHit[]): TokenPart[] => {
+  const ranges: { s: number; e: number; bad: boolean; hit: number | null }[] = [];
+  for (const mark of marks) {
+    if (!mark) continue;
+    let at = value.indexOf(mark);
+    while (at >= 0) {
+      ranges.push({ s: at, e: at + mark.length, bad: true, hit: null });
+      at = value.indexOf(mark, at + mark.length);
+    }
+  }
+  for (const hit of hits ?? []) {
+    const s = Math.max(hit.start - start, 0);
+    const e = Math.min(hit.end - start, value.length);
+    if (e > s) ranges.push({ s, e, bad: false, hit: hit.index });
+  }
+  if (ranges.length === 0) return [{ text: value, bad: false, hit: null }];
+  ranges.sort((a, b) => a.s - b.s || b.e - a.e);
+  const parts: TokenPart[] = [];
+  let cur = 0;
+  for (const r of ranges) {
+    const from = Math.max(r.s, cur);
+    if (from > cur) parts.push({ text: value.slice(cur, from), bad: false, hit: null });
+    const to = Math.max(r.e, from);
+    if (to > from) parts.push({ text: value.slice(from, to), bad: r.bad, hit: r.hit });
+    cur = Math.max(cur, to);
+  }
+  if (cur < value.length) parts.push({ text: value.slice(cur), bad: false, hit: null });
+  return parts;
+};
+
+const hitClass = (hit: number | null, activeHit?: number) =>
+  hit === null ? '' : hit === activeHit ? ' preview-search-hit is-current' : ' preview-search-hit';
+const hitAttr = (hit: number | null) => (hit === null ? undefined : { 'data-search-hit': hit });
+
+// Colour a line's tokens, wrapping only the offending token so the underline lands on it and
+// nowhere else. A value (a text token) is laid out as one paragraph of its own direction, so an
+// Arabic value reads as one sentence and the technical runs inside it keep their logical places;
+// the tags and attributes around it stay isolated LTR. Every branch returns the characters the
+// tokenizer produced, in the order it produced them.
 const renderTokens = (
   tokens: XmlToken[],
   marks: string[],
   hits?: SearchHit[],
   activeHit?: number,
 ) => {
-  // One pass over the token's own characters. A QA mark and a search hit both cut the token into
-  // pieces, and each piece carries whichever of the two covers it; the characters themselves are
-  // never touched, so selection, copy and the exported file stay exactly as they were.
-  const splitToken = (value: string, start: number) => {
-    const ranges: { s: number; e: number; bad: boolean; hit: number | null }[] = [];
-    for (const mark of marks) {
-      if (!mark) continue;
-      let at = value.indexOf(mark);
-      while (at >= 0) {
-        ranges.push({ s: at, e: at + mark.length, bad: true, hit: null });
-        at = value.indexOf(mark, at + mark.length);
-      }
-    }
-    for (const hit of hits ?? []) {
-      const s = Math.max(hit.start - start, 0);
-      const e = Math.min(hit.end - start, value.length);
-      if (e > s) ranges.push({ s, e, bad: false, hit: hit.index });
-    }
-    if (ranges.length === 0) return [{ text: value, bad: false, hit: null as number | null }];
-    ranges.sort((a, b) => a.s - b.s || b.e - a.e);
-    const parts: { text: string; bad: boolean; hit: number | null }[] = [];
-    let cur = 0;
-    for (const r of ranges) {
-      const from = Math.max(r.s, cur);
-      if (from > cur) parts.push({ text: value.slice(cur, from), bad: false, hit: null });
-      const to = Math.max(r.e, from);
-      if (to > from) parts.push({ text: value.slice(from, to), bad: r.bad, hit: r.hit });
-      cur = Math.max(cur, to);
-    }
-    if (cur < value.length) parts.push({ text: value.slice(cur), bad: false, hit: null });
-    return parts;
-  };
-
-  const hitClass = (hit: number | null) =>
-    hit === null ? '' : hit === activeHit ? ' preview-search-hit is-current' : ' preview-search-hit';
-  const hitAttr = (hit: number | null) => (hit === null ? undefined : { 'data-search-hit': hit });
-
   const out: React.ReactNode[] = [];
   let offset = 0;
   tokens.forEach((token, ti) => {
-    const parts = splitToken(token.value, offset);
+    const parts = splitToken(token.value, offset, marks, hits);
     offset += token.value.length;
     if (token.type === 'text') {
       // One wrapper for the whole value: it is what keeps the sentence in one piece.
@@ -143,7 +155,7 @@ const renderTokens = (
             part.bad || part.hit !== null ? (
               <span
                 key={`b${pi}`}
-                className={`${part.bad ? 'preview-bad-token' : ''}${hitClass(part.hit)}`.trim()}
+                className={`${part.bad ? 'preview-bad-token' : ''}${hitClass(part.hit, activeHit)}`.trim()}
                 {...hitAttr(part.hit)}
               >
                 {isolateRuns(part.text, `${ti}-${pi}`)}
@@ -160,7 +172,7 @@ const renderTokens = (
     const base = `${cls ?? ''} bidi-iso`.trim();
     parts.forEach((part, pi) => {
       if (!part.text) return;
-      const extra = `${part.bad ? ' preview-bad-token' : ''}${hitClass(part.hit)}`;
+      const extra = `${part.bad ? ' preview-bad-token' : ''}${hitClass(part.hit, activeHit)}`;
       out.push(
         <span key={`${ti}-${pi}`} className={`${base}${extra}`} {...hitAttr(part.hit)}>
           {part.text}
@@ -171,6 +183,19 @@ const renderTokens = (
   return out;
 };
 
+// The explanation under a marked line: its warning mark and its text, started on the first
+// character of the code and wrapped to the panel's visible width.
+const PreviewNote = ({ text, indent, noteWidth }: { text: string; indent: number; noteWidth: number }) => (
+  <div className="preview-note relative" style={{ paddingLeft: indent, maxWidth: noteWidth }}>
+    {/* The warning mark sits in the room the explanation already leaves before its text. */}
+    <TriangleAlert
+      aria-hidden="true"
+      className="pointer-events-none absolute h-2.5 w-2.5 text-amber-500"
+      style={{ left: indent - 12, top: 1.75 }}
+    />
+    <span className="bidi-value">{isolateRuns(text, 'note')}</span>
+  </div>
+);
 
 // One code line of the expanded preview: its number, the bar an error line wears, its text and the
 // explanation under it. Memoised, so a window shift or a state change elsewhere in the dialog
@@ -183,6 +208,7 @@ const PreviewCodeRow = React.memo(function PreviewCodeRow({
   hits,
   activeHit,
   current,
+  lineH,
   indent,
   noteWidth,
 }: {
@@ -193,6 +219,7 @@ const PreviewCodeRow = React.memo(function PreviewCodeRow({
   hits: SearchHit[] | undefined;
   activeHit: number;
   current: boolean;
+  lineH: number;
   indent: number;
   noteWidth: number;
 }) {
@@ -221,8 +248,13 @@ const PreviewCodeRow = React.memo(function PreviewCodeRow({
   };
   return (
     <>
+      {/* A row is exactly one line tall whatever its text is made of: the window is cut from a table
+          that assumes it, and a line mixing Arabic and Latin runs can otherwise grow by a fraction
+          of a pixel from its fallback font, which over a thousand rows is a screenful. Overflow is
+          left visible (not hidden) so the number column can stay sticky. */}
       <div
         data-preview-line={row.index}
+        style={{ height: lineH }}
         className={`flex items-start${row.issues.length ? ' preview-row-error' : ''}${current ? ' preview-row-current' : ''}${row.missing ? ' preview-row-missing' : ''}`}
       >
         <span
@@ -249,15 +281,7 @@ const PreviewCodeRow = React.memo(function PreviewCodeRow({
             className="preview-gutter-cell preview-gutter sticky left-0 shrink-0 select-none self-stretch"
             style={noteGutterStyle}
           />
-          <div className="preview-note relative" style={{ paddingLeft: indent, maxWidth: noteWidth }}>
-            {/* The warning mark sits in the room the explanation already leaves before its text. */}
-            <TriangleAlert
-              aria-hidden="true"
-              className="pointer-events-none absolute h-2.5 w-2.5 text-amber-500"
-              style={{ left: indent - 12, top: 1.75 }}
-            />
-            <span className="bidi-value">{isolateRuns(row.note, 'note')}</span>
-          </div>
+          <PreviewNote text={row.note} indent={indent} noteWidth={noteWidth} />
         </div>
       )}
     </>
@@ -268,10 +292,12 @@ const PreviewCodeRow = React.memo(function PreviewCodeRow({
 // its height and the code keeps its place.
 const CollapsedPreviewRow = React.memo(function CollapsedPreviewRow({
   row,
+  lineH,
   indent,
   noteWidth,
 }: {
   row: PreviewRowData;
+  lineH: number;
   indent: number;
   noteWidth: number;
 }) {
@@ -279,21 +305,14 @@ const CollapsedPreviewRow = React.memo(function CollapsedPreviewRow({
     <>
       <div
         data-collapsed-line={row.index}
-        style={{ minHeight: '1.625em' }}
+        style={{ height: lineH }}
         className={`flex items-start${row.issues.length ? ' preview-row-error' : ''}${row.missing ? ' preview-row-missing' : ''}`}
       >
         <div className="whitespace-pre">{renderTokens(row.tokens, row.marks)}</div>
       </div>
       {row.note && (
         <div data-collapsed-note="1" className="flex items-start">
-          <div className="preview-note relative" style={{ paddingLeft: indent, maxWidth: noteWidth }}>
-            <TriangleAlert
-              aria-hidden="true"
-              className="pointer-events-none absolute h-2.5 w-2.5 text-amber-500"
-              style={{ left: indent - 12, top: 1.75 }}
-            />
-            <span className="bidi-value">{isolateRuns(row.note, 'note')}</span>
-          </div>
+          <PreviewNote text={row.note} indent={indent} noteWidth={noteWidth} />
         </div>
       )}
     </>
@@ -315,14 +334,24 @@ interface ExportModalProps {
 // Width of one character of the code font. The preview is monospace, so a line's indentation and a
 // search hit's x position are a multiplication rather than a measurement of the document: this is
 // the only number either of them needs.
+const charWidthCache = new Map<string, number>();
 const measureCharWidth = (font: string): number => {
   if (!font) return 0;
+  const cached = charWidthCache.get(font);
+  if (cached !== undefined) return cached;
   const ctx = document.createElement('canvas').getContext('2d');
   if (!ctx) return 0;
   ctx.font = font;
   const ten = ctx.measureText('0000000000').width;
-  return ten > 0 ? ten / 10 : 0;
+  const width = ten > 0 ? ten / 10 : 0;
+  // A zero is a failed measurement (no canvas, font not ready), not an answer worth keeping.
+  if (width > 0) charWidthCache.set(font, width);
+  return width;
 };
+
+// The computed `font` shorthand is an empty string in some engines, so it is rebuilt from its parts.
+const fontOf = (style: CSSStyleDeclaration) =>
+  style.font || `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`.trim();
 
 export const ExportModal: React.FC<ExportModalProps> = ({
   isOpen,
@@ -603,11 +632,11 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   );
   // The slice of each panel that is in the document: the visible rows and a few either side.
   const collapsedWindow = useMemo(
-    () => rowsInWindow(collapsedOffsets, collapsedTop, collapsedBox.height, PREVIEW_OVERSCAN),
+    () => rowsInWindow(collapsedOffsets, collapsedTop - COLLAPSED_PAD.top, collapsedBox.height, PREVIEW_OVERSCAN),
     [collapsedOffsets, collapsedTop, collapsedBox.height]
   );
   const expandedWindow = useMemo(
-    () => rowsInWindow(expandedOffsets, expandedTop, expandedBox.height, PREVIEW_OVERSCAN),
+    () => rowsInWindow(expandedOffsets, expandedTop - EXPANDED_PAD.top, expandedBox.height, PREVIEW_OVERSCAN),
     [expandedOffsets, expandedTop, expandedBox.height]
   );
   // The longest line decides how wide the code is, so the horizontal scroll range stays put while
@@ -714,9 +743,12 @@ export const ExportModal: React.FC<ExportModalProps> = ({
     const collapsed = previewRef.current;
     if (collapsed) {
       const style = getComputedStyle(collapsed);
+      // `line-height: normal` parses to NaN. The rows are then built from the font size and the
+      // panel's own leading rather than from a silent fallback that is not the real height.
       const lh = parseFloat(style.lineHeight);
-      if (Number.isFinite(lh) && lh > 0) setLineH(lh);
-      const w = measureCharWidth(style.font);
+      const fontSize = parseFloat(style.fontSize);
+      setLineH(lh > 0 ? lh : (fontSize > 0 ? fontSize : 11) * LEADING);
+      const w = measureCharWidth(fontOf(style));
       if (w > 0) setCharW(w);
       const width = collapsed.clientWidth;
       const height = collapsed.clientHeight;
@@ -941,42 +973,63 @@ export const ExportModal: React.FC<ExportModalProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, overlayOpen]);
 
-  // An explanation wraps to the panel's width, so a new width means heights measured at the old one
-  // are no longer the heights the rows will have.
-  const lastWidths = useRef({ c: 0, e: 0 });
-  useEffect(() => {
-    const changed =
-      (lastWidths.current.c !== 0 && lastWidths.current.c !== collapsedBox.width) ||
-      (lastWidths.current.e !== 0 && lastWidths.current.e !== expandedBox.width);
-    lastWidths.current = { c: collapsedBox.width, e: expandedBox.width };
-    if (changed) setNoteHeights({});
-  }, [collapsedBox.width, expandedBox.width]);
+  // The window each panel had when its explanations were last read, to tell a row that has just
+  // come into the document from one that was already drawn.
+  const lastWindow = useRef({ c: { start: 0, end: 0 }, e: { start: 0, end: 0 } });
 
   // How tall the explanation rows on screen are. Only the rows in the window are in the document, so
   // this reads a handful of boxes however long the file is, and it hands the same object back when
-  // nothing moved so the next render is not forced.
-  useLayoutEffect(() => {
-    const panel = previewRef.current;
-    if (!panel) return;
+  // nothing moved so the next render is not forced. An explanation wraps to the panel's width, so a
+  // new width re-reads the rows that are on screen; the other rows keep their last height until they
+  // scroll in, where the difference is taken out of the scroll position below.
+  //
+  // A row that comes in above the viewport arrives with a height the table has not seen yet (or saw
+  // at another width), and everything under it would slide by the difference. It is added to the
+  // panel's scroll position here, in the same layout pass, so nothing moves on screen.
+  const readNotes = (
+    panel: HTMLElement | null,
+    key: 'c' | 'e',
+    noteAttr: string,
+    lineAttr: string,
+    win: { start: number; end: number },
+    setTop: (top: number) => void
+  ) => {
+    if (!panel) {
+      lastWindow.current[key] = { start: 0, end: 0 };
+      return;
+    }
     const heights: Record<string, number> = {};
-    for (const note of panel.querySelectorAll<HTMLElement>('[data-collapsed-note]')) {
-      const line = (note.previousElementSibling as HTMLElement | null)?.dataset.collapsedLine;
-      if (line === undefined) continue;
-      if (note.offsetHeight > 0) heights[`c:${line}`] = note.offsetHeight;
+    const notes: { index: number; height: number; top: number }[] = [];
+    for (const note of panel.querySelectorAll<HTMLElement>(`[${noteAttr}]`)) {
+      const line = (note.previousElementSibling as HTMLElement | null)?.getAttribute(lineAttr);
+      if (line === null || line === undefined) continue;
+      const height = note.offsetHeight;
+      if (height <= 0) continue;
+      heights[`${key}:${line}`] = height;
+      notes.push({ index: Number(line), height, top: note.getBoundingClientRect().top });
+    }
+    const shift = enteringShift(
+      notes,
+      (index) => noteHeights[`${key}:${index}`] ?? 0,
+      lastWindow.current[key],
+      panel.getBoundingClientRect().top
+    );
+    lastWindow.current[key] = { start: win.start, end: win.end };
+    if (shift !== 0) {
+      panel.scrollTop += shift;
+      setTop(panel.scrollTop);
     }
     setNoteHeights((prev) => noteMeasured(prev, heights));
+  };
+
+  useLayoutEffect(() => {
+    readNotes(previewRef.current, 'c', 'data-collapsed-note', 'data-collapsed-line', collapsedWindow, setCollapsedTop);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [collapsedWindow.start, collapsedWindow.end, collapsedBox.width]);
 
   useLayoutEffect(() => {
-    const panel = overlayPanelRef.current;
-    if (!panel) return;
-    const heights: Record<string, number> = {};
-    for (const note of panel.querySelectorAll<HTMLElement>('[data-preview-note]')) {
-      const line = (note.previousElementSibling as HTMLElement | null)?.dataset.previewLine;
-      if (line === undefined) continue;
-      if (note.offsetHeight > 0) heights[`e:${line}`] = note.offsetHeight;
-    }
-    setNoteHeights((prev) => noteMeasured(prev, heights));
+    readNotes(overlayPanelRef.current, 'e', 'data-preview-note', 'data-preview-line', expandedWindow, setExpandedTop);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [expandedWindow.start, expandedWindow.end, expandedBox.width, gutterShown]);
 
   const handleOverlayTransitionEnd = (e: React.TransitionEvent<HTMLDivElement>) => {
@@ -1079,14 +1132,17 @@ export const ExportModal: React.FC<ExportModalProps> = ({
     const sc = overlayPanelRef.current;
     if (!sc) return;
     const index = Math.max(0, Math.min(previewRows.length - 1, line));
-    const top = rowTop(expandedOffsets, index);
+    const top = rowTop(expandedOffsets, index) + EXPANDED_PAD.top;
     const noteH = noteHeights[`e:${index}`] ?? 0;
     // Centre the line itself; if that would leave its explanation below the fold, come down just
     // far enough to keep the pair together.
     let target = top - Math.max(0, (sc.clientHeight - lineH) / 2);
     const keepNote = top + lineH + noteH + 6 - sc.clientHeight;
     if (keepNote > target) target = keepNote;
-    const max = Math.max(0, rowTop(expandedOffsets, previewRows.length) - sc.clientHeight);
+    const max = Math.max(
+      0,
+      rowTop(expandedOffsets, previewRows.length) + EXPANDED_PAD.top + EXPANDED_PAD.bottom - sc.clientHeight
+    );
     const clamped = Math.max(0, Math.min(max, target));
     sc.scrollTop = clamped;
     setExpandedTop(clamped);
@@ -1157,26 +1213,64 @@ export const ExportModal: React.FC<ExportModalProps> = ({
 
   // Bring the current hit into view: its row is centred, and a hit that falls off the side of a
   // long line scrolls the panel sideways just far enough to show it, clear of the number column.
-  // The horizontal position is the character offset times the character width, so nothing here has
-  // to read the row's box either.
-  const scrollToSearchHit = (hit: SearchHit | undefined) => {
-    const sc = overlayPanelRef.current;
-    if (!sc || !hit) return;
-    scrollExpandedToRow(hit.line);
-    if (charW <= 0) return;
+  //
+  // The row comes from the row table, so it can be scrolled to before it is in the document. The
+  // sideways position is read off the hit's own boxes once it is: a character offset times a
+  // character width is only true for monospace text, and the Arabic runs of a translation are laid
+  // out right to left in a fallback font, so a hit inside one is nowhere near where that puts it.
+  const searchFrame = useRef<number | null>(null);
+  const alignHitX = (sc: HTMLElement, hit: SearchHit, attempt: number) => {
+    const els = sc.querySelectorAll<HTMLElement>(`[data-search-hit="${hit.index}"]`);
+    const scRect = sc.getBoundingClientRect();
     const codeStart = GUTTER_INSET + gutterW;
-    const left = codeStart + hit.start * charW;
-    const right = codeStart + hit.end * charW;
+    let left: number;
+    let right: number;
+    if (els.length > 0) {
+      left = Infinity;
+      right = -Infinity;
+      els.forEach((el) => {
+        const r = el.getBoundingClientRect();
+        left = Math.min(left, sc.scrollLeft + (r.left - scRect.left));
+        right = Math.max(right, sc.scrollLeft + (r.right - scRect.left));
+      });
+    } else if (attempt < 3) {
+      // The render that brings the row in has not landed yet: look again next frame.
+      searchFrame.current = window.requestAnimationFrame(() => {
+        searchFrame.current = null;
+        alignHitX(sc, hit, attempt + 1);
+      });
+      return;
+    } else if (charW > 0) {
+      // Last resort, right for Latin text only.
+      left = codeStart + hit.start * charW;
+      right = codeStart + hit.end * charW;
+    } else {
+      return;
+    }
     const clearOfNumbers = sc.scrollLeft + codeStart + 8;
     const rightEdge = sc.scrollLeft + sc.clientWidth - 16;
     if (left < clearOfNumbers) sc.scrollLeft = Math.max(0, sc.scrollLeft + (left - clearOfNumbers));
     else if (right > rightEdge) sc.scrollLeft = sc.scrollLeft + (right - rightEdge);
+  };
+  const scrollToSearchHit = (hit: SearchHit | undefined) => {
+    const sc = overlayPanelRef.current;
+    if (!sc || !hit) return;
+    scrollExpandedToRow(hit.line);
+    if (searchFrame.current !== null) window.cancelAnimationFrame(searchFrame.current);
+    searchFrame.current = window.requestAnimationFrame(() => {
+      searchFrame.current = null;
+      alignHitX(sc, hit, 0);
+    });
   };
 
   // The panel follows the search position, and the bar takes the focus as soon as it is there.
   useEffect(() => {
     if (!searchNav) return;
     scrollToSearchHit(searchHits[Math.min(searchPos, searchHits.length - 1)]);
+    return () => {
+      if (searchFrame.current !== null) window.cancelAnimationFrame(searchFrame.current);
+      searchFrame.current = null;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchHits, searchPos, searchNav]);
 
@@ -1243,6 +1337,17 @@ export const ExportModal: React.FC<ExportModalProps> = ({
     void copyTextToClipboard(generatedXml);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
+  };
+
+  // The panels select their whole content on a tap (`select-all`), but only the rows in the window
+  // are in the document, so the browser would copy a few dozen lines of the file. When the whole
+  // content is what is selected, the copy carries the file itself.
+  const handlePreviewCopy = (event: React.ClipboardEvent<HTMLElement>) => {
+    const selection = window.getSelection();
+    const content = event.currentTarget.querySelector('[data-preview-content]');
+    if (!selection || selection.isCollapsed || !content || !selection.containsNode(content, false)) return;
+    event.clipboardData.setData('text/plain', generatedXml);
+    event.preventDefault();
   };
 
   // Counts for filter pills and summary
@@ -1537,11 +1642,13 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                 id="export-preview-collapsed"
                 ref={previewRef}
                 onScroll={handlePreviewScroll}
+                onCopy={handlePreviewCopy}
                 dir="ltr"
                 tabIndex={0}
                 role="region"
                 aria-label={t('xml_preview')}
-                style={{ paddingLeft: codeInset }}
+                // No scroll anchoring: the row table and the scroll position are kept in step by hand.
+                style={{ paddingLeft: codeInset, overflowAnchor: 'none' }}
                 className={`xml-preview h-60 shrink-0 overflow-y-auto rounded-2xl border p-4 font-mono text-[11px] leading-relaxed select-all${previewScrolling ? ' is-scrolling' : ''}`}
               >
                 {/* Measured, never seen: gives the number column its exact width. It lives here, in
@@ -1554,7 +1661,12 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                 {/* One row per line, so a line that carries a problem wears the same tint and the
                     same bar the expanded preview gives it. No numbers and no explanation rows here:
                     the panel keeps its height and the code keeps its place. */}
-                <div className="preview-rows" dir="ltr" style={codeWidth > 0 ? { width: codeWidth } : undefined}>
+                <div
+                  data-preview-content="1"
+                  className="preview-rows w-max"
+                  dir="ltr"
+                  style={codeWidth > 0 ? { minWidth: codeWidth } : undefined}
+                >
                   {/* Only the rows the panel can show are in the document; the two spacers stand in
                       for the rest, so a thousand-line file costs what a ten-line one costs. */}
                   {collapsedWindow.top > 0 && (
@@ -1564,6 +1676,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                     <CollapsedPreviewRow
                       key={row.index}
                       row={row}
+                      lineH={lineH}
                       indent={row.indent * charW}
                       noteWidth={Math.max(MIN_NOTE_WIDTH, collapsedBox.width - codeInset - 16)}
                     />
@@ -1779,6 +1892,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                 role="region"
                 aria-label={t('xml_preview')}
                 onScroll={handleExpandedScroll}
+                onCopy={handlePreviewCopy}
                 // The code's left edge has to stay on one x for the whole motion: the layer's own
                 // left edge travels from the squeezed panel's inset out to the body's edge while the
                 // number column grows beside the code, so the padding takes back exactly what those
@@ -1791,27 +1905,38 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                 }}
                 className={`xml-preview flex-1 min-h-0 overflow-x-auto overflow-y-auto p-4 pb-2 font-mono text-[11px] leading-relaxed select-all${expandedScrolling ? ' is-scrolling' : ''}`}
               >
-                <div dir="ltr" style={codeWidth > 0 ? { width: gutterW + codeWidth } : undefined}>
+                <div
+                  data-preview-content="1"
+                  className="w-max"
+                  dir="ltr"
+                  style={codeWidth > 0 ? { minWidth: gutterW + codeWidth } : undefined}
+                >
                   {expandedWindow.top > 0 && (
                     <div aria-hidden="true" data-preview-spacer="top" style={{ height: expandedWindow.top }} />
                   )}
-                  {previewRows.slice(expandedWindow.start, expandedWindow.end).map((row) => (
-                    <PreviewCodeRow
-                      key={row.index}
-                      row={row}
-                      gutterW={gutterW}
-                      gutterShown={gutterShown}
-                      animating={overlayAnimating}
-                      hits={hitsByLine.get(row.index)}
-                      activeHit={activeHit}
-                      current={errorNav && previewIssues[errorPos]?.line === row.index}
-                      indent={row.indent * charW}
-                      noteWidth={Math.max(
-                        MIN_NOTE_WIDTH,
-                        expandedBox.width - (gutterShown ? GUTTER_INSET : codeInset) - gutterW - 16
-                      )}
-                    />
-                  ))}
+                  {previewRows.slice(expandedWindow.start, expandedWindow.end).map((row) => {
+                    const rowHits = hitsByLine.get(row.index);
+                    return (
+                      <PreviewCodeRow
+                        key={row.index}
+                        row={row}
+                        gutterW={gutterW}
+                        gutterShown={gutterShown}
+                        animating={overlayAnimating}
+                        hits={rowHits}
+                        // Only a row that carries a hit needs to know which one is current: the
+                        // others keep their props, so stepping through hits redraws two rows.
+                        activeHit={rowHits ? activeHit : -1}
+                        current={errorNav && previewIssues[errorPos]?.line === row.index}
+                        lineH={lineH}
+                        indent={row.indent * charW}
+                        noteWidth={Math.max(
+                          MIN_NOTE_WIDTH,
+                          expandedBox.width - (gutterShown ? GUTTER_INSET : codeInset) - gutterW - 16
+                        )}
+                      />
+                    );
+                  })}
                   {expandedWindow.bottom > 0 && (
                     <div aria-hidden="true" data-preview-spacer="bottom" style={{ height: expandedWindow.bottom }} />
                   )}
