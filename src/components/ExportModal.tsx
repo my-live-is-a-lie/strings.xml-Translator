@@ -18,6 +18,7 @@ import { saveToDevice, shareFile } from '../utils/storage/saveFile';
 import { useT, getActiveLanguage, isRtlLanguageCode } from '../i18n/i18n';
 import { isolateRuns, tokenizeXmlLines, tokenClassName, type Token as XmlToken } from './HighlightedXml';
 import { findSearchHits, indexNameLines, resolveIssueLine, stripSubKeyPrefix, type SearchHit } from '../utils/xml/previewLines';
+import { PREVIEW_OVERSCAN, buildRowOffsets, enteringShift, rowTop, rowsInWindow } from '../utils/xml/previewWindow';
 
 type OverlayRect = { top: number; left: number; width: number; height: number };
 
@@ -38,18 +39,18 @@ const CONTROL_GAP = 14;
 // invisible pseudo-element, and the 14px gap leaves room for neighbours not to overlap.
 const HIT_AREA = "relative after:absolute after:-inset-1.5 after:content-['']";
 
-type NoteBox = { indent: number; width: number };
-// The measuring effects run on every layout change; handing back the old object when nothing moved
-// saves a re-render of every row.
-const sameNoteBoxes = (a: Record<number, NoteBox>, b: Record<number, NoteBox>) => {
-  const keys = Object.keys(a);
-  if (keys.length !== Object.keys(b).length) return false;
-  return keys.every((key) => {
-    const x = a[Number(key)];
-    const y = b[Number(key)];
-    return !!y && x.indent === y.indent && x.width === y.width;
-  });
-};
+// One code line's height until the panel reports its own (11px text with leading-relaxed).
+const FALLBACK_LINE_H = 18;
+// The narrowest an explanation is allowed to get before it wraps into a column too thin to read.
+const MIN_NOTE_WIDTH = 90;
+// The preview's leading, which is the `leading-relaxed` class both panels carry (Tailwind: 1.625).
+// Only used when a browser reports `line-height: normal`, but it has to move with that class: a
+// different leading there would make this fallback quietly wrong.
+const LEADING = 1.625;
+// The panels' own padding (`p-4`, and `pb-2` on the expanded one) scrolls with the rows, so the row
+// table starts this far into the scroll range and ends this far before its end.
+const COLLAPSED_PAD = { top: 16, bottom: 16 };
+const EXPANDED_PAD = { top: 16, bottom: 8 };
 
 // The expanded preview travels between two boxes at the same speed, so the row above it and the
 // panel inside it stay in step while the layer grows over the dialog body.
@@ -81,6 +82,251 @@ const DRAG_DEAD_ZONE = 6;      // px of movement that still counts as a press
 const COLLAPSE_DISTANCE = 0.2; // share of the panel's height that collapses on release
 const COLLAPSE_FLICK = 0.5;    // px per ms upward that collapses on release
 
+// One line of the preview, as the row components below receive it.
+type PreviewRowData = {
+  index: number;
+  tokens: XmlToken[];
+  issues: PreviewIssue[];
+  marks: string[];
+  note: string;
+  missing: boolean;
+  chars: number;
+  indent: number;
+};
+
+type TokenPart = { text: string; bad: boolean; hit: number | null };
+
+// One pass over a token's own characters. A QA mark and a search hit both cut the token into
+// pieces, and each piece carries whichever of the two covers it; the characters themselves are
+// never touched, so selection, copy and the exported file stay exactly as they were.
+const splitToken = (value: string, start: number, marks: string[], hits?: SearchHit[]): TokenPart[] => {
+  const ranges: { s: number; e: number; bad: boolean; hit: number | null }[] = [];
+  for (const mark of marks) {
+    if (!mark) continue;
+    let at = value.indexOf(mark);
+    while (at >= 0) {
+      ranges.push({ s: at, e: at + mark.length, bad: true, hit: null });
+      at = value.indexOf(mark, at + mark.length);
+    }
+  }
+  for (const hit of hits ?? []) {
+    const s = Math.max(hit.start - start, 0);
+    const e = Math.min(hit.end - start, value.length);
+    if (e > s) ranges.push({ s, e, bad: false, hit: hit.index });
+  }
+  if (ranges.length === 0) return [{ text: value, bad: false, hit: null }];
+  ranges.sort((a, b) => a.s - b.s || b.e - a.e);
+  const parts: TokenPart[] = [];
+  let cur = 0;
+  for (const r of ranges) {
+    const from = Math.max(r.s, cur);
+    if (from > cur) parts.push({ text: value.slice(cur, from), bad: false, hit: null });
+    const to = Math.max(r.e, from);
+    if (to > from) parts.push({ text: value.slice(from, to), bad: r.bad, hit: r.hit });
+    cur = Math.max(cur, to);
+  }
+  if (cur < value.length) parts.push({ text: value.slice(cur), bad: false, hit: null });
+  return parts;
+};
+
+const hitClass = (hit: number | null, activeHit?: number) =>
+  hit === null ? '' : hit === activeHit ? ' preview-search-hit is-current' : ' preview-search-hit';
+const hitAttr = (hit: number | null) => (hit === null ? undefined : { 'data-search-hit': hit });
+
+// Colour a line's tokens, wrapping only the offending token so the underline lands on it and
+// nowhere else. A value (a text token) is laid out as one paragraph of its own direction, so an
+// Arabic value reads as one sentence and the technical runs inside it keep their logical places;
+// the tags and attributes around it stay isolated LTR. Every branch returns the characters the
+// tokenizer produced, in the order it produced them.
+const renderTokens = (
+  tokens: XmlToken[],
+  marks: string[],
+  hits?: SearchHit[],
+  activeHit?: number,
+) => {
+  const out: React.ReactNode[] = [];
+  let offset = 0;
+  tokens.forEach((token, ti) => {
+    const parts = splitToken(token.value, offset, marks, hits);
+    offset += token.value.length;
+    if (token.type === 'text') {
+      // One wrapper for the whole value: it is what keeps the sentence in one piece.
+      out.push(
+        <span key={ti} className="bidi-value">
+          {parts.map((part, pi) =>
+            part.bad || part.hit !== null ? (
+              <span
+                key={`b${pi}`}
+                className={`${part.bad ? 'preview-bad-token' : ''}${hitClass(part.hit, activeHit)}`.trim()}
+                {...hitAttr(part.hit)}
+              >
+                {isolateRuns(part.text, `${ti}-${pi}`)}
+              </span>
+            ) : (
+              <React.Fragment key={`p${pi}`}>{isolateRuns(part.text, `${ti}-${pi}`)}</React.Fragment>
+            )
+          )}
+        </span>
+      );
+      return;
+    }
+    const cls = tokenClassName(token.type);
+    const base = `${cls ?? ''} bidi-iso`.trim();
+    parts.forEach((part, pi) => {
+      if (!part.text) return;
+      const extra = `${part.bad ? ' preview-bad-token' : ''}${hitClass(part.hit, activeHit)}`;
+      out.push(
+        <span key={`${ti}-${pi}`} className={`${base}${extra}`} {...hitAttr(part.hit)}>
+          {part.text}
+        </span>
+      );
+    });
+  });
+  return out;
+};
+
+// The explanation under a marked line: its warning mark and its text, started on the first
+// character of the code and wrapped to the panel's visible width.
+const PreviewNote = ({ text, indent, noteWidth }: { text: string; indent: number; noteWidth: number }) => {
+  // The mark sits in the room the explanation leaves before its text, and never to the left of the
+  // note's own start: a line with no indentation leaves no room there, and the number column is
+  // painted over it. At zero indent the mark takes the first 12px of the code column and the text
+  // starts right after it.
+  const markLeft = Math.max(0, indent - 12);
+  return (
+    <div className="preview-note relative" style={{ paddingLeft: markLeft + 12, maxWidth: noteWidth }}>
+      <TriangleAlert
+        aria-hidden="true"
+        className="pointer-events-none absolute h-2.5 w-2.5 text-amber-500"
+        style={{ left: markLeft, top: 1.75 }}
+      />
+      <span className="bidi-value">{isolateRuns(text, 'note')}</span>
+    </div>
+  );
+};
+
+// One code line of the expanded preview: its number, the bar an error line wears, its text and the
+// explanation under it. Memoised, so a window shift or a state change elsewhere in the dialog
+// re-renders the rows that changed and leaves the rest of the visible slice alone.
+const PreviewCodeRow = React.memo(function PreviewCodeRow({
+  row,
+  gutterW,
+  gutterShown,
+  animating,
+  hits,
+  activeHit,
+  current,
+  lineH,
+  indent,
+  noteWidth,
+}: {
+  row: PreviewRowData;
+  gutterW: number;
+  gutterShown: boolean;
+  animating: boolean;
+  hits: SearchHit[] | undefined;
+  activeHit: number;
+  current: boolean;
+  lineH: number;
+  indent: number;
+  noteWidth: number;
+}) {
+  // The number cell and the bar share the column: together they are gutterW wide, so the code starts
+  // on the same x whether the bar is drawn or not. Both widths animate on the column's curve, so the
+  // code keeps its x while the numbers come and go; the bar takes its width out of the cell's own
+  // padding.
+  const gutterStyle = {
+    width: gutterShown ? gutterW - BAR_W : 0,
+    paddingInlineEnd: gutterShown ? GUTTER_GAP - BAR_W : 0,
+    opacity: gutterShown ? 1 : 0,
+    transition: animating
+      ? `width ${OVERLAY_MS}ms ${OVERLAY_EASE}, padding-inline-end ${OVERLAY_MS}ms ${OVERLAY_EASE}, opacity ${OVERLAY_MS}ms ${OVERLAY_EASE}`
+      : 'none',
+  };
+  const barStyle = {
+    width: gutterShown ? BAR_W : 0,
+    transition: animating ? `width ${OVERLAY_MS}ms ${OVERLAY_EASE}` : 'none',
+  };
+  // An explanation row has no bar, so its number cell keeps the whole column.
+  const noteGutterStyle = {
+    width: gutterShown ? gutterW : 0,
+    paddingInlineEnd: gutterShown ? GUTTER_GAP : 0,
+    opacity: gutterShown ? 1 : 0,
+    transition: gutterStyle.transition,
+  };
+  return (
+    <>
+      {/* A row is exactly one line tall whatever its text is made of: the window is cut from a table
+          that assumes it, and a line mixing Arabic and Latin runs can otherwise grow by a fraction
+          of a pixel from its fallback font, which over a thousand rows is a screenful. Overflow is
+          left visible (not hidden) so the number column can stay sticky. */}
+      <div
+        data-preview-line={row.index}
+        style={{ height: lineH }}
+        className={`flex items-start${row.issues.length ? ' preview-row-error' : ''}${current ? ' preview-row-current' : ''}${row.missing ? ' preview-row-missing' : ''}`}
+      >
+        <span
+          aria-hidden="true"
+          className="preview-gutter-cell preview-gutter sticky left-0 shrink-0 select-none whitespace-pre text-left"
+          style={gutterStyle}
+        >
+          {row.index + 1}
+        </span>
+        {/* The bar belongs to the line, not to the number column: it stands in the gap between the
+            number and the code and travels with the code, so scrolling sideways takes it under the
+            sticky column instead of leaving it parked over the numbers. */}
+        <span
+          aria-hidden="true"
+          className={`preview-row-bar${row.issues.length || current ? ' is-issue' : ''}${current ? ' is-current' : ''}`}
+          style={barStyle}
+        />
+        <div className="whitespace-pre">{renderTokens(row.tokens, row.marks, hits, activeHit)}</div>
+      </div>
+      {row.note && (
+        <div data-preview-note="1" className="flex items-start">
+          <span
+            aria-hidden="true"
+            className="preview-gutter-cell preview-gutter sticky left-0 shrink-0 select-none self-stretch"
+            style={noteGutterStyle}
+          />
+          <PreviewNote text={row.note} indent={indent} noteWidth={noteWidth} />
+        </div>
+      )}
+    </>
+  );
+});
+
+// One line of the squeezed panel: no numbers and no explanation rows of its own, so the panel keeps
+// its height and the code keeps its place.
+const CollapsedPreviewRow = React.memo(function CollapsedPreviewRow({
+  row,
+  lineH,
+  indent,
+  noteWidth,
+}: {
+  row: PreviewRowData;
+  lineH: number;
+  indent: number;
+  noteWidth: number;
+}) {
+  return (
+    <>
+      <div
+        data-collapsed-line={row.index}
+        style={{ height: lineH }}
+        className={`flex items-start${row.issues.length ? ' preview-row-error' : ''}${row.missing ? ' preview-row-missing' : ''}`}
+      >
+        <div className="whitespace-pre">{renderTokens(row.tokens, row.marks)}</div>
+      </div>
+      {row.note && (
+        <div data-collapsed-note="1" className="flex items-start">
+          <PreviewNote text={row.note} indent={indent} noteWidth={noteWidth} />
+        </div>
+      )}
+    </>
+  );
+});
+
 interface ExportModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -93,23 +339,41 @@ interface ExportModalProps {
   appLang?: 'ar' | 'en';
 }
 
-// The x offset of the first character that shows ink inside a code cell: an explanation starts
-// where its line's code starts, not where the row's box starts.
-const firstInkOffset = (cell: HTMLElement): number | null => {
-  const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
-  let next: Node | null;
-  while ((next = walker.nextNode())) {
-    const text = next.nodeValue ?? '';
-    const at = text.search(/\S/);
-    if (at < 0) continue;
-    const range = document.createRange();
-    range.setStart(next, at);
-    range.setEnd(next, at + 1);
-    const left = range.getBoundingClientRect().left - cell.getBoundingClientRect().left;
-    return Math.round(left * 100) / 100;
-  }
-  return null;
+// Width of one character of the code font. The preview is monospace, so a line's indentation and a
+// search hit's x position are a multiplication rather than a measurement of the document: this is
+// the only number either of them needs.
+const charWidthCache = new Map<string, number>();
+const measureCharWidth = (font: string): number => {
+  if (!font) return 0;
+  const cached = charWidthCache.get(font);
+  if (cached !== undefined) return cached;
+  const ctx = document.createElement('canvas').getContext('2d');
+  if (!ctx) return 0;
+  ctx.font = font;
+  const ten = ctx.measureText('0000000000').width;
+  const width = ten > 0 ? ten / 10 : 0;
+  // A zero is a failed measurement (no canvas, font not ready), not an answer worth keeping.
+  if (width > 0) charWidthCache.set(font, width);
+  return width;
 };
+
+// The first or last piece of text a row draws. A selection that does not reach these has not
+// selected the row, whatever the rest of the page looks like.
+const edgeText = (el: Element | null, which: 'first' | 'last'): Text | null => {
+  if (!el) return null;
+  const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+  let found: Text | null = null;
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    if (!(node as Text).data.trim()) continue;
+    if (which === 'first') return node as Text;
+    found = node as Text;
+  }
+  return which === 'last' ? found : null;
+};
+
+// The computed `font` shorthand is an empty string in some engines, so it is rebuilt from its parts.
+const fontOf = (style: CSSStyleDeclaration) =>
+  style.font || `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`.trim();
 
 export const ExportModal: React.FC<ExportModalProps> = ({
   isOpen,
@@ -258,7 +522,13 @@ export const ExportModal: React.FC<ExportModalProps> = ({
           : messages.length === 1
             ? messages[0]
             : `${messages[0]} (+${messages.length - 1})`;
-      return { index, tokens, issues, marks, note, missing };
+      // The line's own text and how many spaces it starts with: the explanation under it begins on
+      // the first character of the code, and the widest line sets the content width, so both are
+      // read off the tokens once instead of being measured from the document later.
+      let text = '';
+      for (const token of tokens) text += token.value;
+      const indent = text.length - text.trimStart().length;
+      return { index, tokens, issues, marks, note, missing, chars: text.length, indent };
     });
   }, [previewLines, previewIssues]);
 
@@ -292,94 +562,37 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   const searchNav = searchActive && searchHits.length > 0;
   const activeHit = searchNav ? searchHits[Math.min(searchPos, searchHits.length - 1)].index : -1;
 
-  // Colour a line's tokens, wrapping only the offending token so the underline lands on it and
-  // nowhere else. A value (a text token) is laid out as one paragraph of its own direction, so an
-  // Arabic value reads as one sentence and the technical runs inside it keep their logical places;
-  // the tags and attributes around it stay isolated LTR. Every branch returns the characters the
-  // tokenizer produced, in the order it produced them.
-  const renderLineTokens = (
-    tokens: XmlToken[],
-    marks: string[],
-    hits?: SearchHit[],
-    activeHit?: number,
-  ) => {
-    // One pass over the token's own characters. A QA mark and a search hit both cut the token into
-    // pieces, and each piece carries whichever of the two covers it; the characters themselves are
-    // never touched, so selection, copy and the exported file stay exactly as they were.
-    const splitToken = (value: string, start: number) => {
-      const ranges: { s: number; e: number; bad: boolean; hit: number | null }[] = [];
-      for (const mark of marks) {
-        if (!mark) continue;
-        let at = value.indexOf(mark);
-        while (at >= 0) {
-          ranges.push({ s: at, e: at + mark.length, bad: true, hit: null });
-          at = value.indexOf(mark, at + mark.length);
-        }
-      }
-      for (const hit of hits ?? []) {
-        const s = Math.max(hit.start - start, 0);
-        const e = Math.min(hit.end - start, value.length);
-        if (e > s) ranges.push({ s, e, bad: false, hit: hit.index });
-      }
-      if (ranges.length === 0) return [{ text: value, bad: false, hit: null as number | null }];
-      ranges.sort((a, b) => a.s - b.s || b.e - a.e);
-      const parts: { text: string; bad: boolean; hit: number | null }[] = [];
-      let cur = 0;
-      for (const r of ranges) {
-        const from = Math.max(r.s, cur);
-        if (from > cur) parts.push({ text: value.slice(cur, from), bad: false, hit: null });
-        const to = Math.max(r.e, from);
-        if (to > from) parts.push({ text: value.slice(from, to), bad: r.bad, hit: r.hit });
-        cur = Math.max(cur, to);
-      }
-      if (cur < value.length) parts.push({ text: value.slice(cur), bad: false, hit: null });
-      return parts;
+  // The listener is on the document, not on the panels: a copy event is delivered to the node the
+  // selection starts in, and a panel that selects itself on a tap still has the page around it. Only
+  // a selection that is the preview's own content is replaced; a wider selection is left alone.
+  useEffect(() => {
+    if (!isOpen) return;
+    const onCopy = (event: ClipboardEvent) => {
+      const selection = window.getSelection();
+      if (!selection || selection.isCollapsed || selection.rangeCount === 0) return;
+      const anchor = selection.anchorNode;
+      const content = Array.from(document.querySelectorAll<HTMLElement>('[data-preview-content]')).find(
+        (el) => selection.containsNode(el, false) || (anchor !== null && el.contains(anchor))
+      );
+      if (!content) return;
+      const drawn = content.querySelectorAll<HTMLElement>('[data-preview-line], [data-collapsed-line]');
+      if (drawn.length === 0) return;
+      const first = edgeText(drawn[0].lastElementChild, 'first');
+      const last = edgeText(drawn[drawn.length - 1].lastElementChild, 'last');
+      if (!first || !last) return;
+      // The selection has to reach the first character of the first row drawn and the last character
+      // of the last one. Counting characters instead is what the ratio did, and it was fooled in both
+      // directions: the number column is drawn but not always selected, and selecting most of the
+      // rows still adds up to most of the characters.
+      const range = selection.getRangeAt(0);
+      if (range.comparePoint(first, 0) !== 0) return;
+      if (range.comparePoint(last, last.length) !== 0) return;
+      event.clipboardData?.setData('text/plain', generatedXml);
+      event.preventDefault();
     };
-
-    const hitClass = (hit: number | null) =>
-      hit === null ? '' : hit === activeHit ? ' preview-search-hit is-current' : ' preview-search-hit';
-    const hitAttr = (hit: number | null) => (hit === null ? undefined : { 'data-search-hit': hit });
-
-    const out: React.ReactNode[] = [];
-    let offset = 0;
-    tokens.forEach((token, ti) => {
-      const parts = splitToken(token.value, offset);
-      offset += token.value.length;
-      if (token.type === 'text') {
-        // One wrapper for the whole value: it is what keeps the sentence in one piece.
-        out.push(
-          <span key={ti} className="bidi-value">
-            {parts.map((part, pi) =>
-              part.bad || part.hit !== null ? (
-                <span
-                  key={`b${pi}`}
-                  className={`${part.bad ? 'preview-bad-token' : ''}${hitClass(part.hit)}`.trim()}
-                  {...hitAttr(part.hit)}
-                >
-                  {isolateRuns(part.text, `${ti}-${pi}`)}
-                </span>
-              ) : (
-                <React.Fragment key={`p${pi}`}>{isolateRuns(part.text, `${ti}-${pi}`)}</React.Fragment>
-              )
-            )}
-          </span>
-        );
-        return;
-      }
-      const cls = tokenClassName(token.type);
-      const base = `${cls ?? ''} bidi-iso`.trim();
-      parts.forEach((part, pi) => {
-        if (!part.text) return;
-        const extra = `${part.bad ? ' preview-bad-token' : ''}${hitClass(part.hit)}`;
-        out.push(
-          <span key={`${ti}-${pi}`} className={`${base}${extra}`} {...hitAttr(part.hit)}>
-            {part.text}
-          </span>
-        );
-      });
-    });
-    return out;
-  };
+    document.addEventListener('copy', onCopy);
+    return () => document.removeEventListener('copy', onCopy);
+  }, [isOpen, generatedXml]);
 
   const previewRef = useRef<HTMLDivElement>(null);
   const [previewAtEnd, setPreviewAtEnd] = useState(false);
@@ -395,8 +608,19 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   const scrollTimer = useRef<number | null>(null);
   // The expanded panel's indicator has its own timer: sharing one made each panel cancel the other's.
   const expandedScrollTimer = useRef<number | null>(null);
+  // A panel's scroll position, read on the next frame instead of on every scroll event: the window
+  // is rebuilt from it, and one rebuild per frame is all a flick can use.
+  const scrollFrame = useRef<{ c: number | null; e: number | null }>({ c: null, e: null });
+  const trackScroll = (panel: 'c' | 'e', el: HTMLElement | null, set: (top: number) => void) => {
+    if (scrollFrame.current[panel] !== null) return;
+    scrollFrame.current[panel] = window.requestAnimationFrame(() => {
+      scrollFrame.current[panel] = null;
+      if (el) set(el.scrollTop);
+    });
+  };
   const handlePreviewScroll = () => {
     syncPreviewEnd();
+    trackScroll('c', previewRef.current, setCollapsedTop);
     // While the layer is coming down nobody is scrolling the panel: an event here is the layout
     // settling, and it must not flash the indicator at the end of the collapse.
     if (collapsePending.current || expandPending.current) {
@@ -436,18 +660,60 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   const [expandedScrolling, setExpandedScrolling] = useState(false);
   const gutterRef = useRef<HTMLPreElement>(null);
   const [gutterW, setGutterW] = useState(0);
-  // Where the code text actually starts inside its cell: the XML's own indentation. Each
-  // explanation row is indented by its own line's amount, so its text begins on the same x as the
-  // line it explains, including an item nested deeper than the file's usual indent.
-  const [noteBoxes, setNoteBoxes] = useState<Record<number, { indent: number; width: number }>>({});
-  // Same measurement for the squeezed panel, which has no number column of its own.
-  const [collapsedNoteBoxes, setCollapsedNoteBoxes] = useState<Record<number, { indent: number; width: number }>>({});
+  // What each panel is: the box its window is cut from, one code line's height and one character's
+  // width. Every position in the preview is built from these three, so a thousand lines and ten
+  // lines cost the same to lay out.
+  const [collapsedBox, setCollapsedBox] = useState({ width: 0, height: 0 });
+  const [expandedBox, setExpandedBox] = useState({ width: 0, height: 0 });
+  const [lineH, setLineH] = useState(FALLBACK_LINE_H);
+  const [charW, setCharW] = useState(0);
+  // Where each panel is scrolled to.
+  const [collapsedTop, setCollapsedTop] = useState(0);
+  const [expandedTop, setExpandedTop] = useState(0);
+  // Height of each explanation row, keyed "<panel>:<row>". Only rows in the window are in the
+  // document, so only those are measured, and the height is kept for the next time the row appears.
+  const [noteHeights, setNoteHeights] = useState<Record<string, number>>({});
+
+  // The row table each panel scrolls: one entry per row, tall enough for the code line and for the
+  // explanation under it once that has been measured.
+  const collapsedOffsets = useMemo(
+    () => buildRowOffsets(collapsedRows.length, (index) => lineH + (noteHeights[`c:${index}`] ?? 0)),
+    [collapsedRows.length, lineH, noteHeights]
+  );
+  const expandedOffsets = useMemo(
+    () => buildRowOffsets(previewRows.length, (index) => lineH + (noteHeights[`e:${index}`] ?? 0)),
+    [previewRows.length, lineH, noteHeights]
+  );
+  // The slice of each panel that is in the document: the visible rows and a few either side.
+  const collapsedWindow = useMemo(
+    () => rowsInWindow(collapsedOffsets, collapsedTop - COLLAPSED_PAD.top, collapsedBox.height, PREVIEW_OVERSCAN),
+    [collapsedOffsets, collapsedTop, collapsedBox.height]
+  );
+  const expandedWindow = useMemo(
+    () => rowsInWindow(expandedOffsets, expandedTop - EXPANDED_PAD.top, expandedBox.height, PREVIEW_OVERSCAN),
+    [expandedOffsets, expandedTop, expandedBox.height]
+  );
+  // The longest line decides how wide the code is, so the horizontal scroll range stays put while
+  // rows come and go instead of jumping to whatever happens to be on screen.
+  const widestChars = useMemo(() => previewRows.reduce((max, row) => Math.max(max, row.chars), 0), [previewRows]);
+  const codeWidth = charW > 0 && widestChars > 0 ? Math.ceil(widestChars * charW) + 2 : 0;
+  // Keep the heights of the explanation rows that are on screen. Only the rows in the window are in
+  // the document, so this reads a handful of boxes however long the file is, and it hands back the
+  // same object when nothing moved so the next render is not forced.
+  const noteMeasured = (prev: Record<string, number>, next: Record<string, number>) => {
+    const keys = Object.keys(next);
+    if (keys.length === 0) return prev;
+    if (keys.every((key) => prev[key] === next[key])) return prev;
+    return { ...prev, ...next };
+  };
   const [gutterShown, setGutterShown] = useState(false);
   const [controlsShown, setControlsShown] = useState(false);
   const [stripOpen, setStripOpen] = useState(false);
   const collapsePending = useRef(false);
   const expandPending = useRef(false);
   const expandTimer = useRef<number | null>(null);
+  // The frame a re-fit is measured on: the box a resize leaves behind is only there one frame later.
+  const refitFrame = useRef<number | null>(null);
   // The list's own scroll position, held while the expanded layer is up and put back when it goes,
   // so collapsing can never leave the list parked somewhere else.
   const listScrollRef = useRef(0);
@@ -525,6 +791,31 @@ export const ExportModal: React.FC<ExportModalProps> = ({
     };
   };
 
+  // One read of both panels: the box each window is cut from, the line height the rows are built
+  // from and the character width the indentation and the explanations are built from.
+  const measurePanels = () => {
+    const collapsed = previewRef.current;
+    if (collapsed) {
+      const style = getComputedStyle(collapsed);
+      // `line-height: normal` parses to NaN. The rows are then built from the font size and the
+      // panel's own leading rather than from a silent fallback that is not the real height.
+      const lh = parseFloat(style.lineHeight);
+      const fontSize = parseFloat(style.fontSize);
+      setLineH(lh > 0 ? lh : (fontSize > 0 ? fontSize : 11) * LEADING);
+      const w = measureCharWidth(fontOf(style));
+      if (w > 0) setCharW(w);
+      const width = collapsed.clientWidth;
+      const height = collapsed.clientHeight;
+      setCollapsedBox((prev) => (prev.width === width && prev.height === height ? prev : { width, height }));
+    }
+    const expanded = overlayPanelRef.current;
+    if (expanded) {
+      const width = expanded.clientWidth;
+      const height = expanded.clientHeight;
+      setExpandedBox((prev) => (prev.width === width && prev.height === height ? prev : { width, height }));
+    }
+  };
+
   const openOverlay = () => {
     if (overlayOpen) return;
     const m = measurePreview();
@@ -594,6 +885,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
     // move when the layer goes. It is behind the opaque layer here, so the change is not seen.
     if (overlayPanelRef.current && previewRef.current) {
       previewRef.current.scrollTop = overlayPanelRef.current.scrollTop;
+      setCollapsedTop(previewRef.current.scrollTop);
     }
     // The layer comes down with no scrollbar showing anywhere: the strip's indicator and the panel's
     // are both switched off for the length of the collapse.
@@ -633,6 +925,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
     if (!m) return;
     if (overlayPanelRef.current && previewRef.current) {
       overlayPanelRef.current.scrollTop = previewRef.current.scrollTop;
+      setExpandedTop(overlayPanelRef.current.scrollTop);
     }
     // The button that opened the layer sits in the list that just became inert, so the focus would
     // fall to the page. Put it on the panel (the search field, when it is open, takes it next).
@@ -640,6 +933,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
     // The gutter's own width, measured while it is still clipped to nothing, gives the animation
     // its end value whatever the line count.
     if (gutterRef.current) setGutterW(gutterRef.current.getBoundingClientRect().width);
+    measurePanels();
     if (reduceMotion) {
       setOverlayRect(m.expanded);
       setIconExpanded(true);
@@ -683,34 +977,121 @@ export const ExportModal: React.FC<ExportModalProps> = ({
     }
   }, [overlayOpen]);
 
-  // A rotation or a resize while the panel is open re-fits it to the body without animating.
+  // A rotation, a keyboard or anything else that moves the dialog re-fits the layer to the body.
+  //
+  // The box is observed rather than only the window. The dialog is capped by `100dvh`, and the
+  // dynamic viewport units land after the resize event a phone's soft keyboard raises: read in the
+  // event, the box is still the one being left, so the layer kept the previous height for good. That
+  // was both halves of the report: too tall for the dialog while the keyboard was up (its bottom and
+  // its arrows clipped), and a strip in a full-height dialog once the keyboard went. A
+  // ResizeObserver reports after layout, so the box it reports is the one the panel actually has.
   useEffect(() => {
-    if (!overlayOpen) return;
+    if (!isOpen) return;
     const refit = () => {
-      const m = measurePreview();
-      if (!m) return;
-      setOverlayRowInset(m.rowInset);
-      // A resize in the middle of a collapse (a phone's soft keyboard or its browser chrome coming
-      // back) moves the card, so the collapse has to be pointed at the card's new box. Snapping the
-      // layer back to the full body here is what left it standing open and then dropping in one
-      // frame when the fallback timer fired.
-      if (collapsePending.current) {
-        setOverlayRect(m.collapsed);
-        // The fallback moves out with it: a phone's keyboard can take a few hundred milliseconds to
-        // settle, and the height transition reports back on its own once the target stops moving.
-        armCollapseFallback(OVERLAY_MS + 400);
-        return;
-      }
-      setOverlayAnimating(false);
-      setOverlayRect(m.expanded);
+      if (refitFrame.current) window.cancelAnimationFrame(refitFrame.current);
+      refitFrame.current = window.requestAnimationFrame(() => {
+        refitFrame.current = null;
+        measurePanels();
+        // Mid-flight the layer owns its own box: its transition reports back when it lands, and a
+        // re-fit now would snap it to the end. A drag owns the height the same way.
+        if (!overlayOpen || expandPending.current || dragRef.current) return;
+        const m = measurePreview();
+        if (!m) return;
+        setOverlayRowInset(m.rowInset);
+        // A resize in the middle of a collapse (a phone's keyboard or its browser chrome coming
+        // back) moves the card, so the collapse has to be pointed at the card's new box.
+        if (collapsePending.current) {
+          setOverlayRect(m.collapsed);
+          // The fallback moves out with it: a keyboard can take a few hundred milliseconds to
+          // settle, and the height transition reports back once the target stops moving.
+          armCollapseFallback(OVERLAY_MS + 400);
+          return;
+        }
+        setOverlayAnimating(false);
+        setOverlayRect(m.expanded);
+      });
     };
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(refit);
+    for (const el of [previewRef.current, overlayPanelRef.current, bodyRef.current]) {
+      if (el && observer) observer.observe(el);
+    }
     window.addEventListener('resize', refit);
-    return () => window.removeEventListener('resize', refit);
-  }, [overlayOpen]);
+    window.visualViewport?.addEventListener('resize', refit);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener('resize', refit);
+      window.visualViewport?.removeEventListener('resize', refit);
+      if (refitFrame.current) window.cancelAnimationFrame(refitFrame.current);
+      refitFrame.current = null;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen, overlayOpen]);
+
+  // The window each panel had when its explanations were last read, to tell a row that has just
+  // come into the document from one that was already drawn.
+  const lastWindow = useRef({ c: { start: 0, end: 0 }, e: { start: 0, end: 0 } });
+
+  // How tall the explanation rows on screen are. Only the rows in the window are in the document, so
+  // this reads a handful of boxes however long the file is, and it hands the same object back when
+  // nothing moved so the next render is not forced. An explanation wraps to the panel's width, so a
+  // new width re-reads the rows that are on screen; the other rows keep their last height until they
+  // scroll in, where the difference is taken out of the scroll position below.
+  //
+  // A row that comes in above the viewport arrives with a height the table has not seen yet (or saw
+  // at another width), and everything under it would slide by the difference. It is added to the
+  // panel's scroll position here, in the same layout pass, so nothing moves on screen.
+  const readNotes = (
+    panel: HTMLElement | null,
+    key: 'c' | 'e',
+    noteAttr: string,
+    lineAttr: string,
+    win: { start: number; end: number },
+    setTop: (top: number) => void
+  ) => {
+    if (!panel) {
+      lastWindow.current[key] = { start: 0, end: 0 };
+      return;
+    }
+    const heights: Record<string, number> = {};
+    const notes: { index: number; height: number; top: number }[] = [];
+    for (const note of panel.querySelectorAll<HTMLElement>(`[${noteAttr}]`)) {
+      const line = (note.previousElementSibling as HTMLElement | null)?.getAttribute(lineAttr);
+      if (line === null || line === undefined) continue;
+      const height = note.offsetHeight;
+      if (height <= 0) continue;
+      heights[`${key}:${line}`] = height;
+      notes.push({ index: Number(line), height, top: note.getBoundingClientRect().top });
+    }
+    const shift = enteringShift(
+      notes,
+      (index) => noteHeights[`${key}:${index}`] ?? 0,
+      lastWindow.current[key],
+      panel.getBoundingClientRect().top
+    );
+    lastWindow.current[key] = { start: win.start, end: win.end };
+    if (shift !== 0) {
+      panel.scrollTop += shift;
+      setTop(panel.scrollTop);
+    }
+    setNoteHeights((prev) => noteMeasured(prev, heights));
+  };
+
+  useLayoutEffect(() => {
+    readNotes(previewRef.current, 'c', 'data-collapsed-note', 'data-collapsed-line', collapsedWindow, setCollapsedTop);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [collapsedWindow.start, collapsedWindow.end, collapsedBox.width]);
+
+  useLayoutEffect(() => {
+    readNotes(overlayPanelRef.current, 'e', 'data-preview-note', 'data-preview-line', expandedWindow, setExpandedTop);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [expandedWindow.start, expandedWindow.end, expandedBox.width, gutterShown]);
 
   const handleOverlayTransitionEnd = (e: React.TransitionEvent<HTMLDivElement>) => {
     if (e.target !== overlayRef.current || e.propertyName !== 'height') return;
     setOverlayAnimating(false);
+    // The layer has reached the body's box: that is the panel's real size, and the window is cut
+    // from it.
+    measurePanels();
     if (collapseTimer.current) {
       window.clearTimeout(collapseTimer.current);
       collapseTimer.current = null;
@@ -784,62 +1165,12 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   // ever opened: the squeezed panel's left padding is built from them. Measured before paint, when
   // the dialog opens and whenever the line count changes the column's width.
   useLayoutEffect(() => {
+    if (!isOpen) return;
     if (gutterRef.current) setGutterW(gutterRef.current.getBoundingClientRect().width);
     const m = measurePreview();
     if (m) setOverlayRowInset(m.rowInset);
+    measurePanels();
   }, [isOpen, widestLineNumber]);
-
-  useLayoutEffect(() => {
-    const sc = overlayPanelRef.current;
-    if (!sc) return;
-    // An explanation is read in place, so it wraps inside the panel's visible width instead of
-    // running past the right edge the way a long code line does: the code can be scrolled, a note
-    // that starts off-screen cannot be read where it is.
-    const boxes: Record<number, { indent: number; width: number }> = {};
-    const edge = sc.getBoundingClientRect().right - 16;
-    for (const row of sc.querySelectorAll<HTMLElement>('[data-preview-line]')) {
-      const noteRow = row.nextElementSibling;
-      if (!noteRow || !noteRow.hasAttribute('data-preview-note')) continue;
-      const cell = row.querySelector<HTMLElement>('div.whitespace-pre');
-      const note = noteRow.querySelector<HTMLElement>('.preview-note');
-      if (!cell || !note) continue;
-      const offset = firstInkOffset(cell);
-      if (offset === null) continue;
-      // A note's box starts where the number column ends, whatever its own padding is, so reading it
-      // needs no write first. Reads only: one layout however many notes there are. Both values go
-      // into state for the next render.
-      const left = note.getBoundingClientRect().left;
-      boxes[Number(row.dataset.previewLine)] = {
-        indent: offset,
-        width: Math.max(90, Math.round(edge - left)),
-      };
-    }
-    setNoteBoxes((prev) => (sameNoteBoxes(prev, boxes) ? prev : boxes));
-  }, [previewRows, overlayOpen, gutterW, gutterShown]);
-
-  // The squeezed panel explains a marked line the same way: the note starts on the first ink of its
-  // line and wraps inside the panel's visible width. It is measured here because this panel has no
-  // number column to borrow the offset from.
-  useLayoutEffect(() => {
-    const p = previewRef.current;
-    if (!p) return;
-    const boxes: Record<number, { indent: number; width: number }> = {};
-    const edge = p.getBoundingClientRect().right - 16;
-    for (const row of p.querySelectorAll<HTMLElement>('[data-collapsed-line]')) {
-      const noteRow = row.nextElementSibling;
-      if (!noteRow || !noteRow.hasAttribute('data-collapsed-note')) continue;
-      const cell = row.firstElementChild as HTMLElement | null;
-      const note = noteRow.querySelector<HTMLElement>('.preview-note');
-      if (!cell || !note) continue;
-      const offset = firstInkOffset(cell);
-      if (offset === null) continue;
-      const left = note.getBoundingClientRect().left;
-      boxes[Number(row.dataset.collapsedLine)] = { indent: offset, width: Math.max(90, Math.round(edge - left)) };
-    }
-    setCollapsedNoteBoxes((prev) => (sameNoteBoxes(prev, boxes) ? prev : boxes));
-    // isOpen is here because this panel is only in the document while the dialog is open: without it
-    // the measurement would run once against a panel that was not there yet and never run again.
-  }, [collapsedRows, previewIssues, overlayOpen, isOpen]);
 
   const scrollExpandedTo = (where: 'start' | 'end') => {
     const el = overlayPanelRef.current;
@@ -847,28 +1178,28 @@ export const ExportModal: React.FC<ExportModalProps> = ({
     el.scrollTo({ top: where === 'start' ? 0 : el.scrollHeight, behavior: reduceMotion ? 'auto' : 'smooth' });
   };
 
-  // Bring one preview line to the middle of the panel. Only the vertical position moves: the
-  // horizontal scroll is read and written back untouched, so stepping through errors never shifts
-  // the code sideways under the reader.
-  const scrollToPreviewLine = (line: number) => {
+  // Bring one preview row to the middle of the panel. The position comes from the row table rather
+  // than from the document: rows outside the window are not there to be measured, and the row being
+  // scrolled to only enters the document once the scroll position has moved. Only the vertical
+  // position moves here, so stepping through errors never shifts the code sideways.
+  const scrollExpandedToRow = (line: number) => {
     const sc = overlayPanelRef.current;
     if (!sc) return;
-    const row = sc.querySelector<HTMLElement>(`[data-preview-line="${line}"]`);
-    if (!row) return;
-    const scRect = sc.getBoundingClientRect();
-    const rowRect = row.getBoundingClientRect();
-    const rowTop = rowRect.top - scRect.top + sc.scrollTop;
-    const rowH = rowRect.height;
-    const note = row.nextElementSibling as HTMLElement | null;
-    const noteH = note && note.hasAttribute('data-preview-note') ? note.getBoundingClientRect().height : 0;
-    const left = sc.scrollLeft;
+    const index = Math.max(0, Math.min(previewRows.length - 1, line));
+    const top = rowTop(expandedOffsets, index) + EXPANDED_PAD.top;
+    const noteH = noteHeights[`e:${index}`] ?? 0;
     // Centre the line itself; if that would leave its explanation below the fold, come down just
     // far enough to keep the pair together.
-    let target = rowTop - Math.max(0, (sc.clientHeight - rowH) / 2);
-    const keepNote = rowTop + rowH + noteH + 6 - sc.clientHeight;
+    let target = top - Math.max(0, (sc.clientHeight - lineH) / 2);
+    const keepNote = top + lineH + noteH + 6 - sc.clientHeight;
     if (keepNote > target) target = keepNote;
-    sc.scrollTop = Math.max(0, Math.min(sc.scrollHeight - sc.clientHeight, target));
-    sc.scrollLeft = left;
+    const max = Math.max(
+      0,
+      rowTop(expandedOffsets, previewRows.length) + EXPANDED_PAD.top + EXPANDED_PAD.bottom - sc.clientHeight
+    );
+    const clamped = Math.max(0, Math.min(max, target));
+    sc.scrollTop = clamped;
+    setExpandedTop(clamped);
   };
 
   const toggleErrorNav = () => {
@@ -879,7 +1210,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
     if (previewIssues.length === 0) return;
     setErrorNav(true);
     setErrorPos(0);
-    scrollToPreviewLine(previewIssues[0].line);
+    scrollExpandedToRow(previewIssues[0].line);
   };
 
   const stepError = (dir: 1 | -1) => {
@@ -888,7 +1219,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
     // Wraps: past the last error comes the first, and before the first comes the last.
     const next = (errorPos + dir + total) % total;
     setErrorPos(next);
-    scrollToPreviewLine(previewIssues[next].line);
+    scrollExpandedToRow(previewIssues[next].line);
   };
 
   const runSearch = () => {
@@ -934,40 +1265,66 @@ export const ExportModal: React.FC<ExportModalProps> = ({
     setSearchPos((pos) => (pos + dir + total) % total);
   };
 
-  // Bring the current hit into view: the line it sits on is centred, and a hit that falls off the
-  // side of a long line scrolls the panel sideways just far enough to show it, clear of the number
-  // column. Both jump, the same way stepping through errors moves the panel.
+  // Bring the current hit into view: its row is centred, and a hit that falls off the side of a
+  // long line scrolls the panel sideways just far enough to show it, clear of the number column.
+  //
+  // The row comes from the row table, so it can be scrolled to before it is in the document. The
+  // sideways position is read off the hit's own boxes once it is: a character offset times a
+  // character width is only true for monospace text, and the Arabic runs of a translation are laid
+  // out right to left in a fallback font, so a hit inside one is nowhere near where that puts it.
+  const searchFrame = useRef<number | null>(null);
+  const alignHitX = (sc: HTMLElement, hit: SearchHit, attempt: number) => {
+    const els = sc.querySelectorAll<HTMLElement>(`[data-search-hit="${hit.index}"]`);
+    const scRect = sc.getBoundingClientRect();
+    const codeStart = GUTTER_INSET + gutterW;
+    let left: number;
+    let right: number;
+    if (els.length > 0) {
+      left = Infinity;
+      right = -Infinity;
+      els.forEach((el) => {
+        const r = el.getBoundingClientRect();
+        left = Math.min(left, sc.scrollLeft + (r.left - scRect.left));
+        right = Math.max(right, sc.scrollLeft + (r.right - scRect.left));
+      });
+    } else if (attempt < 3) {
+      // The render that brings the row in has not landed yet: look again next frame.
+      searchFrame.current = window.requestAnimationFrame(() => {
+        searchFrame.current = null;
+        alignHitX(sc, hit, attempt + 1);
+      });
+      return;
+    } else if (charW > 0) {
+      // Last resort, right for Latin text only.
+      left = codeStart + hit.start * charW;
+      right = codeStart + hit.end * charW;
+    } else {
+      return;
+    }
+    const clearOfNumbers = sc.scrollLeft + codeStart + 8;
+    const rightEdge = sc.scrollLeft + sc.clientWidth - 16;
+    if (left < clearOfNumbers) sc.scrollLeft = Math.max(0, sc.scrollLeft + (left - clearOfNumbers));
+    else if (right > rightEdge) sc.scrollLeft = sc.scrollLeft + (right - rightEdge);
+  };
   const scrollToSearchHit = (hit: SearchHit | undefined) => {
     const sc = overlayPanelRef.current;
     if (!sc || !hit) return;
-    const el = sc.querySelector<HTMLElement>(`[data-search-hit="${hit.index}"]`);
-    if (!el) return;
-    const scRect = sc.getBoundingClientRect();
-    const left = sc.scrollLeft;
-    const row = el.closest<HTMLElement>('[data-preview-line]');
-    if (row) {
-      const rowRect = row.getBoundingClientRect();
-      const rowTop = rowRect.top - scRect.top + sc.scrollTop;
-      const note = row.nextElementSibling as HTMLElement | null;
-      const noteH = note && note.hasAttribute('data-preview-note') ? note.getBoundingClientRect().height : 0;
-      let target = rowTop - Math.max(0, (sc.clientHeight - rowRect.height) / 2);
-      const keepNote = rowTop + rowRect.height + noteH + 6 - sc.clientHeight;
-      if (keepNote > target) target = keepNote;
-      sc.scrollTop = Math.max(0, Math.min(sc.scrollHeight - sc.clientHeight, target));
-    }
-    const elRect = el.getBoundingClientRect();
-    const clearOfNumbers = scRect.left + GUTTER_INSET + gutterW + 8;
-    if (elRect.left < clearOfNumbers) {
-      sc.scrollLeft = Math.max(0, left + (elRect.left - clearOfNumbers));
-    } else if (elRect.right > scRect.right - 16) {
-      sc.scrollLeft = left + (elRect.right - (scRect.right - 16));
-    }
+    scrollExpandedToRow(hit.line);
+    if (searchFrame.current !== null) window.cancelAnimationFrame(searchFrame.current);
+    searchFrame.current = window.requestAnimationFrame(() => {
+      searchFrame.current = null;
+      alignHitX(sc, hit, 0);
+    });
   };
 
   // The panel follows the search position, and the bar takes the focus as soon as it is there.
   useEffect(() => {
     if (!searchNav) return;
     scrollToSearchHit(searchHits[Math.min(searchPos, searchHits.length - 1)]);
+    return () => {
+      if (searchFrame.current !== null) window.cancelAnimationFrame(searchFrame.current);
+      searchFrame.current = null;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchHits, searchPos, searchNav]);
 
@@ -981,6 +1338,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
 
   // The expanded panel keeps the preview's own habit: the thumb only shows while it is scrolling.
   const handleExpandedScroll = () => {
+    trackScroll('e', overlayPanelRef.current, setExpandedTop);
     if (collapsePending.current || expandPending.current) {
       setExpandedScrolling(false);
       return;
@@ -1028,11 +1386,15 @@ export const ExportModal: React.FC<ExportModalProps> = ({
     void runSave('share');
   };
 
+  // Copying is the reader's own action on what is already on screen, so it never waits for the
+  // warnings acknowledgement. Download and share do: that file leaves the app.
   const handleCopy = () => {
-    if (exportBlocked) return;
-    void copyTextToClipboard(generatedXml);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+    void copyTextToClipboard(generatedXml).then((ok) => {
+      // The tick is the only report a copy gets, so it is only shown for a copy that happened.
+      if (!ok) return;
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    });
   };
 
   // Counts for filter pills and summary
@@ -1105,7 +1467,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
         </div>
 
         {/* Content */}
-        <div ref={bodyRef} className="relative flex-1 min-h-0 flex flex-col">
+        <div id="export-preview-body" ref={bodyRef} className="relative flex-1 min-h-0 flex flex-col">
         <div className="export-content-cut-l flex-1 min-h-0 flex flex-col">
         <div ref={listRef} inert={overlayOpen} className="export-content-cut-r px-6 pt-2 space-y-4 flex-1 overflow-y-auto">
           {/* Export Settings */}
@@ -1277,7 +1639,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
 
           {/* Live XML Preview */}
           <div className="space-y-1.5">
-            <div ref={flowRowRef} className="flex items-center justify-between text-xs text-slate-600 dark:text-slate-400">
+            <div id="export-preview-header-row" ref={flowRowRef} className="flex items-center justify-between text-xs text-slate-600 dark:text-slate-400">
               {!searchOpen && (
                 <span data-i18n className="font-semibold text-slate-700 dark:text-slate-300">
                   {t('live_preview')}
@@ -1312,6 +1674,8 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                 />
               </button>
               <button
+                type="button"
+                id="export-preview-copy-btn"
                 onClick={handleCopy}
                 aria-label={copied ? t('copied') : t('copy_raw_xml')}
                 title={copied ? t('copied') : t('copy_raw_xml')}
@@ -1324,13 +1688,15 @@ export const ExportModal: React.FC<ExportModalProps> = ({
 
             <div className="relative">
               <div
+                id="export-preview-collapsed"
                 ref={previewRef}
                 onScroll={handlePreviewScroll}
                 dir="ltr"
                 tabIndex={0}
                 role="region"
                 aria-label={t('xml_preview')}
-                style={{ paddingLeft: codeInset }}
+                // No scroll anchoring: the row table and the scroll position are kept in step by hand.
+                style={{ paddingLeft: codeInset, overflowAnchor: 'none' }}
                 className={`xml-preview h-60 shrink-0 overflow-y-auto rounded-2xl border p-4 font-mono text-[11px] leading-relaxed select-all${previewScrolling ? ' is-scrolling' : ''}`}
               >
                 {/* Measured, never seen: gives the number column its exact width. It lives here, in
@@ -1343,36 +1709,29 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                 {/* One row per line, so a line that carries a problem wears the same tint and the
                     same bar the expanded preview gives it. No numbers and no explanation rows here:
                     the panel keeps its height and the code keeps its place. */}
-                <div className="preview-rows w-max" dir="ltr">
-                  {collapsedRows.map((row) => (
-                    <React.Fragment key={row.index}>
-                      <div
-                        data-collapsed-line={row.index}
-                        style={{ minHeight: '1.625em' }}
-                        className={`flex items-start${row.issues.length ? ' preview-row-error' : ''}${row.missing ? ' preview-row-missing' : ''}`}
-                      >
-                        <div className="whitespace-pre">{renderLineTokens(row.tokens, row.marks)}</div>
-                      </div>
-                      {row.note && (
-                        <div data-collapsed-note="1" className="flex items-start">
-                          <div
-                            className="preview-note relative"
-                            style={{
-                              paddingLeft: collapsedNoteBoxes[row.index]?.indent ?? 0,
-                              maxWidth: collapsedNoteBoxes[row.index]?.width,
-                            }}
-                          >
-                            <TriangleAlert
-                              aria-hidden="true"
-                              className="pointer-events-none absolute h-2.5 w-2.5 text-amber-500"
-                              style={{ left: (collapsedNoteBoxes[row.index]?.indent ?? 0) - 12, top: 1.75 }}
-                            />
-                            <span className="bidi-value">{isolateRuns(row.note, 'note')}</span>
-                          </div>
-                        </div>
-                      )}
-                    </React.Fragment>
+                <div
+                  data-preview-content="1"
+                  className="preview-rows w-max"
+                  dir="ltr"
+                  style={codeWidth > 0 ? { minWidth: codeWidth } : undefined}
+                >
+                  {/* Only the rows the panel can show are in the document; the two spacers stand in
+                      for the rest, so a thousand-line file costs what a ten-line one costs. */}
+                  {collapsedWindow.top > 0 && (
+                    <div aria-hidden="true" data-preview-spacer="top" style={{ height: collapsedWindow.top }} />
+                  )}
+                  {collapsedRows.slice(collapsedWindow.start, collapsedWindow.end).map((row) => (
+                    <CollapsedPreviewRow
+                      key={row.index}
+                      row={row}
+                      lineH={lineH}
+                      indent={row.indent * charW}
+                      noteWidth={Math.max(MIN_NOTE_WIDTH, collapsedBox.width - codeInset - 16)}
+                    />
                   ))}
+                  {collapsedWindow.bottom > 0 && (
+                    <div aria-hidden="true" data-preview-spacer="bottom" style={{ height: collapsedWindow.bottom }} />
+                  )}
                 </div>
               </div>
               {previewAtEnd && <span aria-hidden="true" className="xml-preview-corner" />}
@@ -1557,6 +1916,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                 </button>
                 <button
                   type="button"
+                  id="export-preview-copy-btn-expanded"
                   onClick={handleCopy}
                   aria-label={copied ? t('copied') : t('copy_raw_xml')}
                   title={copied ? t('copied') : t('copy_raw_xml')}
@@ -1593,87 +1953,41 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                 }}
                 className={`xml-preview flex-1 min-h-0 overflow-x-auto overflow-y-auto p-4 pb-2 font-mono text-[11px] leading-relaxed select-all${expandedScrolling ? ' is-scrolling' : ''}`}
               >
-                <div className="w-max" dir="ltr">
-                  {previewRows.map((row) => {
-                    const current = errorNav && previewIssues[errorPos]?.line === row.index;
+                <div
+                  data-preview-content="1"
+                  className="w-max"
+                  dir="ltr"
+                  style={codeWidth > 0 ? { minWidth: gutterW + codeWidth } : undefined}
+                >
+                  {expandedWindow.top > 0 && (
+                    <div aria-hidden="true" data-preview-spacer="top" style={{ height: expandedWindow.top }} />
+                  )}
+                  {previewRows.slice(expandedWindow.start, expandedWindow.end).map((row) => {
                     const rowHits = hitsByLine.get(row.index);
-                    // The line's number cell and its bar share the column: together they are
-                    // gutterW wide, so the code starts on the same x whether the bar is drawn or not.
-                    // Both widths animate on the column's curve, so the code keeps its x while the
-                    // numbers come and go; the bar takes its width out of the cell's own padding.
-                    const gutterStyle = {
-                      width: gutterShown ? gutterW - BAR_W : 0,
-                      paddingInlineEnd: gutterShown ? GUTTER_GAP - BAR_W : 0,
-                      opacity: gutterShown ? 1 : 0,
-                      transition: overlayAnimating
-                        ? `width ${OVERLAY_MS}ms ${OVERLAY_EASE}, padding-inline-end ${OVERLAY_MS}ms ${OVERLAY_EASE}, opacity ${OVERLAY_MS}ms ${OVERLAY_EASE}`
-                        : 'none',
-                    };
-                    const barStyle = {
-                      width: gutterShown ? BAR_W : 0,
-                      transition: overlayAnimating ? `width ${OVERLAY_MS}ms ${OVERLAY_EASE}` : 'none',
-                    };
-                    // An explanation row has no bar, so its number cell keeps the whole column.
-                    const noteGutterStyle = {
-                      width: gutterShown ? gutterW : 0,
-                      paddingInlineEnd: gutterShown ? GUTTER_GAP : 0,
-                      opacity: gutterShown ? 1 : 0,
-                      transition: gutterStyle.transition,
-                    };
                     return (
-                      <React.Fragment key={row.index}>
-                        <div
-                          data-preview-line={row.index}
-                          className={`flex items-start${row.issues.length ? ' preview-row-error' : ''}${current ? ' preview-row-current' : ''}${row.missing ? ' preview-row-missing' : ''}`}
-                        >
-                          <span
-                            aria-hidden="true"
-                            className="preview-gutter-cell preview-gutter sticky left-0 shrink-0 select-none whitespace-pre text-left"
-                            style={gutterStyle}
-                          >
-                            {row.index + 1}
-                          </span>
-                          {/* The bar belongs to the line, not to the number column: it stands in the gap
-                              between the number and the code and travels with the code, so scrolling
-                              sideways takes it under the sticky column instead of leaving it parked
-                              over the numbers. Its width rides the column's own curve, so the code
-                              keeps its x while the numbers come and go. */}
-                          <span
-                            aria-hidden="true"
-                            className={`preview-row-bar${row.issues.length || current ? ' is-issue' : ''}${current ? ' is-current' : ''}`}
-                            style={barStyle}
-                          />
-                          <div className="whitespace-pre">{renderLineTokens(row.tokens, row.marks, rowHits, activeHit)}</div>
-                        </div>
-                        {row.note && (
-                          <div data-preview-note="1" className="flex items-start">
-                            <span
-                              aria-hidden="true"
-                              className="preview-gutter-cell preview-gutter sticky left-0 shrink-0 select-none self-stretch"
-                              style={noteGutterStyle}
-                            />
-                            <div
-                              className="preview-note relative"
-                              style={{
-                                paddingLeft: noteBoxes[row.index]?.indent ?? 0,
-                                maxWidth: noteBoxes[row.index]?.width,
-                              }}
-                            >
-                              {/* The warning mark sits in the room the explanation already leaves
-                                  before its text: it is taken out of the flow, so the note keeps its
-                                  height, its spacing above and below, and its start on the code. */}
-                              <TriangleAlert
-                                aria-hidden="true"
-                                className="pointer-events-none absolute h-2.5 w-2.5 text-amber-500"
-                                style={{ left: (noteBoxes[row.index]?.indent ?? 0) - 12, top: 1.75 }}
-                              />
-                              <span className="bidi-value">{isolateRuns(row.note, 'note')}</span>
-                            </div>
-                          </div>
+                      <PreviewCodeRow
+                        key={row.index}
+                        row={row}
+                        gutterW={gutterW}
+                        gutterShown={gutterShown}
+                        animating={overlayAnimating}
+                        hits={rowHits}
+                        // Only a row that carries a hit needs to know which one is current: the
+                        // others keep their props, so stepping through hits redraws two rows.
+                        activeHit={rowHits ? activeHit : -1}
+                        current={errorNav && previewIssues[errorPos]?.line === row.index}
+                        lineH={lineH}
+                        indent={row.indent * charW}
+                        noteWidth={Math.max(
+                          MIN_NOTE_WIDTH,
+                          expandedBox.width - (gutterShown ? GUTTER_INSET : codeInset) - gutterW - 16
                         )}
-                      </React.Fragment>
+                      />
                     );
                   })}
+                  {expandedWindow.bottom > 0 && (
+                    <div aria-hidden="true" data-preview-spacer="bottom" style={{ height: expandedWindow.bottom }} />
+                  )}
                 </div>
               </div>
 
@@ -1798,9 +2112,9 @@ export const ExportModal: React.FC<ExportModalProps> = ({
 
             <div className="flex items-center gap-2">
               <button
+                id="export-copy-btn"
                 onClick={handleCopy}
-                disabled={exportBlocked}
-                className="disabled:opacity-40 disabled:pointer-events-none inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-medium text-slate-700 dark:text-slate-200 transition cursor-pointer m3-state-layer"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-medium text-slate-700 dark:text-slate-200 transition cursor-pointer m3-state-layer"
               >
                 {copied ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
                 <span>
