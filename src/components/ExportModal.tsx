@@ -1380,11 +1380,15 @@ export const ExportModal: React.FC<ExportModalProps> = ({
     void runSave('share');
   };
 
+  // Copying is the reader's own action on what is already on screen, so it never waits for the
+  // warnings acknowledgement. Download and share do: that file leaves the app.
   const handleCopy = () => {
-    if (exportBlocked) return;
-    void copyTextToClipboard(generatedXml);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+    void copyTextToClipboard(generatedXml).then((ok) => {
+      // The tick is the only report a copy gets, so it is only shown for a copy that happened.
+      if (!ok) return;
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    });
   };
 
   // Counts for filter pills and summary
@@ -1664,6 +1668,8 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                 />
               </button>
               <button
+                type="button"
+                id="export-preview-copy-btn"
                 onClick={handleCopy}
                 aria-label={copied ? t('copied') : t('copy_raw_xml')}
                 title={copied ? t('copied') : t('copy_raw_xml')}
@@ -1904,6 +1910,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                 </button>
                 <button
                   type="button"
+                  id="export-preview-copy-btn-expanded"
                   onClick={handleCopy}
                   aria-label={copied ? t('copied') : t('copy_raw_xml')}
                   title={copied ? t('copied') : t('copy_raw_xml')}
@@ -2099,9 +2106,9 @@ export const ExportModal: React.FC<ExportModalProps> = ({
 
             <div className="flex items-center gap-2">
               <button
+                id="export-copy-btn"
                 onClick={handleCopy}
-                disabled={exportBlocked}
-                className="disabled:opacity-40 disabled:pointer-events-none inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-medium text-slate-700 dark:text-slate-200 transition cursor-pointer m3-state-layer"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-medium text-slate-700 dark:text-slate-200 transition cursor-pointer m3-state-layer"
               >
                 {copied ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
                 <span>

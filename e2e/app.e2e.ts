@@ -74,6 +74,40 @@ test('export is blocked on placeholder errors until the user acknowledges them',
   await expect(download).toBeEnabled();
 });
 
+test('copy works while the warnings are unacknowledged; download and share stay blocked', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await openAppWithProvider(page);
+  await loadSample(page);
+  await openDrawer(page);
+  await page.click('#drawer-export-btn');
+  // The sample has placeholder warnings, so the acknowledgement starts unticked and export is blocked.
+  await expect(page.locator('#export-allow-broken')).not.toBeChecked();
+
+  const readClipboard = () => page.evaluate(() => navigator.clipboard.readText());
+  const clearClipboard = () => page.evaluate(() => navigator.clipboard.writeText(''));
+
+  await page.click('#export-copy-btn');
+  await expect.poll(readClipboard).toContain('<resources');
+  const footerCopy = await readClipboard();
+  expect(footerCopy.startsWith('<?xml')).toBe(true);
+  expect(footerCopy.trimEnd().endsWith('</resources>')).toBe(true);
+
+  // Both copy icons in the preview copy the same file: the one in the collapsed panel's header...
+  await clearClipboard();
+  await page.click('#export-preview-copy-btn');
+  await expect.poll(readClipboard).toBe(footerCopy);
+
+  // ...and the one in the expanded preview.
+  await page.click('#export-preview-expand-btn');
+  await clearClipboard();
+  await page.click('#export-preview-copy-btn-expanded');
+  await expect.poll(readClipboard).toBe(footerCopy);
+
+  // The file that leaves the app is still held behind the acknowledgement.
+  await expect(page.locator('#export-save-btn')).toBeDisabled();
+  await expect(page.locator('#export-share-btn')).toBeDisabled();
+});
+
 test('exports a zip named <project>-values-<lang> containing strings.xml', async ({ page }) => {
   await openAppWithProvider(page);
   await loadSample(page);
