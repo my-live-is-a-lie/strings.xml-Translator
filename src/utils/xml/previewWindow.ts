@@ -4,7 +4,7 @@
 
 // Rows the preview keeps above and below the visible slice. Enough that a flick shows real lines at
 // the new position before the next render lands, and few enough that the document stays small.
-export const PREVIEW_OVERSCAN = 12;
+export const PREVIEW_OVERSCAN = 24;
 
 // The slice of rows to render, and the height the rows left out above and below it stand for.
 export type RowWindow = { start: number; end: number; top: number; bottom: number };

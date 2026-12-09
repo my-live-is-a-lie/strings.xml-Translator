@@ -99,3 +99,25 @@ describe('enteringShift', () => {
     expect(enteringShift(notes, () => 0, none, 0)).toBe(50);
   });
 });
+
+// The rows drawn must reach further than the viewport by more than one frame of scrolling: the
+// browser paints the new scroll position before the new window is in the document, so whatever the
+// overscan does not cover is a frame of empty panel. Measured on his file at x8 CPU, a 400px wheel
+// step was the worst case.
+describe('the window keeps a frame of scroll in hand', () => {
+  const lineH = 17.875;
+  const count = 1166;
+  const offsets = buildRowOffsets(count, () => lineH);
+  const viewport = 665;
+  const worstFrame = 400;
+
+  it('draws rows above and below the viewport for a scroll of one frame', () => {
+    for (const scrollTop of [0, 2000, 5000, 12000, offsets[count] - viewport]) {
+      const win = rowsInWindow(offsets, scrollTop, viewport);
+      const drawnTop = offsets[win.start];
+      const drawnBottom = offsets[win.end];
+      expect(drawnTop).toBeLessThanOrEqual(Math.max(0, scrollTop - worstFrame));
+      expect(drawnBottom).toBeGreaterThanOrEqual(Math.min(offsets[count], scrollTop + viewport + worstFrame));
+    }
+  });
+});
