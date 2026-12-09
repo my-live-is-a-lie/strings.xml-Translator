@@ -43,7 +43,9 @@ const HIT_AREA = "relative after:absolute after:-inset-1.5 after:content-['']";
 const FALLBACK_LINE_H = 18;
 // The narrowest an explanation is allowed to get before it wraps into a column too thin to read.
 const MIN_NOTE_WIDTH = 90;
-// The preview's leading (`leading-relaxed`), used only when a browser reports `line-height: normal`.
+// The preview's leading, which is the `leading-relaxed` class both panels carry (Tailwind: 1.625).
+// Only used when a browser reports `line-height: normal`, but it has to move with that class: a
+// different leading there would make this fallback quietly wrong.
 const LEADING = 1.625;
 // The panels' own padding (`p-4`, and `pb-2` on the expanded one) scrolls with the rows, so the row
 // table starts this far into the scroll range and ends this far before its end.
@@ -349,6 +351,20 @@ const measureCharWidth = (font: string): number => {
   return width;
 };
 
+// The first or last piece of text a row draws. A selection that does not reach these has not
+// selected the row, whatever the rest of the page looks like.
+const edgeText = (el: Element | null, which: 'first' | 'last'): Text | null => {
+  if (!el) return null;
+  const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+  let found: Text | null = null;
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    if (!(node as Text).data.trim()) continue;
+    if (which === 'first') return node as Text;
+    found = node as Text;
+  }
+  return which === 'last' ? found : null;
+};
+
 // The computed `font` shorthand is an empty string in some engines, so it is rebuilt from its parts.
 const fontOf = (style: CSSStyleDeclaration) =>
   style.font || `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`.trim();
@@ -547,16 +563,24 @@ export const ExportModal: React.FC<ExportModalProps> = ({
     if (!isOpen) return;
     const onCopy = (event: ClipboardEvent) => {
       const selection = window.getSelection();
-      if (!selection || selection.isCollapsed) return;
+      if (!selection || selection.isCollapsed || selection.rangeCount === 0) return;
       const anchor = selection.anchorNode;
       const content = Array.from(document.querySelectorAll<HTMLElement>('[data-preview-content]')).find(
         (el) => selection.containsNode(el, false) || (anchor !== null && el.contains(anchor))
       );
       if (!content) return;
-      const selected = selection.toString().length;
-      const rendered = content.textContent?.length ?? 0;
-      // A hair of slack: a selection leaves out what it cannot read, such as the number column.
-      if (rendered === 0 || selected < rendered * 0.9) return;
+      const drawn = content.querySelectorAll<HTMLElement>('[data-preview-line], [data-collapsed-line]');
+      if (drawn.length === 0) return;
+      const first = edgeText(drawn[0].lastElementChild, 'first');
+      const last = edgeText(drawn[drawn.length - 1].lastElementChild, 'last');
+      if (!first || !last) return;
+      // The selection has to reach the first character of the first row drawn and the last character
+      // of the last one. Counting characters instead is what the ratio did, and it was fooled in both
+      // directions: the number column is drawn but not always selected, and selecting most of the
+      // rows still adds up to most of the characters.
+      const range = selection.getRangeAt(0);
+      if (range.comparePoint(first, 0) !== 0) return;
+      if (range.comparePoint(last, last.length) !== 0) return;
       event.clipboardData?.setData('text/plain', generatedXml);
       event.preventDefault();
     };
@@ -1362,10 +1386,6 @@ export const ExportModal: React.FC<ExportModalProps> = ({
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
-
-  // The panels select their whole content on a tap (`select-all`), but only the rows in the window
-  // are in the document, so the browser would copy a few dozen lines of the file. When the whole
-  // content is what is selected, the copy carries the file itself.
 
   // Counts for filter pills and summary
   const totalCount = project.items.length;

@@ -31,6 +31,23 @@ const project = (count: number, brokenAt = -1): TranslationProject => ({
   })),
 });
 
+// A file of very short lines: the case where counting characters instead of checking the selection's
+// range went wrong, because the number column is drawn but is not what the reader selects.
+const tinyProject = (count: number): TranslationProject => ({
+  ...project(count),
+  id: 'proj_tiny',
+  name: 'Tiny',
+  items: Array.from({ length: count }, (_, index): SingleStringItem => ({
+    id: `tiny_${index}`,
+    name: `a${index}`,
+    type: 'string',
+    order: index,
+    status: 'translated',
+    source: 'x',
+    target: 'ي',
+  })),
+});
+
 type Box = { top: number; left: number; width: number; height: number };
 // The document has no layout engine, so every box the dialog measures is answered from here, keyed
 // by the element's id. The numbers are a phone-sized dialog: an 883px dialog whose body is 721px,
@@ -370,21 +387,21 @@ describe('rows are one line tall whatever they hold', () => {
 describe('copying the preview', () => {
   const selectAll = (panelId: string) => {
     const panel = byId(panelId) as HTMLElement;
-    const content = panel.querySelector('[data-preview-content]') as HTMLElement;
     const range = document.createRange();
     range.selectNodeContents(panel);
     const selection = window.getSelection()!;
     selection.removeAllRanges();
     selection.addRange(range);
-    expect(selection.containsNode(content, false)).toBe(true);
     return panel;
   };
-  const copyFrom = (panel: HTMLElement) => {
+  // The event can be delivered anywhere in the document: the listener is on the document, and where
+  // the browser puts the event is not something the preview controls.
+  const copyFrom = (target: HTMLElement) => {
     const store: Record<string, string> = {};
     const event = new Event('copy', { bubbles: true, cancelable: true }) as Event & { clipboardData: unknown };
     event.clipboardData = { setData: (type: string, value: string) => (store[type] = value) };
     act(() => {
-      panel.dispatchEvent(event);
+      target.dispatchEvent(event);
     });
     return { store, prevented: event.defaultPrevented };
   };
@@ -396,6 +413,36 @@ describe('copying the preview', () => {
     const lines = store['text/plain'].split('\n');
     expect(lines.length).toBeGreaterThan(2000);
     expect(store['text/plain']).toContain('key_1999');
+  });
+
+  it('still replaces the copy when the event is delivered outside the panel', () => {
+    renderDialog(project(2000));
+    selectAll('export-preview-collapsed');
+    const { store, prevented } = copyFrom(document.body);
+    expect(prevented).toBe(true);
+    expect(store['text/plain']).toContain('key_1999');
+  });
+
+  it('hands over the whole file on a file of very short lines', () => {
+    renderDialog(tinyProject(1500));
+    const { store, prevented } = copyFrom(selectAll('export-preview-collapsed'));
+    expect(prevented).toBe(true);
+    expect(store['text/plain'].split('\n').length).toBeGreaterThan(1500);
+    expect(store['text/plain']).toContain('name="a1499"');
+  });
+
+  it('leaves a selection of most of the drawn rows to the browser', () => {
+    renderDialog(project(2000));
+    const panel = byId('export-preview-collapsed') as HTMLElement;
+    const drawn = [...panel.querySelectorAll('[data-collapsed-line]')];
+    const range = document.createRange();
+    range.setStartBefore(drawn[0]);
+    range.setEndAfter(drawn[Math.floor(drawn.length * 0.9)]);
+    const selection = window.getSelection()!;
+    selection.removeAllRanges();
+    selection.addRange(range);
+    // Most of the rows, but not the last one: the reader gets what they selected.
+    expect(copyFrom(panel).prevented).toBe(false);
   });
 
   it('leaves a partial selection to the browser', () => {
