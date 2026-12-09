@@ -187,17 +187,23 @@ const renderTokens = (
 
 // The explanation under a marked line: its warning mark and its text, started on the first
 // character of the code and wrapped to the panel's visible width.
-const PreviewNote = ({ text, indent, noteWidth }: { text: string; indent: number; noteWidth: number }) => (
-  <div className="preview-note relative" style={{ paddingLeft: indent, maxWidth: noteWidth }}>
-    {/* The warning mark sits in the room the explanation already leaves before its text. */}
-    <TriangleAlert
-      aria-hidden="true"
-      className="pointer-events-none absolute h-2.5 w-2.5 text-amber-500"
-      style={{ left: indent - 12, top: 1.75 }}
-    />
-    <span className="bidi-value">{isolateRuns(text, 'note')}</span>
-  </div>
-);
+const PreviewNote = ({ text, indent, noteWidth }: { text: string; indent: number; noteWidth: number }) => {
+  // The mark sits in the room the explanation leaves before its text, and never to the left of the
+  // note's own start: a line with no indentation leaves no room there, and the number column is
+  // painted over it. At zero indent the mark takes the first 12px of the code column and the text
+  // starts right after it.
+  const markLeft = Math.max(0, indent - 12);
+  return (
+    <div className="preview-note relative" style={{ paddingLeft: markLeft + 12, maxWidth: noteWidth }}>
+      <TriangleAlert
+        aria-hidden="true"
+        className="pointer-events-none absolute h-2.5 w-2.5 text-amber-500"
+        style={{ left: markLeft, top: 1.75 }}
+      />
+      <span className="bidi-value">{isolateRuns(text, 'note')}</span>
+    </div>
+  );
+};
 
 // One code line of the expanded preview: its number, the bar an error line wears, its text and the
 // explanation under it. Memoised, so a window shift or a state change elsewhere in the dialog
