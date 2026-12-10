@@ -797,28 +797,79 @@ const HeaderBase: React.FC<HeaderProps> = ({
             className={`relative w-72 sm:w-80 max-w-[85vw] h-dvh max-h-dvh overflow-hidden bg-white dark:bg-[#161922] ${drawerSide === 'right' ? 'border-l' : 'border-r'} border-slate-200 dark:border-[#252C3A] shadow-2xl z-10 flex flex-col animate-in ${drawerSide === 'right' ? 'slide-in-from-right' : 'slide-in-from-left'} duration-200`}
           >
             {/* Drawer Header: 4 Squircle Buttons (Language, Theme, Random Accent, Palette) + Close Button */}
-            <div className="relative flex flex-row-reverse items-center justify-between gap-2 px-3.5 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] border-b border-slate-200/80 dark:border-[#252C3A]">
-              <div className="flex flex-row-reverse items-center gap-1.5 min-w-0">
-                {/* 1. App Language Button */}
+            {/* Every side here is direction-driven: the close button holds the inline start and the icon group takes the inline end, so the two UI languages mirror by construction. */}
+            <div className="relative flex items-center justify-between gap-2 px-3.5 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] border-b border-slate-200/80 dark:border-[#252C3A]">
+              {/* Close Drawer Button */}
+              <button
+                type="button"
+                onClick={() => {
+                  setAppLangMenuOpen(false);
+                  setThemeSubmenuOpen(false);
+                  setPaletteSubmenuOpen(false);
+                  setFontSubmenuOpen(false);
+                  setOpenVariantSlot(null);
+                  setRightDrawerOpen(false);
+                }}
+                className="w-8 h-8 rounded-xl flex items-center justify-center text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#1E2533] transition cursor-pointer shrink-0"
+                aria-label="Close drawer"
+              >
+                <X className="w-4.5 h-4.5" />
+              </button>
+
+              <div className="flex items-center gap-1.5 min-w-0">
+                {/* 5. Default Font Picker */}
                 <button
-                  id="drawer-language-btn"
+                  id="drawer-font-btn"
                   type="button"
                   onClick={() => {
-                    setAppLangMenuOpen((prev) => !prev);
-                    setThemeSubmenuOpen(false);
+                    if (!fontSubmenuOpen) setOpenVariantSlot(null);
+                    setFontSubmenuOpen((prev) => !prev);
                     setPaletteSubmenuOpen(false);
-                    setFontSubmenuOpen(false);
-                    setOpenVariantSlot(null);
+                    setThemeSubmenuOpen(false);
+                    setAppLangMenuOpen(false);
                   }}
                   className={`w-9.5 h-9.5 rounded-2xl flex items-center justify-center transition cursor-pointer shrink-0 border ${
-                    appLangMenuOpen
+                    fontSubmenuOpen
                       ? 'bg-slate-200 dark:bg-[#252F42] border-[var(--accent-primary)]/70 shadow-xs'
                       : 'bg-slate-100 hover:bg-slate-200/80 dark:bg-[#1C2333] dark:hover:bg-[#242E40] border-slate-200/80 dark:border-[#2A3446]'
                   }`}
-                  title={t('change_app_language')}
-                  aria-label="Change app language"
+                  title={t('font_btn_title')}
+                  aria-label="Choose app font"
                 >
-                  <Languages style={{ color: 'var(--accent-primary)' }} className="w-5 h-5" />
+                  <FontIcon style={{ color: 'var(--accent-primary)' }} className="w-5 h-5" />
+                </button>
+              {/* 4. Accent Color Palette Picker */}
+                <button
+                  id="drawer-accent-palette-btn"
+                  type="button"
+                  onClick={() => {
+                    if (paletteSubmenuOpen) setOpenVariantSlot(null);
+                    setPaletteSubmenuOpen((prev) => !prev);
+                    setThemeSubmenuOpen(false);
+                    setAppLangMenuOpen(false);
+                    setFontSubmenuOpen(false);
+                  }}
+                  className={`w-9.5 h-9.5 rounded-2xl flex items-center justify-center transition cursor-pointer shrink-0 border ${
+                    paletteSubmenuOpen
+                      ? 'bg-slate-200 dark:bg-[#252F42] border-[var(--accent-primary)]/70 shadow-xs'
+                      : 'bg-slate-100 hover:bg-slate-200/80 dark:bg-[#1C2333] dark:hover:bg-[#242E40] border-slate-200/80 dark:border-[#2A3446]'
+                  }`}
+                  title={t('accent_color_palette')}
+                  aria-label="Choose accent color"
+                >
+                  <Palette style={{ color: 'var(--accent-primary)' }} className="w-5 h-5" />
+                </button>
+
+                {/* 3. Random Accent Color Picker */}
+                <button
+                  id="drawer-random-accent-btn"
+                  type="button"
+                  onClick={handleRandomAccentColor}
+                  className="w-9.5 h-9.5 rounded-2xl flex items-center justify-center transition cursor-pointer shrink-0 border bg-slate-100 hover:bg-slate-200/80 dark:bg-[#1C2333] dark:hover:bg-[#242E40] border-slate-200/80 dark:border-[#2A3446] active:scale-95"
+                  title={t('pick_random_accent_color')}
+                  aria-label="Pick random accent color"
+                >
+                  <Paintbrush style={{ color: 'var(--accent-primary)' }} className="w-5 h-5" />
                 </button>
 
                 {/* 2. Theme Mode Button (Day, Night, Black Hole) */}
@@ -843,98 +894,40 @@ const HeaderBase: React.FC<HeaderProps> = ({
                   <Contrast style={{ color: 'var(--accent-primary)' }} className="w-5 h-5" />
                 </button>
 
-                {/* 3. Random Accent Color Picker */}
+                {/* 1. App Language Button */}
                 <button
-                  id="drawer-random-accent-btn"
-                  type="button"
-                  onClick={handleRandomAccentColor}
-                  className="w-9.5 h-9.5 rounded-2xl flex items-center justify-center transition cursor-pointer shrink-0 border bg-slate-100 hover:bg-slate-200/80 dark:bg-[#1C2333] dark:hover:bg-[#242E40] border-slate-200/80 dark:border-[#2A3446] active:scale-95"
-                  title={t('pick_random_accent_color')}
-                  aria-label="Pick random accent color"
-                >
-                  <Paintbrush style={{ color: 'var(--accent-primary)' }} className="w-5 h-5" />
-                </button>
-
-                {/* 4. Accent Color Palette Picker */}
-                <button
-                  id="drawer-accent-palette-btn"
+                  id="drawer-language-btn"
                   type="button"
                   onClick={() => {
-                    if (paletteSubmenuOpen) setOpenVariantSlot(null);
-                    setPaletteSubmenuOpen((prev) => !prev);
+                    setAppLangMenuOpen((prev) => !prev);
                     setThemeSubmenuOpen(false);
-                    setAppLangMenuOpen(false);
-                    setFontSubmenuOpen(false);
-                  }}
-                  className={`w-9.5 h-9.5 rounded-2xl flex items-center justify-center transition cursor-pointer shrink-0 border ${
-                    paletteSubmenuOpen
-                      ? 'bg-slate-200 dark:bg-[#252F42] border-[var(--accent-primary)]/70 shadow-xs'
-                      : 'bg-slate-100 hover:bg-slate-200/80 dark:bg-[#1C2333] dark:hover:bg-[#242E40] border-slate-200/80 dark:border-[#2A3446]'
-                  }`}
-                  title={t('accent_color_palette')}
-                  aria-label="Choose accent color"
-                >
-                  <Palette style={{ color: 'var(--accent-primary)' }} className="w-5 h-5" />
-                </button>
-
-                {/* 5. Default Font Picker */}
-                <button
-                  id="drawer-font-btn"
-                  type="button"
-                  onClick={() => {
-                    if (!fontSubmenuOpen) setOpenVariantSlot(null);
-                    setFontSubmenuOpen((prev) => !prev);
                     setPaletteSubmenuOpen(false);
-                    setThemeSubmenuOpen(false);
-                    setAppLangMenuOpen(false);
+                    setFontSubmenuOpen(false);
+                    setOpenVariantSlot(null);
                   }}
                   className={`w-9.5 h-9.5 rounded-2xl flex items-center justify-center transition cursor-pointer shrink-0 border ${
-                    fontSubmenuOpen
+                    appLangMenuOpen
                       ? 'bg-slate-200 dark:bg-[#252F42] border-[var(--accent-primary)]/70 shadow-xs'
                       : 'bg-slate-100 hover:bg-slate-200/80 dark:bg-[#1C2333] dark:hover:bg-[#242E40] border-slate-200/80 dark:border-[#2A3446]'
                   }`}
-                  title={t('font_btn_title')}
-                  aria-label="Choose app font"
+                  title={t('change_app_language')}
+                  aria-label="Change app language"
                 >
-                  <FontIcon style={{ color: 'var(--accent-primary)' }} className="w-5 h-5" />
+                  <Languages style={{ color: 'var(--accent-primary)' }} className="w-5 h-5" />
                 </button>
               </div>
-
-              {/* Close Drawer Button */}
-              <button
-                type="button"
-                onClick={() => {
-                  setAppLangMenuOpen(false);
-                  setThemeSubmenuOpen(false);
-                  setPaletteSubmenuOpen(false);
-                  setFontSubmenuOpen(false);
-                  setOpenVariantSlot(null);
-                  setRightDrawerOpen(false);
-                }}
-                className="w-8 h-8 rounded-xl flex items-center justify-center text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#1E2533] transition cursor-pointer shrink-0"
-                aria-label="Close drawer"
-              >
-                <X className="w-4.5 h-4.5" />
-              </button>
             </div>
 
             {/* Sub-menu Row: Default font (name, style, add / delete fonts) */}
             {fontSubmenuOpen && <FontPanel targetLang={project.targetLang} uiLang={uiLang ?? appLang} sourceLang={project.sourceLang} />}
 
-            {/* Sub-menu Row: Language Options */}
+            {/* Sub-menu Row: Language Options. Direction-driven: the add button holds the inline start and the tab
+                strip takes the inline end, so the strip always sits under the language button in either UI language. */}
             {appLangMenuOpen && (
-              <div
-                dir="ltr"
-                className={`px-4 py-2.5 flex items-center gap-3 border-b border-slate-200/80 dark:border-[#252C3A] bg-slate-50/70 dark:bg-[#141822]/60 animate-in fade-in duration-150 ${
-                  isAr ? 'flex-row' : 'flex-row-reverse'
-                }`}
-              >
-                {/* The tabs sit under the language button, so they follow it: on the right in English (the + at the far
-                    left), on the left in Arabic (the + at the far right). Inside the strip the tabs keep the UI
-                    language's own order: Arabic rightmost in the Arabic UI. */}
-                <div className={`flex-1 min-w-0 flex ${isAr ? 'justify-start' : 'justify-end'}`}>
+              <div className="px-4 py-2.5 flex items-center gap-3 border-b border-slate-200/80 dark:border-[#252C3A] bg-slate-50/70 dark:bg-[#141822]/60 animate-in fade-in duration-150">
+                {addLangButton}
+                <div className="flex-1 min-w-0 flex justify-end">
                 <div
-                  dir={isAr ? 'rtl' : 'ltr'}
                   className="max-w-full flex items-center gap-6 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
                   onPointerDown={(e) => {
                     if (e.pointerType === 'mouse') langDrag.current = { x: e.clientX, left: e.currentTarget.scrollLeft };
@@ -969,13 +962,12 @@ const HeaderBase: React.FC<HeaderProps> = ({
                 })}
                 </div>
                 </div>
-                {addLangButton}
               </div>
             )}
 
             {/* Sub-menu Row: Theme Options (نهار / ليل / ثقب أسود) matching mockup */}
             {themeSubmenuOpen && (
-              <div className="px-4 py-2.5 flex items-center gap-6 border-b border-slate-200/80 dark:border-[#252C3A] bg-slate-50/70 dark:bg-[#141822]/60 animate-in fade-in duration-150">
+              <div className="px-4 py-2.5 flex items-center justify-end gap-6 border-b border-slate-200/80 dark:border-[#252C3A] bg-slate-50/70 dark:bg-[#141822]/60 animate-in fade-in duration-150">
                 {[...THEME_OPTIONS].reverse().map((theme) => {
                   const isSelected = appTheme === theme.id;
                   return (
