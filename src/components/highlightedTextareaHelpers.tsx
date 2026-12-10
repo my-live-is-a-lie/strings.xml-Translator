@@ -119,6 +119,11 @@ export const INVISIBLE_CHAR_MARKERS: Record<string, { glyph: string; name: strin
 /** Every character the marker pass looks for: unusual spaces, the soft hyphen, tabs and the bidi / zero-width controls. */
 export const INVISIBLE_CHAR_SOURCE = '[\u00A0\u00AD\u1680\u2000-\u200F\u202A-\u202F\u205F\u3000\t]';
 
+/** Characters Weblate marks in place with its own glyph; everything else gets a short label instead. */
+function hasWeblateGlyph(ch: string): boolean {
+  return ch === '\t' || /[\u00A0\u00AD\u1680\u2000-\u200A\u202F\u205F\u3000]/.test(ch);
+}
+
 function markerFor(ch: string): { glyph: string; name: string } {
   const known = INVISIBLE_CHAR_MARKERS[ch];
   if (known) return known;
@@ -126,7 +131,11 @@ function markerFor(ch: string): { glyph: string; name: string } {
   return { glyph: '\u00B7', name: 'Unusual space' };
 }
 
-function renderInvisibleChar(ch: string, key: string) {
+// Adjacent markers would otherwise draw their labels on top of each other, so each marker in a run
+// takes the next of three heights above the line.
+const MARKER_LABEL_LEVELS = ['-0.62em', '-1.18em', '-1.74em'];
+
+function renderInvisibleChar(ch: string, key: string, level = 0) {
   const { glyph, name } = markerFor(ch);
   const code = 'U+' + ch.codePointAt(0)!.toString(16).toUpperCase().padStart(4, '0');
   return (
@@ -138,24 +147,44 @@ function renderInvisibleChar(ch: string, key: string) {
     >
       {/* the real character stays in flow, invisible, so the text under the textarea never shifts */}
       <span className="opacity-0 whitespace-pre">{ch}</span>
-      <span
-        aria-hidden="true"
-        className="absolute whitespace-pre text-center"
-        style={{
-          left: '50%',
-          top: '-0.62em',
-          transform: 'translateX(-50%)',
-          fontSize: '0.56em',
-          fontWeight: 600,
-          lineHeight: 1.1,
-          padding: '0 2px',
-          color: '#fecaca',
-          backgroundColor: 'rgba(120, 20, 20, 0.95)',
-          borderRadius: '3px',
-        }}
-      >
-        {glyph}
-      </span>
+      {hasWeblateGlyph(ch) ? (
+        // Weblate's own treatment: the glyph sits on the character itself, inside the dotted outline.
+        <span
+          aria-hidden="true"
+          className="absolute whitespace-pre text-center"
+          style={{
+            left: '50%',
+            top: '50%',
+            transform: 'translate(-50%, -50%)',
+            fontSize: '0.66em',
+            lineHeight: 1,
+            color: '#ff8f8f',
+          }}
+        >
+          {glyph}
+        </span>
+      ) : (
+        // No glyph in Weblate for these, so a short label, lifted above the line and stepped so two markers
+        // next to each other never draw over one another.
+        <span
+          aria-hidden="true"
+          className="absolute whitespace-pre text-center"
+          style={{
+            left: '50%',
+            top: MARKER_LABEL_LEVELS[level % MARKER_LABEL_LEVELS.length],
+            transform: 'translateX(-50%)',
+            fontSize: '0.56em',
+            fontWeight: 600,
+            lineHeight: 1.1,
+            padding: '0 2px',
+            color: '#fecaca',
+            backgroundColor: 'rgba(120, 20, 20, 0.95)',
+            borderRadius: '3px',
+          }}
+        >
+          {glyph}
+        </span>
+      )}
     </span>
   );
 }
@@ -169,6 +198,8 @@ export function renderContentWithWhitespaceIndicators(
 
   // Split text by 2 or more consecutive spaces, by line breaks, and by characters that render as nothing
   const parts = text.split(new RegExp(`( {2,}|\\r?\\n|${INVISIBLE_CHAR_SOURCE})`, 'g'));
+  // Running number of the invisible-character markers, used to stagger their labels.
+  let markerIndex = 0;
 
   return parts.map((part, idx) => {
     if (!part) return null;
@@ -214,11 +245,11 @@ export function renderContentWithWhitespaceIndicators(
       );
     }
 
-    if (part.length === 1 && INVISIBLE_CHAR_MARKERS[part]) {
-      return renderInvisibleChar(part, `i${idx}`);
-    }
-    if (part.length === 1 && /[\u1680\u2000-\u200A\u205F\u3000]/.test(part)) {
-      return renderInvisibleChar(part, `i${idx}`);
+    if (
+      part.length === 1 &&
+      (INVISIBLE_CHAR_MARKERS[part] || /[\u1680\u2000-\u200A\u205F\u3000]/.test(part))
+    ) {
+      return renderInvisibleChar(part, `i${idx}`, markerIndex++);
     }
 
     if (/^ {2,}$/.test(part)) {
