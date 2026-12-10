@@ -153,16 +153,19 @@ function renderInvisibleChar(ch: string, key: string, level = 0) {
           top: MARKER_LABEL_LEVELS[level % MARKER_LABEL_LEVELS.length],
           transform: 'translateX(-50%)',
           zIndex: 2,
-          fontSize: '10px',
-          fontWeight: 700,
+          fontSize: '11px',
+          fontWeight: 800,
           letterSpacing: '0.02em',
-          lineHeight: '13px',
-          padding: '0 4px',
+          lineHeight: '15px',
+          padding: '0 5px',
           color: '#ffffff',
-          backgroundColor: '#B91C1C',
-          border: '1px solid #fca5a5',
-          borderRadius: '4px',
-          boxShadow: '0 1px 2px rgba(0,0,0,0.45)',
+          // White on a dark red fill reads at phone size in both themes; the shadow thickens the stroke so the
+          // glyph does not read as a hairline.
+          textShadow: '0 0 0.6px #ffffff, 0 0 0.6px #ffffff',
+          backgroundColor: '#991B1B',
+          border: '1.5px solid #ffffff',
+          borderRadius: '5px',
+          boxShadow: '0 1px 3px rgba(0,0,0,0.6)',
         }}
       >
         {glyph}
