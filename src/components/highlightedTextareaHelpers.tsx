@@ -90,42 +90,28 @@ export function handleAtomicTokenKeyDown(
 /**
  * Markers for characters that have no visible glyph of their own.
  *
- * This is Weblate's own marking, not an interpretation of it. weblate/static/styles/main.css draws the box with
- * `.hlspace, .nbsp { outline: 1px dotted red; }` and gives it real inline width with
- * `.space-tab, .space-space, .space-nbsp, ... { min-width: .3em; display: inline-block; position: relative; }`,
- * then puts the symbol inside that box with an absolutely positioned `::before` (`.space-nbsp::before` "˚",
- * `.space-tab::before` "→", `.space-space::before` "·", `.space-thin::before` "˙",
- * `.space-narrow-nbsp::before` "˘", `.token.newline::before` "↵"). The full Unicode name lives in the title,
- * as weblate/trans/formatting.py does with `title="{get_display_char(char)[0]}"`.
+ * This is Weblate's own set, not an interpretation of it. weblate/trans/formatting.py WHITESPACE_REGEX matches
+ * exactly these characters - tab, no-break space, soft hyphen, ogham space, U+2000..U+200A, narrow no-break space,
+ * medium mathematical space, ideographic space - and weblate/static/styles/main.css draws each with
+ * `outline: 1px dotted red` plus a symbol inside the character's own box (`.space-tab::before` "→",
+ * `.space-nbsp::before` "˚", `.space-thin::before` "˙", `.space-narrow-nbsp::before` "˘",
+ * `.space-space::before` "·"), with the full Unicode name in the title, as formatting.py does.
  *
- * Because the box takes real inline width at the character's own position, the text reflows around it: the marker
- * can never sit on a glyph, at any line count, and nothing is stacked or reserved above the line.
- *
- * Characters Weblate's editor does not mark at all (the bidi controls and the zero-width joiners) get the same
- * bare box with no symbol, which is what Weblate's editor shows for a character it has no symbol for.
+ * The bidi controls (LRM, RLM, LRE, RLE, PDF, LRO, RLO) and the zero-width joiners are NOT in Weblate's set and
+ * Weblate draws nothing at all for them: they sit in the text invisibly and one backspace deletes them like any
+ * other character. Verified against his own Weblate session, so they are deliberately absent here too.
  */
 export const INVISIBLE_CHAR_MARKERS: Record<string, { glyph: string | null; name: string }> = {
   '\t': { glyph: '\u2192', name: 'Tab' },
   '\u00A0': { glyph: '\u02DA', name: 'Non-breaking space' },
-  '\u00AD': { glyph: null, name: 'Soft hyphen' },
+  '\u00AD': { glyph: '\u00B7', name: 'Soft hyphen' },
+  '\u2007': { glyph: '\u02DA', name: 'Figure space' },
   '\u2009': { glyph: '\u02D9', name: 'Thin space' },
   '\u202F': { glyph: '\u02D8', name: 'Narrow no-break space' },
-  '\u200B': { glyph: null, name: 'Zero-width space' },
-  '\u200C': { glyph: null, name: 'Zero-width non-joiner' },
-  '\u200D': { glyph: null, name: 'Zero-width joiner' },
-  '\u200E': { glyph: null, name: 'Left-to-right mark' },
-  '\u200F': { glyph: null, name: 'Right-to-left mark' },
-  '\u202A': { glyph: null, name: 'Left-to-right embedding' },
-  '\u202B': { glyph: null, name: 'Right-to-left embedding' },
-  '\u202C': { glyph: null, name: 'Pop directional formatting' },
-  '\u202D': { glyph: null, name: 'Left-to-right override' },
-  '\u202E': { glyph: null, name: 'Right-to-left override' },
-  '\u205F': { glyph: '\u00B7', name: 'Medium mathematical space' },
-  '\u3000': { glyph: '\u00B7', name: 'Ideographic space' },
 };
 
-/** Every character the marker pass looks for: unusual spaces, the soft hyphen, tabs and the bidi / zero-width controls. */
-export const INVISIBLE_CHAR_SOURCE = '[\u00A0\u00AD\u1680\u2000-\u200F\u202A-\u202F\u205F\u3000\t]';
+/** Every character the marker pass looks for: Weblate's WHITESPACE_REGEX, character for character. */
+export const INVISIBLE_CHAR_SOURCE = '[\t\u00A0\u00AD\u1680\u2000-\u200A\u202F\u205F\u3000]';
 
 function markerFor(ch: string): { glyph: string | null; name: string } {
   const known = INVISIBLE_CHAR_MARKERS[ch];
