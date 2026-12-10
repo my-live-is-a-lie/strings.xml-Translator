@@ -171,7 +171,11 @@ export default function FontPanel({ targetLang, uiLang, sourceLang }: { targetLa
             }}
             title={tb('font_add')}
             aria-label={tb('font_add')}
-            className="ms-auto w-7 h-7 rounded-full shrink-0 flex items-center justify-center text-lg leading-none text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white bg-slate-200/70 dark:bg-[#252F42] cursor-pointer"
+            // The add button sits at the physical right end in both UI languages: at the end of an LTR row in
+            // English, and first (so rightmost) in the RTL row in Arabic.
+            className={`${
+              isUiRtl ? 'order-first' : 'ms-auto'
+            } w-7 h-7 rounded-full shrink-0 flex items-center justify-center text-lg leading-none text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white bg-slate-200/70 dark:bg-[#252F42] cursor-pointer`}
           >
             +
           </button>
