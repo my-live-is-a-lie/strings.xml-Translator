@@ -13,7 +13,7 @@ import { GeminiHttpError, ProviderKeyError } from '../../shared/providerErrors';
 import { libreKeyProblemKind, libreNeedsRecheck, libreSupportsTarget, libreTarget, libreTextTooLong } from '../../shared/libre';
 import { FallbackEngine, firedFallbackEngines, isFallbackEngine, reportProviderFallback } from './providerFallbackNotice';
 import { splitIcuBlocks, validatePlaceholders } from '../qa/placeholderCheck';
-import { API_BASE, SuggestionResult, TranslationEngine, activeSourceLang, decodeHtmlEntities, directProvidersAvailable, getActiveProvider, laraExtrasFor, laraStringKeyInstruction, logFallback, protectSegmentSyntax, restoreSegmentSyntax, serverProvidersAvailable, stripMetadataLabels, testProviderApiKey, toArabicIndicDigits, updateCustomProvider, withRetry } from './translatorCore';
+import { API_BASE, SuggestionResult, TranslationEngine, activeSourceLang, decodeHtmlEntities, directProvidersAvailable, getActiveProvider, laraExtrasFor, logFallback, protectSegmentSyntax, restoreSegmentSyntax, serverProvidersAvailable, stripMetadataLabels, testProviderApiKey, toArabicIndicDigits, updateCustomProvider, withRetry } from './translatorCore';
 import { cacheKeyFor, cacheSegmentResult, cachedSegmentLookup } from './translatorCache';
 /** Outer whitespace of a segment and of a reply. `\s` already covers U+00A0 and U+FEFF. */
 const OUTER_WHITESPACE_LEADING = /^\s+/;
@@ -538,10 +538,7 @@ async function translateSingleSegmentUncached(
                 pluralQuantity,
                 laraMode: activeProvider.type === 'lara' ? activeProvider.laraMode : undefined,
                 laraEffort: activeProvider.type === 'lara' ? activeProvider.laraEffort : undefined,
-                laraInstructions:
-                  activeProvider.type === 'lara'
-                    ? [stringKey ? laraStringKeyInstruction(stringKey) : '', activeProvider.laraInstructions || ''].filter(Boolean).join('\n') || undefined
-                    : undefined,
+                laraInstructions: activeProvider.type === 'lara' ? activeProvider.laraInstructions : undefined,
                 laraNoTrace: activeProvider.type === 'lara' ? activeProvider.laraNoTrace : undefined,
                 laraStyle: activeProvider.type === 'lara' ? activeProvider.laraStyle : undefined,
                 deeplOptions: activeProvider.type === 'deepl' ? sanitizeDeeplOptions(activeProvider.deeplOptions) : undefined,
@@ -591,7 +588,7 @@ async function translateSingleSegmentUncached(
           targetLocaleName,
           pluralQuantity,
           activeProvider.folderId,
-          laraExtrasFor(activeProvider, stringKey),
+          laraExtrasFor(activeProvider),
           activeSourceLang,
           activeProvider.type === 'deepl' ? sanitizeDeeplOptions(activeProvider.deeplOptions) : undefined
         )

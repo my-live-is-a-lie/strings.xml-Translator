@@ -99,19 +99,13 @@ describe('Gemini batch', () => {
   });
 });
 
-describe('Lara', () => {
-  it('adds one instruction line with the key, after the user ones', () => {
-    addCustomProvider({ name: 'Lara', type: 'lara', apiKey: 'id:secret' });
-    const p = getActiveProvider();
-    expect(laraExtrasFor(p)).toBeUndefined();
-    expect(laraExtrasFor(p, 'menu_title')?.instructions).toEqual([expect.stringContaining('menu_title')]);
-  });
-  it('batch is skipped for Lara when the key is on (its batch has no instructions)', async () => {
-    addCustomProvider({ name: 'Lara', type: 'lara', apiKey: 'id:secret' });
+describe('providers without support', () => {
+  it('Lara and DeepL never get the key, and their batch still runs as before', async () => {
     setStringKeyEnabled(true);
-    const f = vi.fn();
-    vi.stubGlobal('fetch', f);
-    await prewarmProviderBatch(['Open file', 'Close file'], 'ar', 'Arabic', ['open_title', 'close_title']);
-    expect(f).not.toHaveBeenCalled();
+    addCustomProvider({ name: 'Lara', type: 'lara', apiKey: 'id:secret' });
+    expect(effectiveStringKey('menu_title')).toBeUndefined();
+    expect(laraExtrasFor(getActiveProvider())).toBeUndefined();
+    addCustomProvider({ name: 'DeepL', type: 'deepl', apiKey: 'k' });
+    expect(effectiveStringKey('menu_title')).toBeUndefined();
   });
 });

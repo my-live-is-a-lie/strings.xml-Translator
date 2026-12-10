@@ -10,12 +10,12 @@ export { PREFETCH_HINT_MS as STRING_KEY_HINT_MS } from './prefetchSettings';
 const ENABLED_KEY = 'app_send_string_key_v1';
 
 /**
- * Providers that can take the key as context. Gemini: written into the prompt (single and batch). Lara: sent as
- * one of its documented `instructions` (single strings only, its batch request has no instructions).
- * DeepL's `context` field is meant for surrounding text, not labels, and the free engines and LibreTranslate
- * take no context at all, so none of those send the key.
+ * Providers that can take the key as context: Gemini only (written into the prompt, single and batch).
+ * DeepL's `context` field is meant for surrounding text, not labels, and its batch call cannot carry it either;
+ * Lara's batch request has no instructions; the free engines and LibreTranslate take no context at all.
+ * None of those send the key.
  */
-export const STRING_KEY_PROVIDER_TYPES: readonly string[] = ['gemini', 'lara'];
+export const STRING_KEY_PROVIDER_TYPES: readonly string[] = ['gemini'];
 export const providerAcceptsStringKey = (type: string | undefined): boolean =>
   !!type && STRING_KEY_PROVIDER_TYPES.includes(type);
 

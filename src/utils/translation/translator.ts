@@ -7,7 +7,7 @@ import { fetchWithTimeout } from '../../shared/translateCore';
 import { hasMultilineIcuBlock, validatePlaceholders } from '../qa/placeholderCheck';
 import { API_BASE, SuggestionResult, TranslationEngine, activeSourceLang, getActiveProvider, logFallback, stripMetadataLabels } from './translatorCore';
 import { cacheKeyFor, cacheSegmentResult, cachedSegmentLookup } from './translatorCache';
-import { effectiveStringKey, getStringKeyEnabled } from './stringKeySettings';
+import { effectiveStringKey } from './stringKeySettings';
 import { glossaryMatch, isEchoReply, normalizeEngineReply, translateSingleSegment } from './translatorEngines';
 import { GEMINI_BATCH_MAX_CHARS, GEMINI_BATCH_MAX_TEXTS, geminiTranslateBatch } from './geminiBatch';
 import { POLLUTED_RESULT, runBatchGroups, selectBatchable, splitIntoBatches } from './batchCore';
@@ -250,12 +250,10 @@ export async function prewarmProviderBatch(
   const provider = getActiveProvider();
   if (provider.isBuiltIn || !provider.apiKey) return;
   // The key of the first string with each text (a repeated text with another key goes the per-string way).
-  // Lara's batch request has no instructions, so with the key option on its strings are translated one by one.
   const keyBySrc = new Map<string, string | undefined>();
   sources.forEach((src, i) => {
     if (!keyBySrc.has(src)) keyBySrc.set(src, effectiveStringKey(names?.[i]));
   });
-  if (provider.type === 'lara' && getStringKeyEnabled() && [...keyBySrc.values()].some(Boolean)) return;
   const keyOf = (src: string) => keyBySrc.get(src);
 
   const directLang = targetLang.toLowerCase();
