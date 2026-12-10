@@ -143,7 +143,7 @@ export const HighlightedTextarea = forwardRef<HTMLTextAreaElement, HighlightedTe
         while (laneRight[lane] !== undefined && item.left < laneRight[lane] + 3) lane++;
         laneRight[lane] = item.right;
         if (lane > deepestLane) deepestLane = lane;
-        item.el.style.bottom = `${4 + 18 * lane}px`;
+        item.el.style.bottom = `calc(100% + ${4 + 18 * lane}px)`;
       }
       const needed = Math.max(0, deepestLane - 1);
       if (needed !== extraLanes) setExtraLanes(needed);
