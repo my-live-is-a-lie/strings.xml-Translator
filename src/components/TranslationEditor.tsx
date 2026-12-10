@@ -2075,6 +2075,7 @@ export const TranslationEditor: React.FC<TranslationEditorProps> = ({
                     key={btn.label}
                     type="button"
                     onMouseDown={(e) => e.preventDefault()}
+                    onPointerDown={(e) => e.preventDefault()}
                     onClick={() => {
                       insertAtCursor(btn.value);
                       bumpShortcut(btn.label);
@@ -2102,6 +2103,7 @@ export const TranslationEditor: React.FC<TranslationEditorProps> = ({
                     key={btn.label}
                     type="button"
                     onMouseDown={(e) => e.preventDefault()}
+                    onPointerDown={(e) => e.preventDefault()}
                     onClick={() => {
                       insertAtCursor(btn.value);
                       bumpShortcut(btn.label);

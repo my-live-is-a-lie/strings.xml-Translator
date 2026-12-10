@@ -90,28 +90,36 @@ export function handleAtomicTokenKeyDown(
 /**
  * Markers for characters that have no visible glyph of their own.
  *
- * The glyphs and the red dotted box are Weblate's (weblate/static/styles/main.css: `.space-space::before` "·",
- * `.space-nbsp::before` "˚", `.space-thin::before` "˙", `.space-narrow-nbsp::before` "˘", `.space-tab::before` "→",
- * `.token.newline::before` "↵", with `outline: 1px dotted red` on `.hlspace`/`.nbsp`), and the multi-character label
- * follows its DISPLAY_CHARS ("﹙-﹚" for the soft hyphen in weblate/trans/specialchars.py). The bidi and zero-width
- * controls are not in Weblate's editor, so they reuse the same box with their own short label.
+ * This is Weblate's own marking, not an interpretation of it. weblate/static/styles/main.css draws the box with
+ * `.hlspace, .nbsp { outline: 1px dotted red; }` and gives it real inline width with
+ * `.space-tab, .space-space, .space-nbsp, ... { min-width: .3em; display: inline-block; position: relative; }`,
+ * then puts the symbol inside that box with an absolutely positioned `::before` (`.space-nbsp::before` "˚",
+ * `.space-tab::before` "→", `.space-space::before` "·", `.space-thin::before` "˙",
+ * `.space-narrow-nbsp::before` "˘", `.token.newline::before` "↵"). The full Unicode name lives in the title,
+ * as weblate/trans/formatting.py does with `title="{get_display_char(char)[0]}"`.
+ *
+ * Because the box takes real inline width at the character's own position, the text reflows around it: the marker
+ * can never sit on a glyph, at any line count, and nothing is stacked or reserved above the line.
+ *
+ * Characters Weblate's editor does not mark at all (the bidi controls and the zero-width joiners) get the same
+ * bare box with no symbol, which is what Weblate's editor shows for a character it has no symbol for.
  */
-export const INVISIBLE_CHAR_MARKERS: Record<string, { glyph: string; name: string }> = {
+export const INVISIBLE_CHAR_MARKERS: Record<string, { glyph: string | null; name: string }> = {
   '\t': { glyph: '\u2192', name: 'Tab' },
-  '\u00A0': { glyph: 'NBSP', name: 'Non-breaking space' },
-  '\u00AD': { glyph: '\uFE59-\uFE5A', name: 'Soft hyphen' },
+  '\u00A0': { glyph: '\u02DA', name: 'Non-breaking space' },
+  '\u00AD': { glyph: null, name: 'Soft hyphen' },
   '\u2009': { glyph: '\u02D9', name: 'Thin space' },
   '\u202F': { glyph: '\u02D8', name: 'Narrow no-break space' },
-  '\u200B': { glyph: 'ZWSP', name: 'Zero-width space' },
-  '\u200C': { glyph: 'ZWNJ', name: 'Zero-width non-joiner' },
-  '\u200D': { glyph: 'ZWJ', name: 'Zero-width joiner' },
-  '\u200E': { glyph: 'LRM', name: 'Left-to-right mark' },
-  '\u200F': { glyph: 'RLM', name: 'Right-to-left mark' },
-  '\u202A': { glyph: 'LRE', name: 'Left-to-right embedding' },
-  '\u202B': { glyph: 'RLE', name: 'Right-to-left embedding' },
-  '\u202C': { glyph: 'PDF', name: 'Pop directional formatting' },
-  '\u202D': { glyph: 'LRO', name: 'Left-to-right override' },
-  '\u202E': { glyph: 'RLO', name: 'Right-to-left override' },
+  '\u200B': { glyph: null, name: 'Zero-width space' },
+  '\u200C': { glyph: null, name: 'Zero-width non-joiner' },
+  '\u200D': { glyph: null, name: 'Zero-width joiner' },
+  '\u200E': { glyph: null, name: 'Left-to-right mark' },
+  '\u200F': { glyph: null, name: 'Right-to-left mark' },
+  '\u202A': { glyph: null, name: 'Left-to-right embedding' },
+  '\u202B': { glyph: null, name: 'Right-to-left embedding' },
+  '\u202C': { glyph: null, name: 'Pop directional formatting' },
+  '\u202D': { glyph: null, name: 'Left-to-right override' },
+  '\u202E': { glyph: null, name: 'Right-to-left override' },
   '\u205F': { glyph: '\u00B7', name: 'Medium mathematical space' },
   '\u3000': { glyph: '\u00B7', name: 'Ideographic space' },
 };
@@ -119,55 +127,45 @@ export const INVISIBLE_CHAR_MARKERS: Record<string, { glyph: string; name: strin
 /** Every character the marker pass looks for: unusual spaces, the soft hyphen, tabs and the bidi / zero-width controls. */
 export const INVISIBLE_CHAR_SOURCE = '[\u00A0\u00AD\u1680\u2000-\u200F\u202A-\u202F\u205F\u3000\t]';
 
-function markerFor(ch: string): { glyph: string; name: string } {
+function markerFor(ch: string): { glyph: string | null; name: string } {
   const known = INVISIBLE_CHAR_MARKERS[ch];
   if (known) return known;
-  // The remaining space separators (U+2000 to U+2008, U+200A, U+1680) share Weblate's ordinary-space marker.
+  // The remaining space separators (U+2000 to U+2008, U+200A, U+1680) share Weblate's ordinary-space symbol.
   return { glyph: '\u00B7', name: 'Unusual space' };
 }
 
-// Adjacent markers would otherwise draw their labels on top of each other, so each marker in a run
-// takes the next of three heights above the line.
-// Below the line rather than above it: the marker boxes sit on the line itself, so a label there would touch them.
-const MARKER_LABEL_LEVELS = [4, 22];
-
-function renderInvisibleChar(ch: string, key: string, level = 0) {
+function renderInvisibleChar(ch: string, key: string) {
   const { glyph, name } = markerFor(ch);
   const code = 'U+' + ch.codePointAt(0)!.toString(16).toUpperCase().padStart(4, '0');
   return (
     <span
       key={key}
       className="relative inline select-none"
-      style={{ lineHeight: 'inherit', outline: '1px dotted #FF1E1E', borderRadius: '2px' }}
+      style={{ lineHeight: 'inherit' }}
       title={`${name} (${code})`}
     >
       {/* the real character stays in flow, invisible, so the text under the textarea never shifts */}
       <span className="opacity-0 whitespace-pre">{ch}</span>
-      {/* An outlined label in the lane reserved above the text: readable at phone size, and it never lands on the
-          characters or on a neighbouring label because the lanes are assigned by measured position. */}
+      {/* Weblate's box: a red dotted outline at the character's own position in the line, at least 0.3em wide so a
+          zero-width character still gets a box, with Weblate's symbol centered inside it. */}
       <span
         aria-hidden="true"
-        data-marker-badge={level}
-        className="absolute whitespace-pre text-center text-slate-900 dark:text-white"
+        className="absolute flex items-center justify-center"
         style={{
           left: '50%',
-          // Measured from the top of the line box, not from a guessed pixel offset: the label sits entirely above
-          // the line it belongs to, so it can never touch a glyph whatever the font size or line height.
-          bottom: `calc(100% + ${MARKER_LABEL_LEVELS[level % MARKER_LABEL_LEVELS.length]}px)`,
+          top: '-2px',
+          bottom: '-2px',
           transform: 'translateX(-50%)',
-          zIndex: 2,
-          fontSize: '11px',
-          fontWeight: 800,
-          letterSpacing: '0.02em',
-          lineHeight: '15px',
-          padding: '0 5px',
-          // No fill: the page shows through and the badge is only a red frame around the label, so the label
-          // colour has to come from the theme (dark ink on the light page, light ink on the dark page).
-          border: '1.5px solid #DC2626',
-          borderRadius: '5px',
+          width: '100%',
+          minWidth: '0.3em',
+          outline: '1px dotted #FF1E1E',
+          borderRadius: '2px',
+          lineHeight: 'inherit',
         }}
       >
-        {glyph}
+        {glyph && (
+          <span className="whitespace-pre text-slate-500 dark:text-slate-300">{glyph}</span>
+        )}
       </span>
     </span>
   );
@@ -182,9 +180,6 @@ export function renderContentWithWhitespaceIndicators(
 
   // Split text by 2 or more consecutive spaces, by line breaks, and by characters that render as nothing
   const parts = text.split(new RegExp(`( {2,}|\\r?\\n|${INVISIBLE_CHAR_SOURCE})`, 'g'));
-  // Running number of the invisible-character markers, used to stagger their labels.
-  let markerIndex = 0;
-
   return parts.map((part, idx) => {
     if (!part) return null;
 
@@ -233,7 +228,7 @@ export function renderContentWithWhitespaceIndicators(
       part.length === 1 &&
       (INVISIBLE_CHAR_MARKERS[part] || /[\u1680\u2000-\u200A\u205F\u3000]/.test(part))
     ) {
-      return renderInvisibleChar(part, `i${idx}`, markerIndex++);
+      return renderInvisibleChar(part, `i${idx}`);
     }
 
     if (/^ {2,}$/.test(part)) {
