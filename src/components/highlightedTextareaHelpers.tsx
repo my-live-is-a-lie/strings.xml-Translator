@@ -98,7 +98,7 @@ export function handleAtomicTokenKeyDown(
  */
 export const INVISIBLE_CHAR_MARKERS: Record<string, { glyph: string; name: string }> = {
   '\t': { glyph: '\u2192', name: 'Tab' },
-  '\u00A0': { glyph: '\u02DA', name: 'Non-breaking space' },
+  '\u00A0': { glyph: 'NBSP', name: 'Non-breaking space' },
   '\u00AD': { glyph: '\uFE59-\uFE5A', name: 'Soft hyphen' },
   '\u2009': { glyph: '\u02D9', name: 'Thin space' },
   '\u202F': { glyph: '\u02D8', name: 'Narrow no-break space' },
