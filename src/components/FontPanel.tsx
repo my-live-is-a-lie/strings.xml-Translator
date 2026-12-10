@@ -293,7 +293,7 @@ export default function FontPanel({ targetLang, uiLang, sourceLang }: { targetLa
         ))}
       </div>
       {effect.kind !== 'none' && (
-        <div className="flex items-center gap-3">
+        <div className="fx-row flex items-center gap-3">
           <input
             type="range"
             className="fx-slider flex-1 min-w-0"
@@ -305,7 +305,7 @@ export default function FontPanel({ targetLang, uiLang, sourceLang }: { targetLa
             style={{ '--p': `${effectPct}%` } as CSSProperties}
             aria-label={tb('font_effect_thickness')}
           />
-          <span className="text-sm font-medium text-slate-700 dark:text-slate-200 tabular-nums shrink-0 w-12 text-end">
+          <span className="fx-value text-sm font-medium text-slate-700 dark:text-slate-200 tabular-nums shrink-0 w-12 text-end whitespace-nowrap">
             {effect.thickness} px
           </span>
         </div>
