@@ -133,24 +133,25 @@ function renderInvisibleChar(ch: string, key: string) {
     <span
       key={key}
       className="relative inline select-none"
-      style={{ lineHeight: 'inherit' }}
+      style={{ lineHeight: 'inherit', outline: '1px dotted #FF1E1E', borderRadius: '2px' }}
       title={`${name} (${code})`}
     >
       {/* the real character stays in flow, invisible, so the text under the textarea never shifts */}
       <span className="opacity-0 whitespace-pre">{ch}</span>
       <span
         aria-hidden="true"
-        className="absolute top-0 whitespace-pre text-center"
+        className="absolute whitespace-pre text-center"
         style={{
           left: '50%',
+          top: '-0.62em',
           transform: 'translateX(-50%)',
-          fontSize: '0.62em',
-          lineHeight: 'inherit',
-          padding: '0 1px',
-          color: '#9aa4b2',
-          outline: '1px dotted #FF1E1E',
-          backgroundColor: 'rgba(239, 68, 68, 0.15)',
-          borderRadius: '2px',
+          fontSize: '0.56em',
+          fontWeight: 600,
+          lineHeight: 1.1,
+          padding: '0 2px',
+          color: '#fecaca',
+          backgroundColor: 'rgba(120, 20, 20, 0.95)',
+          borderRadius: '3px',
         }}
       >
         {glyph}
