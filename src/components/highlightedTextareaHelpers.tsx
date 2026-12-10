@@ -87,6 +87,78 @@ export function handleAtomicTokenKeyDown(
   return false;
 }
 
+/**
+ * Markers for characters that have no visible glyph of their own.
+ *
+ * The glyphs and the red dotted box are Weblate's (weblate/static/styles/main.css: `.space-space::before` "·",
+ * `.space-nbsp::before` "˚", `.space-thin::before` "˙", `.space-narrow-nbsp::before` "˘", `.space-tab::before` "→",
+ * `.token.newline::before` "↵", with `outline: 1px dotted red` on `.hlspace`/`.nbsp`), and the multi-character label
+ * follows its DISPLAY_CHARS ("﹙-﹚" for the soft hyphen in weblate/trans/specialchars.py). The bidi and zero-width
+ * controls are not in Weblate's editor, so they reuse the same box with their own short label.
+ */
+export const INVISIBLE_CHAR_MARKERS: Record<string, { glyph: string; name: string }> = {
+  '\t': { glyph: '\u2192', name: 'Tab' },
+  '\u00A0': { glyph: '\u02DA', name: 'Non-breaking space' },
+  '\u00AD': { glyph: '\uFE59-\uFE5A', name: 'Soft hyphen' },
+  '\u2009': { glyph: '\u02D9', name: 'Thin space' },
+  '\u202F': { glyph: '\u02D8', name: 'Narrow no-break space' },
+  '\u200B': { glyph: 'ZWSP', name: 'Zero-width space' },
+  '\u200C': { glyph: 'ZWNJ', name: 'Zero-width non-joiner' },
+  '\u200D': { glyph: 'ZWJ', name: 'Zero-width joiner' },
+  '\u200E': { glyph: 'LRM', name: 'Left-to-right mark' },
+  '\u200F': { glyph: 'RLM', name: 'Right-to-left mark' },
+  '\u202A': { glyph: 'LRE', name: 'Left-to-right embedding' },
+  '\u202B': { glyph: 'RLE', name: 'Right-to-left embedding' },
+  '\u202C': { glyph: 'PDF', name: 'Pop directional formatting' },
+  '\u202D': { glyph: 'LRO', name: 'Left-to-right override' },
+  '\u202E': { glyph: 'RLO', name: 'Right-to-left override' },
+  '\u205F': { glyph: '\u00B7', name: 'Medium mathematical space' },
+  '\u3000': { glyph: '\u00B7', name: 'Ideographic space' },
+};
+
+/** Every character the marker pass looks for: unusual spaces, the soft hyphen, tabs and the bidi / zero-width controls. */
+export const INVISIBLE_CHAR_SOURCE = '[\u00A0\u00AD\u1680\u2000-\u200F\u202A-\u202F\u205F\u3000\t]';
+
+function markerFor(ch: string): { glyph: string; name: string } {
+  const known = INVISIBLE_CHAR_MARKERS[ch];
+  if (known) return known;
+  // The remaining space separators (U+2000 to U+2008, U+200A, U+1680) share Weblate's ordinary-space marker.
+  return { glyph: '\u00B7', name: 'Unusual space' };
+}
+
+function renderInvisibleChar(ch: string, key: string) {
+  const { glyph, name } = markerFor(ch);
+  const code = 'U+' + ch.codePointAt(0)!.toString(16).toUpperCase().padStart(4, '0');
+  return (
+    <span
+      key={key}
+      className="relative inline select-none"
+      style={{ lineHeight: 'inherit' }}
+      title={`${name} (${code})`}
+    >
+      {/* the real character stays in flow, invisible, so the text under the textarea never shifts */}
+      <span className="opacity-0 whitespace-pre">{ch}</span>
+      <span
+        aria-hidden="true"
+        className="absolute top-0 whitespace-pre text-center"
+        style={{
+          left: '50%',
+          transform: 'translateX(-50%)',
+          fontSize: '0.62em',
+          lineHeight: 'inherit',
+          padding: '0 1px',
+          color: '#9aa4b2',
+          outline: '1px dotted #FF1E1E',
+          backgroundColor: 'rgba(239, 68, 68, 0.15)',
+          borderRadius: '2px',
+        }}
+      >
+        {glyph}
+      </span>
+    </span>
+  );
+}
+
 export function renderContentWithWhitespaceIndicators(
   text: string,
   suppressLineBreakIndicators = false,
@@ -94,8 +166,8 @@ export function renderContentWithWhitespaceIndicators(
 ) {
   if (!text) return null;
 
-  // Split text by 2 or more consecutive spaces and by line breaks
-  const parts = text.split(/( {2,}|\r?\n)/g);
+  // Split text by 2 or more consecutive spaces, by line breaks, and by characters that render as nothing
+  const parts = text.split(new RegExp(`( {2,}|\\r?\\n|${INVISIBLE_CHAR_SOURCE})`, 'g'));
 
   return parts.map((part, idx) => {
     if (!part) return null;
@@ -139,6 +211,13 @@ export function renderContentWithWhitespaceIndicators(
           <span className="opacity-0 select-none whitespace-pre-wrap">{'\n'}</span>
         </React.Fragment>
       );
+    }
+
+    if (part.length === 1 && INVISIBLE_CHAR_MARKERS[part]) {
+      return renderInvisibleChar(part, `i${idx}`);
+    }
+    if (part.length === 1 && /[\u1680\u2000-\u200A\u205F\u3000]/.test(part)) {
+      return renderInvisibleChar(part, `i${idx}`);
     }
 
     if (/^ {2,}$/.test(part)) {

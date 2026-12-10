@@ -109,9 +109,9 @@ const StringListRowBase: React.FC<StringListRowProps> = ({
       {/* dir="ltr" keeps the control column physically at the far left in both UI languages, even inside the RTL UI;
           the texts inside the content column set their own direction and alignment. */}
       <div dir="ltr" className="pointer-events-none flex items-start gap-1.5">
-        {/* Fixed control column, at the physical far left in both UI languages: checkbox first, reset right beside it.
-            Untranslated rows keep an empty slot there so the texts below line up with translated rows. */}
-        <div dir="ltr" className="flex items-center shrink-0">
+        {/* Control column, where it has always been: the select checkbox with the reset button stacked directly
+            under it. Untranslated rows keep an empty slot under the checkbox so the rows stay aligned. */}
+        <div dir="ltr" className="flex flex-col items-center gap-0.5 shrink-0">
           {onBulkUpdateTranslations && (
             <button
               type="button"
@@ -228,7 +228,7 @@ const StringListRowBase: React.FC<StringListRowProps> = ({
             <p
               dir="auto"
               style={{ textAlign: align }}
-              className={`text-xs text-slate-600 dark:text-slate-400 ${expanded ? 'whitespace-pre-wrap break-words' : 'line-clamp-1'}`}
+              className={`text-xs text-slate-600 dark:text-slate-400 ${expanded ? 'whitespace-pre-wrap break-words' : 'line-clamp-3'}`}
             >
               {sourceSnippet ? (
                 <bdi>{highlightText(sourceSnippet, searchQuery)}</bdi>
@@ -240,7 +240,7 @@ const StringListRowBase: React.FC<StringListRowProps> = ({
             <p
               dir="auto"
               style={{ textAlign: align }}
-              className={`text-[11px] mt-1 ${expanded ? 'whitespace-pre-wrap break-words' : 'line-clamp-1'}`}
+              className={`text-[11px] mt-1 ${expanded ? 'whitespace-pre-wrap break-words' : 'line-clamp-3'}`}
             >
               {targetSnippet ? (
                 <span className="text-emerald-700 dark:text-emerald-300 font-medium">
