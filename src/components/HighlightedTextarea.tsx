@@ -704,7 +704,10 @@ export const HighlightedTextarea = forwardRef<HTMLTextAreaElement, HighlightedTe
           style={{
             wordBreak: 'break-word',
             overflowWrap: 'break-word',
-            top: labelLane || undefined,
+            // Push the drawn text down by the reserved lane with padding, not by moving the whole overlay down:
+            // the overlay clips its own content (overflow-hidden), so an offset top cut every marker badge that
+            // lives in the lane. With padding the lane stays inside the overlay and the badges are not clipped.
+            paddingTop: labelLane || undefined,
           }}
         >
           <div className="w-full inline-block">
