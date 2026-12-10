@@ -923,10 +923,16 @@ const HeaderBase: React.FC<HeaderProps> = ({
 
             {/* Sub-menu Row: Language Options */}
             {appLangMenuOpen && (
-              <div dir="ltr" className="px-4 py-2.5 flex flex-row-reverse items-center gap-3 border-b border-slate-200/80 dark:border-[#252C3A] bg-slate-50/70 dark:bg-[#141822]/60 animate-in fade-in duration-150">
-                {/* Same in both UI languages: the tabs at the physical right, under the languages button, with the + button at
-                    the far left. Inside the strip the tabs keep the UI language's own order (Arabic rightmost in Arabic). */}
-                <div className="flex-1 min-w-0 flex justify-end">
+              <div
+                dir="ltr"
+                className={`px-4 py-2.5 flex items-center gap-3 border-b border-slate-200/80 dark:border-[#252C3A] bg-slate-50/70 dark:bg-[#141822]/60 animate-in fade-in duration-150 ${
+                  isAr ? 'flex-row' : 'flex-row-reverse'
+                }`}
+              >
+                {/* The tabs sit under the language button, so they follow it: on the right in English (the + at the far
+                    left), on the left in Arabic (the + at the far right). Inside the strip the tabs keep the UI
+                    language's own order: Arabic rightmost in the Arabic UI. */}
+                <div className={`flex-1 min-w-0 flex ${isAr ? 'justify-start' : 'justify-end'}`}>
                 <div
                   dir={isAr ? 'rtl' : 'ltr'}
                   className="max-w-full flex items-center gap-6 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
