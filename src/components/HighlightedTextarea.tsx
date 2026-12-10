@@ -92,6 +92,10 @@ export const HighlightedTextarea = forwardRef<HTMLTextAreaElement, HighlightedTe
       return new RegExp(`(?:${parts.join('|')})`, 'g');
     }, [protectPlaceholders, protectHash]);
 
+    // Characters Weblate has no glyph for (the bidi and zero-width controls) get a short label, and the label
+    // needs room of its own: a lane reserved above the text so it never lands on the characters or the letters.
+    const labelLane = /[\u00A0\u00AD\u1680\u2000-\u200F\u202A-\u202F\u205F\u3000\t]/.test(value) ? 38 : 0;
+
     const [isExpanded, setIsExpanded] = useState(false);
     const [isDragging, setIsDragging] = useState(false);
 
@@ -684,6 +688,7 @@ export const HighlightedTextarea = forwardRef<HTMLTextAreaElement, HighlightedTe
           }}
           style={{
             ...style,
+            marginTop: labelLane || undefined,
             backgroundColor: 'transparent',
           }}
           className={`relative z-10 w-full app-editor-font ${effectiveTextareaClass}`}
@@ -699,6 +704,7 @@ export const HighlightedTextarea = forwardRef<HTMLTextAreaElement, HighlightedTe
           style={{
             wordBreak: 'break-word',
             overflowWrap: 'break-word',
+            top: labelLane || undefined,
           }}
         >
           <div className="w-full inline-block">

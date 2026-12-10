@@ -119,11 +119,6 @@ export const INVISIBLE_CHAR_MARKERS: Record<string, { glyph: string; name: strin
 /** Every character the marker pass looks for: unusual spaces, the soft hyphen, tabs and the bidi / zero-width controls. */
 export const INVISIBLE_CHAR_SOURCE = '[\u00A0\u00AD\u1680\u2000-\u200F\u202A-\u202F\u205F\u3000\t]';
 
-/** Characters Weblate marks in place with its own glyph; everything else gets a short label instead. */
-function hasWeblateGlyph(ch: string): boolean {
-  return ch === '\t' || /[\u00A0\u00AD\u1680\u2000-\u200A\u202F\u205F\u3000]/.test(ch);
-}
-
 function markerFor(ch: string): { glyph: string; name: string } {
   const known = INVISIBLE_CHAR_MARKERS[ch];
   if (known) return known;
@@ -134,7 +129,7 @@ function markerFor(ch: string): { glyph: string; name: string } {
 // Adjacent markers would otherwise draw their labels on top of each other, so each marker in a run
 // takes the next of three heights above the line.
 // Below the line rather than above it: the marker boxes sit on the line itself, so a label there would touch them.
-const MARKER_LABEL_LEVELS = ['calc(100% + 1px)', 'calc(100% + 1.15em)'];
+const MARKER_LABEL_LEVELS = ['-15px', '-30px'];
 
 function renderInvisibleChar(ch: string, key: string, level = 0) {
   const { glyph, name } = markerFor(ch);
@@ -148,44 +143,30 @@ function renderInvisibleChar(ch: string, key: string, level = 0) {
     >
       {/* the real character stays in flow, invisible, so the text under the textarea never shifts */}
       <span className="opacity-0 whitespace-pre">{ch}</span>
-      {hasWeblateGlyph(ch) ? (
-        // Weblate's own treatment: the glyph sits on the character itself, inside the dotted outline.
-        <span
-          aria-hidden="true"
-          className="absolute whitespace-pre text-center"
-          style={{
-            left: '50%',
-            top: '50%',
-            transform: 'translate(-50%, -50%)',
-            fontSize: '0.66em',
-            lineHeight: 1,
-            color: '#ff8f8f',
-          }}
-        >
-          {glyph}
-        </span>
-      ) : (
-        // No glyph in Weblate for these, so a short label, lifted above the line and stepped so two markers
-        // next to each other never draw over one another.
-        <span
-          aria-hidden="true"
-          className="absolute whitespace-pre text-center"
-          style={{
-            left: '50%',
-            top: MARKER_LABEL_LEVELS[level % MARKER_LABEL_LEVELS.length],
-            transform: 'translateX(-50%)',
-            fontSize: '0.56em',
-            fontWeight: 600,
-            lineHeight: 1.1,
-            padding: '0 2px',
-            color: '#fecaca',
-            backgroundColor: 'rgba(120, 20, 20, 0.95)',
-            borderRadius: '3px',
-          }}
-        >
-          {glyph}
-        </span>
-      )}
+      {/* A filled badge in the lane reserved above the text: readable at phone size, and it never lands on the
+          characters or on a neighbouring badge because adjacent badges alternate between two lanes. */}
+      <span
+        aria-hidden="true"
+        className="absolute whitespace-pre text-center"
+        style={{
+          left: '50%',
+          top: MARKER_LABEL_LEVELS[level % MARKER_LABEL_LEVELS.length],
+          transform: 'translateX(-50%)',
+          zIndex: 2,
+          fontSize: '10px',
+          fontWeight: 700,
+          letterSpacing: '0.02em',
+          lineHeight: '13px',
+          padding: '0 4px',
+          color: '#ffffff',
+          backgroundColor: '#B91C1C',
+          border: '1px solid #fca5a5',
+          borderRadius: '4px',
+          boxShadow: '0 1px 2px rgba(0,0,0,0.45)',
+        }}
+      >
+        {glyph}
+      </span>
     </span>
   );
 }
