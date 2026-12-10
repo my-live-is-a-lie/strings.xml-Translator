@@ -1089,6 +1089,33 @@ export const TranslationEditor: React.FC<TranslationEditorProps> = ({
       .map((x) => x.b);
 
   // Insert character, symbol, or Android syntax token at cursor (line indicator) position in the active textarea
+  // Switching the writing direction must not close the keyboard or drop the caret: the buttons below never take
+  // focus, and the field that had focus gets it back with the same selection once React has re-rendered.
+  const changeDirection = (next: 'ltr' | 'rtl') => {
+    const active = document.activeElement;
+    const field =
+      active instanceof HTMLTextAreaElement || active instanceof HTMLInputElement
+        ? active
+        : textareaRef.current;
+    const start = field?.selectionStart ?? null;
+    const end = field?.selectionEnd ?? null;
+    setDirection(next);
+    if (field) {
+      const restore = () => {
+        field.focus({ preventScroll: true });
+        if (start !== null && end !== null) {
+          try {
+            field.setSelectionRange(start, end);
+          } catch {
+            // input types without selection support: focus alone is enough
+          }
+        }
+      };
+      requestAnimationFrame(restore);
+      setTimeout(restore, 60);
+    }
+  };
+
   const insertAtCursor = (
     charToInsert: string,
     targetField?: { fieldType: 'plural'; quantity: string } | { fieldType: 'array'; index: number }
@@ -2699,7 +2726,9 @@ export const TranslationEditor: React.FC<TranslationEditorProps> = ({
                   {/* LTR Button */}
                   <button
                     type="button"
-                    onClick={() => setDirection('ltr')}
+                    onMouseDown={(e) => e.preventDefault()}
+                    onPointerDown={(e) => e.preventDefault()}
+                    onClick={() => changeDirection('ltr')}
                     className={`flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold cursor-pointer transition ${
                       direction === 'ltr'
                         ? 'bg-white dark:bg-[#1C2534] text-slate-900 dark:text-white shadow-xs'
@@ -2721,7 +2750,9 @@ export const TranslationEditor: React.FC<TranslationEditorProps> = ({
                   {/* RTL Button */}
                   <button
                     type="button"
-                    onClick={() => setDirection('rtl')}
+                    onMouseDown={(e) => e.preventDefault()}
+                    onPointerDown={(e) => e.preventDefault()}
+                    onClick={() => changeDirection('rtl')}
                     className={`flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold cursor-pointer transition ${
                       direction === 'rtl'
                         ? 'bg-white dark:bg-[#1C2534] text-slate-900 dark:text-white shadow-xs'
