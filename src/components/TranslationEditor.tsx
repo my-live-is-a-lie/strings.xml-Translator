@@ -2146,7 +2146,11 @@ export const TranslationEditor: React.FC<TranslationEditorProps> = ({
       data-editor-scroll
       onInputCapture={(e) => {
         const target = e.target as HTMLElement | null;
-        if (target && target.tagName === 'TEXTAREA' && pressedCharLabel) setPressedCharLabel(null);
+        // Deferred: a state update during the input event would re-render the field with the value from before the
+        // edit and swallow the keystroke (backspace would put the character back).
+        if (target && target.tagName === 'TEXTAREA' && pressedCharLabel) {
+          window.setTimeout(() => setPressedCharLabel(null), 0);
+        }
       }}
       onFocusCapture={(e) => {
         const target = e.target as HTMLElement | null;
