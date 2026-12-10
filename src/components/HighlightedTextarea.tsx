@@ -4,6 +4,7 @@ import React, {
   useImperativeHandle,
   forwardRef,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useState,
   useCallback,
@@ -94,7 +95,11 @@ export const HighlightedTextarea = forwardRef<HTMLTextAreaElement, HighlightedTe
 
     // Characters Weblate has no glyph for (the bidi and zero-width controls) get a short label, and the label
     // needs room of its own: a lane reserved above the text so it never lands on the characters or the letters.
-    const labelLane = /[\u00A0\u00AD\u1680\u2000-\u200F\u202A-\u202F\u205F\u3000\t]/.test(value) ? 38 : 0;
+    const hasInvisibleMarkers = /[\u00A0\u00AD\u1680\u2000-\u200F\u202A-\u202F\u205F\u3000\t]/.test(value);
+    // Markers that sit close together need more than the two base lanes, so the lane depth follows what the
+    // measured badges actually need (see the layout effect below).
+    const [extraLanes, setExtraLanes] = useState(0);
+    const labelLane = hasInvisibleMarkers ? 38 + 18 * extraLanes : 0;
 
     const [isExpanded, setIsExpanded] = useState(false);
     const [isDragging, setIsDragging] = useState(false);
@@ -113,6 +118,36 @@ export const HighlightedTextarea = forwardRef<HTMLTextAreaElement, HighlightedTe
     }, [isExpanded]);
 
     useImperativeHandle(ref, () => textareaRef.current as HTMLTextAreaElement);
+
+    // Stack the marker badges so two never touch: walk them left to right and give each the lowest lane whose
+    // last badge ends before this one starts. Measured rather than derived from the marker order, because badge
+    // widths ("ZWNJ" is four glyphs) have nothing to do with the width of the character they sit over.
+    useLayoutEffect(() => {
+      const root = backdropRef.current;
+      if (!root) return;
+      const badges = Array.from(root.querySelectorAll<HTMLElement>('[data-marker-badge]'));
+      if (!badges.length) {
+        if (extraLanes !== 0) setExtraLanes(0);
+        return;
+      }
+      const items = badges
+        .map((el) => {
+          const r = el.getBoundingClientRect();
+          return { el, left: r.left, right: r.right };
+        })
+        .sort((a, b) => a.left - b.left);
+      const laneRight: number[] = [];
+      let deepestLane = 0;
+      for (const item of items) {
+        let lane = 0;
+        while (laneRight[lane] !== undefined && item.left < laneRight[lane] + 3) lane++;
+        laneRight[lane] = item.right;
+        if (lane > deepestLane) deepestLane = lane;
+        item.el.style.top = `${-15 - 18 * lane}px`;
+      }
+      const needed = Math.max(0, deepestLane - 1);
+      if (needed !== extraLanes) setExtraLanes(needed);
+    }, [value, dir, extraLanes]);
 
     // Reset when resetKey (e.g. string item ID) changes
     useEffect(() => {

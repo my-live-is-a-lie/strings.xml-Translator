@@ -129,7 +129,7 @@ function markerFor(ch: string): { glyph: string; name: string } {
 // Adjacent markers would otherwise draw their labels on top of each other, so each marker in a run
 // takes the next of three heights above the line.
 // Below the line rather than above it: the marker boxes sit on the line itself, so a label there would touch them.
-const MARKER_LABEL_LEVELS = ['-15px', '-30px'];
+const MARKER_LABEL_LEVELS = ['-15px', '-33px'];
 
 function renderInvisibleChar(ch: string, key: string, level = 0) {
   const { glyph, name } = markerFor(ch);
@@ -147,6 +147,7 @@ function renderInvisibleChar(ch: string, key: string, level = 0) {
           characters or on a neighbouring badge because adjacent badges alternate between two lanes. */}
       <span
         aria-hidden="true"
+        data-marker-badge={level}
         className="absolute whitespace-pre text-center"
         style={{
           left: '50%',
