@@ -155,10 +155,13 @@ const StringListRowBase: React.FC<StringListRowProps> = ({
             fixed controls. Each text keeps its own direction and alignment inside this column. */}
         <div className="flex-1 min-w-0 flex flex-col gap-1">
           {/* Key line: always laid out left to right so the key itself reads correctly in both UI languages */}
-          <div dir="ltr" className="flex items-start justify-between gap-2">
-            <span className="flex items-center gap-1 min-w-0">
+          {/* In Arabic the header mirrors: the key sits at the right, its text right-aligned with the source and the
+              translation, and the badges take the opposite (left) end. The key itself always renders left to right. */}
+          <div dir="ltr" className={`flex items-start justify-between gap-2 ${isAr ? 'flex-row-reverse' : ''}`}>
+            <span className={`flex items-center gap-1 min-w-0 ${isAr ? 'flex-row-reverse' : ''}`}>
               <span
                 dir="ltr"
+                style={{ textAlign: align }}
                 className={`font-mono text-xs break-words ${
                   isSelected
                     ? 'font-semibold text-[#0B57D0] dark:text-[#A8C7FA]'
@@ -170,8 +173,8 @@ const StringListRowBase: React.FC<StringListRowProps> = ({
               <SourceChangeBadge item={item} isAr={isAr} />
             </span>
 
-            {/* Type indicator on its own line above the QA and source badges, pinned at the inline-end edge */}
-            <div className="flex flex-col items-end gap-0.5 shrink-0">
+            {/* Type indicator on its own line above the QA and source badges, pinned at the far end of the header */}
+            <div className={`flex flex-col gap-0.5 shrink-0 ${isAr ? 'items-start' : 'items-end'}`}>
               {item.type !== 'string' && (
                 <span className="text-[10px] font-mono text-slate-600 dark:text-slate-400">
                   {isAr ? (item.type === 'plural' ? 'جمع' : 'مصفوفة') : item.type}
