@@ -923,9 +923,11 @@ const HeaderBase: React.FC<HeaderProps> = ({
 
             {/* Sub-menu Row: Language Options */}
             {appLangMenuOpen && (
-              <div className="px-4 py-2.5 flex items-center gap-3 border-b border-slate-200/80 dark:border-[#252C3A] bg-slate-50/70 dark:bg-[#141822]/60 animate-in fade-in duration-150">
+              <div dir="ltr" className="px-4 py-2.5 flex flex-row-reverse items-center gap-3 border-b border-slate-200/80 dark:border-[#252C3A] bg-slate-50/70 dark:bg-[#141822]/60 animate-in fade-in duration-150">
+                {/* Same in both UI languages: the tabs at the right, under the languages button; the + button at the far left */}
+                <div className="flex-1 min-w-0 flex justify-end">
                 <div
-                  className="flex-1 min-w-0 flex items-center gap-6 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+                  className="max-w-full flex items-center gap-6 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
                   onPointerDown={(e) => {
                     if (e.pointerType === 'mouse') langDrag.current = { x: e.clientX, left: e.currentTarget.scrollLeft };
                   }}
@@ -957,6 +959,7 @@ const HeaderBase: React.FC<HeaderProps> = ({
                     </button>
                   );
                 })}
+                </div>
                 </div>
                 {addLangButton}
               </div>

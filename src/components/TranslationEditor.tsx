@@ -210,7 +210,7 @@ interface TranslationEditorProps {
   onResetItemHistory?: (id: string) => void;
   sourceLang?: string;
   onSourceLangChange?: (code: string) => void;
-  getUpcomingSources?: () => string[];
+  getUpcoming?: () => { sources: string[]; names: string[] };
 }
 
 export const TranslationEditor: React.FC<TranslationEditorProps> = ({
@@ -238,7 +238,7 @@ export const TranslationEditor: React.FC<TranslationEditorProps> = ({
   onResetItemHistory,
   sourceLang,
   onSourceLangChange,
-  getUpcomingSources,
+  getUpcoming,
 }) => {
   const { t, tb } = useT();
   const isAr = appLang === 'ar';
@@ -1743,7 +1743,7 @@ export const TranslationEditor: React.FC<TranslationEditorProps> = ({
     normalizedPluralItems,
     autoTranslate,
     updateDraftItem,
-    getUpcomingSources,
+    getUpcoming,
   });
 
   const liveSaveGuard = saveGuard?.hard ? (liveBreakIssues.length > 0 ? { ...saveGuard, remaining: liveBreakIssues } : null) : saveGuard;

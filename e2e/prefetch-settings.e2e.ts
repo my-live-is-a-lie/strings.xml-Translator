@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { openAppWithProvider, openDrawer, trackErrors } from './helpers';
 
-test('batch translation settings: default on, 10, dropdown lists 5..25, survives reload', async ({ page }) => {
+test('batch translation settings: default off, 10, dropdown lists 5..25, survives reload', async ({ page }) => {
   const errors = trackErrors(page);
   await openAppWithProvider(page);
   await openDrawer(page);
@@ -9,6 +9,9 @@ test('batch translation settings: default on, 10, dropdown lists 5..25, survives
 
   const toggle = page.locator('#prefetch-toggle');
   const value = page.locator('#prefetch-count');
+  await expect(toggle).toHaveAttribute('aria-checked', 'false');
+  await expect(value).toBeDisabled();
+  await toggle.click();
   await expect(toggle).toHaveAttribute('aria-checked', 'true');
   await expect(value).toHaveValue('10');
 
@@ -38,6 +41,10 @@ test('batch translation settings: default on, 10, dropdown lists 5..25, survives
 
 test('batch translation hint: only when switched on, gone after 15 s, not on reopening', async ({ page }) => {
   await page.clock.install();
+  // The switch starts off; this test starts from on, without overriding a choice made later
+  await page.addInitScript(() => {
+    if (localStorage.getItem('app_prefetch_enabled_v1') === null) localStorage.setItem('app_prefetch_enabled_v1', '1');
+  });
   await openAppWithProvider(page);
   await openDrawer(page);
   await page.click('#drawer-usage-icon-btn');

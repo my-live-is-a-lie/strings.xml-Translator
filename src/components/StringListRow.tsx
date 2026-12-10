@@ -109,7 +109,8 @@ const StringListRowBase: React.FC<StringListRowProps> = ({
       />
       <div className="pointer-events-none flex flex-col gap-1">
           {/* Header: Checkbox, Status, Key & Type */}
-          <div className="flex items-center justify-between gap-2">
+          {/* Always laid out left to right, in both UI languages: checkbox at the far left, reset right after it */}
+          <div dir="ltr" className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
               {onBulkUpdateTranslations && (
                 <button
@@ -130,6 +131,24 @@ const StringListRowBase: React.FC<StringListRowProps> = ({
                     <Square className="w-3.5 h-3.5" />
                   )}
                 </button>
+              )}
+              {onResetItemHistory && (
+                item.status !== 'untranslated' ? (
+                  <button
+                    type="button"
+                    aria-label={t('reset_translation_of', item.name)}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onResetItemHistory(item.id);
+                    }}
+                    className="pointer-events-auto relative z-10 p-0.5 -ms-1.5 rounded text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-500/10 transition shrink-0 cursor-pointer"
+                    title={t('reset_individual_translation_history')}
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+                  </button>
+                ) : (
+                  <span aria-hidden="true" className="w-[22px] -ms-1.5 shrink-0" />
+                )
               )}
               <span
                 dir="ltr"
@@ -199,22 +218,6 @@ const StringListRowBase: React.FC<StringListRowProps> = ({
                   </span>
                   )}
 
-                  {onResetItemHistory && (
-                    <button
-                      type="button"
-                      aria-label={t('reset_translation_of', item.name)}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onResetItemHistory(item.id);
-                      }}
-                      className="pointer-events-auto relative z-10 p-1 rounded-md text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-500/10 transition cursor-pointer"
-                      title={
-                        t('reset_individual_translation_history')
-                      }
-                    >
-                      <RotateCcw className="w-3 h-3" aria-hidden="true" />
-                    </button>
-                  )}
                 </>
               )}
               </div>

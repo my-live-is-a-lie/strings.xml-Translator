@@ -25,6 +25,7 @@ import { ProviderListItem } from './providers/ProviderListItem';
 import { DeleteProviderDialog } from './providers/DeleteProviderDialog';
 import { useT, tg } from '../i18n/i18n';
 import { PREFETCH_HINT_MS, PREFETCH_MAX, PREFETCH_MIN, setPrefetchCount, setPrefetchEnabled, usePrefetchCount, usePrefetchEnabled } from '../utils/translation/prefetchSettings';
+import { STRING_KEY_HINT_MS, providerAcceptsStringKey, setStringKeyEnabled, useStringKeyEnabled } from '../utils/translation/stringKeySettings';
 import { openUsagePanel, setShowUsageLine, useShowUsageLine } from '../utils/translation/usageMeter';
 import { getProviderRuntimeErrorsSnapshot, subscribeModelLists } from '../utils/translation/providerModels';
 
@@ -60,6 +61,14 @@ export const ProvidersPanel: React.FC<ProvidersPanelProps> = ({ isAr, onChanged,
     return () => clearTimeout(timer);
   }, [prefetchHintOn]);
   const prefetchCount = usePrefetchCount();
+  // The "send the string key" switch: same short explanation, same 15 seconds, only when it is turned on
+  const stringKeyEnabled = useStringKeyEnabled();
+  const [stringKeyHintOn, setStringKeyHintOn] = useState(false);
+  useEffect(() => {
+    if (!stringKeyHintOn) return;
+    const timer = setTimeout(() => setStringKeyHintOn(false), STRING_KEY_HINT_MS);
+    return () => clearTimeout(timer);
+  }, [stringKeyHintOn]);
   const [providersList, setProvidersList] = useState<TranslationProviderConfig[]>(() =>
     getAllTranslationProviders()
   );
@@ -132,6 +141,7 @@ export const ProvidersPanel: React.FC<ProvidersPanelProps> = ({ isAr, onChanged,
               onClick={() => {
                 setUsagePanelOpen((prev) => !prev);
                 setPrefetchHintOn(false);
+                setStringKeyHintOn(false);
                 setProvidersPanelOpen(false);
               }}
               className={`w-11 h-11 shrink-0 flex items-center justify-center rounded-xl border transition cursor-pointer ${
@@ -150,6 +160,7 @@ export const ProvidersPanel: React.FC<ProvidersPanelProps> = ({ isAr, onChanged,
                 setProvidersPanelOpen((prev) => !prev);
                 setUsagePanelOpen(false);
                 setPrefetchHintOn(false);
+                setStringKeyHintOn(false);
               }}
               className="flex-1 min-w-0 flex items-center justify-between gap-2 py-3 text-sm font-medium transition cursor-pointer text-start"
             >
@@ -244,6 +255,39 @@ export const ProvidersPanel: React.FC<ProvidersPanelProps> = ({ isAr, onChanged,
                   <ChevronDown aria-hidden="true" className="pointer-events-none absolute end-2 top-1/2 -translate-y-1/2 size-3.5" />
                 </span>
               </div>
+              {providerAcceptsStringKey(activeProviderObj?.type) && (
+                <>
+                  <button
+                    id="string-key-toggle"
+                    type="button"
+                    role="switch"
+                    aria-checked={stringKeyEnabled}
+                    onClick={() => {
+                      setStringKeyEnabled(!stringKeyEnabled);
+                      setStringKeyHintOn(!stringKeyEnabled);
+                    }}
+                    className="flex items-center justify-between gap-3 cursor-pointer select-none text-start"
+                  >
+                    <span data-i18n className="text-sm leading-5 text-slate-800 dark:text-slate-100">{t('string_key_toggle')}</span>
+                    <span
+                      className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full p-0.5 transition-colors duration-200 ${
+                        stringKeyEnabled ? 'bg-[#1EB996]' : 'bg-slate-300 dark:bg-[#343E52]'
+                      }`}
+                    >
+                      <span
+                        className={`inline-block h-5 w-5 rounded-full bg-white shadow-sm transition-transform duration-200 ${
+                          stringKeyEnabled ? 'translate-x-5 rtl:-translate-x-5' : 'translate-x-0'
+                        }`}
+                      />
+                    </span>
+                  </button>
+                  {stringKeyEnabled && stringKeyHintOn && usagePanelOpen && (
+                    <p id="string-key-hint" role="status" data-i18n className="text-[11px] leading-4 text-slate-500 dark:text-slate-400">
+                      {t('string_key_hint')}
+                    </p>
+                  )}
+                </>
+              )}
               <button
                 type="button"
                 onClick={openUsagePanel}

@@ -47,13 +47,15 @@ beforeEach(() => {
   setActiveSourceLang('en');
   for (const p of getCustomProviders()) removeCustomProvider(p.id);
   resetSuggestPrefetch();
+  setPrefetchEnabled(true); // off by default: the batch tests turn it on
   addCustomProvider({ name: 'Gemini', type: 'gemini', apiKey: 'k-test' });
 });
 afterEach(() => vi.unstubAllGlobals());
 
 describe('prefetch settings', () => {
-  it('defaults to on, 10 strings', () => {
-    expect(getPrefetchEnabled()).toBe(true);
+  it('defaults to off, 10 strings', () => {
+    localStorage.clear();
+    expect(getPrefetchEnabled()).toBe(false);
     expect(getPrefetchCount()).toBe(PREFETCH_DEFAULT);
     expect(PREFETCH_DEFAULT).toBe(10);
   });
@@ -64,6 +66,12 @@ describe('prefetch settings', () => {
     expect(clampPrefetchCount(NaN)).toBe(PREFETCH_DEFAULT);
     localStorage.setItem('app_prefetch_count_v1', 'abc');
     expect(getPrefetchCount()).toBe(PREFETCH_DEFAULT);
+  });
+  it('keeps an explicit choice', () => {
+    setPrefetchEnabled(true);
+    expect(getPrefetchEnabled()).toBe(true);
+    setPrefetchEnabled(false);
+    expect(getPrefetchEnabled()).toBe(false);
   });
   it('persists', () => {
     setPrefetchEnabled(false);

@@ -331,11 +331,15 @@ export function parseLaraInstructions(raw?: string): string[] {
 }
 
 /** Builds the Lara options (reasoning, instructions, noTrace, style) from a saved provider. */
-export function laraExtrasFor(p: TranslationProviderConfig) {
+/** The one instruction line that carries a string's resource name to Lara (context only). */
+export const laraStringKeyInstruction = (key: string) => `String key (context only, do not translate it): ${key}`;
+
+export function laraExtrasFor(p: TranslationProviderConfig, stringKey?: string) {
   if (p.type !== 'lara') return undefined;
   const instructions = parseLaraInstructions(p.laraInstructions).filter(
     (l) => l.split(/\s+/).length <= LARA_INSTRUCTION_MAX_WORDS
   );
+  if (stringKey) instructions.push(laraStringKeyInstruction(stringKey));
   const style = ['faithful', 'fluid', 'creative'].includes(p.laraStyle || '')
     ? (p.laraStyle as 'faithful' | 'fluid' | 'creative')
     : undefined;
