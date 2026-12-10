@@ -24,8 +24,10 @@ import {
 
 type MenuState = { target: FontTarget; kind: 'family' | 'style' | 'spacing' } | null;
 
-const menuClass =
-  'absolute top-full mt-1 start-0 z-40 min-w-[8.5rem] max-w-[14rem] max-h-56 overflow-y-auto rounded-xl border border-slate-200 dark:border-[#2A3446] bg-white dark:bg-[#161922] shadow-lg py-1 flex flex-col no-scrollbar';
+// The menus stay inside the panel: each one opens towards the panel interior from the edge its
+// trigger sits on, so a selector parked at the panel edge never pushes its list past the border.
+const menuBase =
+  'absolute top-full mt-1 z-40 min-w-[8.5rem] max-h-56 overflow-y-auto rounded-xl border border-slate-200 dark:border-[#2A3446] bg-white dark:bg-[#161922] shadow-lg py-1 flex flex-col no-scrollbar';
 const spacingMenuClass =
   'absolute top-full mt-1 end-0 z-40 min-w-[8.5rem] max-w-[14rem] max-h-56 overflow-y-auto rounded-xl border border-slate-200 dark:border-[#2A3446] bg-white dark:bg-[#161922] shadow-lg py-1 flex flex-col no-scrollbar';
 const chipClass = 'flex items-center gap-1.5 max-w-full min-w-0 text-base text-slate-900 dark:text-white cursor-pointer select-none';
@@ -115,7 +117,7 @@ export default function FontPanel({ targetLang, uiLang, sourceLang }: { targetLa
             )}
           </button>
           {open === 'style' && (
-            <div data-font-menu role="listbox" className={menuClass}>
+            <div data-font-menu role="listbox" className={`${menuBase} max-w-[10rem] start-0`}>
               {family.variants.map((v) => (
                 <button
                   key={v.key}
@@ -154,7 +156,11 @@ export default function FontPanel({ targetLang, uiLang, sourceLang }: { targetLa
             <ChevronDown className={`w-4 h-4 shrink-0 text-slate-400 transition-transform ${open === 'family' ? 'rotate-180' : ''}`} />
           </button>
           {open === 'family' && (
-            <div data-font-menu role="listbox" className={menuClass}>
+            <div
+              data-font-menu
+              role="listbox"
+              className={`${menuBase} max-w-[14rem] ${target === 'app' ? 'end-0' : 'start-0'}`}
+            >
               {families.map((f) => (
                 <button
                   key={f.id}
