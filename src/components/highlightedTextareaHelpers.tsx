@@ -133,7 +133,8 @@ function markerFor(ch: string): { glyph: string; name: string } {
 
 // Adjacent markers would otherwise draw their labels on top of each other, so each marker in a run
 // takes the next of three heights above the line.
-const MARKER_LABEL_LEVELS = ['-0.62em', '-1.18em', '-1.74em'];
+// Below the line rather than above it: the marker boxes sit on the line itself, so a label there would touch them.
+const MARKER_LABEL_LEVELS = ['calc(100% + 1px)', 'calc(100% + 1.15em)'];
 
 function renderInvisibleChar(ch: string, key: string, level = 0) {
   const { glyph, name } = markerFor(ch);
