@@ -81,8 +81,8 @@ export default function FontPanel({ targetLang, uiLang, sourceLang }: { targetLa
     return (
       <div className="flex items-center gap-5 min-w-0">
         {/* Every side in this row follows the writing direction, so the two UIs stay exact mirrors: the add button
-            holds the inline start (physical right in Arabic, physical left in English) and the two selectors keep
-            their order at the inline end. */}
+            holds the inline start (physical right in Arabic, physical left in English) and the selectors take the
+            inline end, weight first and family second, which reads reversed in Arabic. */}
         {target === 'app' && (
           <button
             type="button"
@@ -97,7 +97,47 @@ export default function FontPanel({ targetLang, uiLang, sourceLang }: { targetLa
             +
           </button>
         )}
-        <div className={`relative min-w-0 max-w-[45%] ${target === 'app' ? 'ms-auto' : ''}`}>
+        <div className={`relative min-w-0 max-w-[40%] ${target === 'app' ? 'ms-auto' : ''}`}>
+          <button
+            type="button"
+            data-font-chip
+            disabled={!multiStyle}
+            onClick={() => toggle('style')}
+            className={`${chipClass} disabled:cursor-default`}
+            style={previewStyle}
+            aria-haspopup="listbox"
+            aria-expanded={open === 'style'}
+            aria-label={tb('font_pick_style')}
+          >
+            <span className="truncate">{variant.label}</span>
+            {multiStyle && (
+              <ChevronDown className={`w-4 h-4 shrink-0 text-slate-400 transition-transform ${open === 'style' ? 'rotate-180' : ''}`} />
+            )}
+          </button>
+          {open === 'style' && (
+            <div data-font-menu role="listbox" className={menuClass}>
+              {family.variants.map((v) => (
+                <button
+                  key={v.key}
+                  type="button"
+                  role="option"
+                  aria-selected={v.key === variant.key}
+                  onClick={() => {
+                    setFontChoice(target, { f: family.id, v: v.key });
+                    setMenu(null);
+                  }}
+                  className={`${menuItemClass} ${
+                    v.key === variant.key ? 'text-[var(--accent-primary)]' : 'text-slate-800 dark:text-slate-100'
+                  }`}
+                  style={{ fontFamily: family.css, fontWeight: v.weight, fontStyle: v.italic ? 'italic' : 'normal' }}
+                >
+                  {v.label}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+        <div className="relative min-w-0 max-w-[45%]">
           <button
             type="button"
             data-font-chip
@@ -138,46 +178,6 @@ export default function FontPanel({ targetLang, uiLang, sourceLang }: { targetLa
           )}
         </div>
 
-        <div className="relative min-w-0 max-w-[40%]">
-          <button
-            type="button"
-            data-font-chip
-            disabled={!multiStyle}
-            onClick={() => toggle('style')}
-            className={`${chipClass} disabled:cursor-default`}
-            style={previewStyle}
-            aria-haspopup="listbox"
-            aria-expanded={open === 'style'}
-            aria-label={tb('font_pick_style')}
-          >
-            <span className="truncate">{variant.label}</span>
-            {multiStyle && (
-              <ChevronDown className={`w-4 h-4 shrink-0 text-slate-400 transition-transform ${open === 'style' ? 'rotate-180' : ''}`} />
-            )}
-          </button>
-          {open === 'style' && (
-            <div data-font-menu role="listbox" className={menuClass}>
-              {family.variants.map((v) => (
-                <button
-                  key={v.key}
-                  type="button"
-                  role="option"
-                  aria-selected={v.key === variant.key}
-                  onClick={() => {
-                    setFontChoice(target, { f: family.id, v: v.key });
-                    setMenu(null);
-                  }}
-                  className={`${menuItemClass} ${
-                    v.key === variant.key ? 'text-[var(--accent-primary)]' : 'text-slate-800 dark:text-slate-100'
-                  }`}
-                  style={{ fontFamily: family.css, fontWeight: v.weight, fontStyle: v.italic ? 'italic' : 'normal' }}
-                >
-                  {v.label}
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
 
       </div>
     );
