@@ -1136,6 +1136,17 @@ html.dark .tv-bg { box-shadow: none; }
   cursor: pointer;
   touch-action: none;
 }
+/* In an RTL panel the thumb moves right to left, so the filled part must grow from the right edge to the thumb. */
+[dir='rtl'] .fx-slider {
+  background: linear-gradient(
+    to left,
+    var(--accent-primary) 0%,
+    var(--accent-primary) var(--p, 50%),
+    var(--slider-track, #d7dce3) var(--p, 50%),
+    var(--slider-track, #d7dce3) 100%
+  );
+}
+
 .fx-slider::-webkit-slider-runnable-track {
   -webkit-appearance: none;
   appearance: none;

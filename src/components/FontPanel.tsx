@@ -80,7 +80,9 @@ export default function FontPanel({ targetLang, uiLang, sourceLang }: { targetLa
 
     return (
       <div className="flex items-center gap-5 min-w-0">
-        <div className="relative min-w-0 max-w-[45%]">
+        {/* With the add button pinned to the physical right in the RTL UI, the two selectors keep their order but
+            group at the physical left edge (English keeps them at the start, next to the button). */}
+        <div className={`relative min-w-0 max-w-[45%] ${isUiRtl && target === 'app' ? 'ms-auto' : ''}`}>
           <button
             type="button"
             data-font-chip
