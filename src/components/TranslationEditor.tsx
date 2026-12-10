@@ -2042,7 +2042,7 @@ export const TranslationEditor: React.FC<TranslationEditorProps> = ({
                   { label: '...', value: '…', title: t('horizontal_ellipsis') },
                   { label: 'NBS', value: '\u00A0', title: t('non_breaking_space_u_00a0') },
                   { label: '↵', value: '\\n', title: t('newline_n') },
-                  { label: '⇄', value: '\\t', title: t('tabulation_t') },
+                  { label: '⇄', value: '\t', title: t('tabulation_t') },
                 ]).map((btn) => (
                   <button
                     key={btn.label}
