@@ -80,9 +80,24 @@ export default function FontPanel({ targetLang, uiLang, sourceLang }: { targetLa
 
     return (
       <div className="flex items-center gap-5 min-w-0">
-        {/* With the add button pinned to the physical right in the RTL UI, the two selectors keep their order but
-            group at the physical left edge (English keeps them at the start, next to the button). */}
-        <div className={`relative min-w-0 max-w-[45%] ${isUiRtl && target === 'app' ? 'ms-auto' : ''}`}>
+        {/* Every side in this row follows the writing direction, so the two UIs stay exact mirrors: the add button
+            holds the inline start (physical right in Arabic, physical left in English) and the two selectors keep
+            their order at the inline end. */}
+        {target === 'app' && (
+          <button
+            type="button"
+            onClick={() => {
+              setMenu(null);
+              setAddOpen(true);
+            }}
+            title={tb('font_add')}
+            aria-label={tb('font_add')}
+            className="w-7 h-7 rounded-full shrink-0 flex items-center justify-center text-lg leading-none text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white bg-slate-200/70 dark:bg-[#252F42] cursor-pointer"
+          >
+            +
+          </button>
+        )}
+        <div className={`relative min-w-0 max-w-[45%] ${target === 'app' ? 'ms-auto' : ''}`}>
           <button
             type="button"
             data-font-chip
@@ -164,24 +179,6 @@ export default function FontPanel({ targetLang, uiLang, sourceLang }: { targetLa
           )}
         </div>
 
-        {target === 'app' && (
-          <button
-            type="button"
-            onClick={() => {
-              setMenu(null);
-              setAddOpen(true);
-            }}
-            title={tb('font_add')}
-            aria-label={tb('font_add')}
-            // The add button sits at the physical right end in both UI languages: at the end of an LTR row in
-            // English, and first (so rightmost) in the RTL row in Arabic.
-            className={`${
-              isUiRtl ? 'order-first' : 'ms-auto'
-            } w-7 h-7 rounded-full shrink-0 flex items-center justify-center text-lg leading-none text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white bg-slate-200/70 dark:bg-[#252F42] cursor-pointer`}
-          >
-            +
-          </button>
-        )}
       </div>
     );
   };
@@ -294,6 +291,9 @@ export default function FontPanel({ targetLang, uiLang, sourceLang }: { targetLa
       </div>
       {effect.kind !== 'none' && (
         <div className="fx-row flex items-center gap-3">
+          <span className="fx-value text-sm font-medium text-slate-700 dark:text-slate-200 tabular-nums shrink-0 w-12 text-start whitespace-nowrap">
+            {effect.thickness} px
+          </span>
           <input
             type="range"
             className="fx-slider flex-1 min-w-0"
@@ -305,9 +305,6 @@ export default function FontPanel({ targetLang, uiLang, sourceLang }: { targetLa
             style={{ '--p': `${effectPct}%` } as CSSProperties}
             aria-label={tb('font_effect_thickness')}
           />
-          <span className="fx-value text-sm font-medium text-slate-700 dark:text-slate-200 tabular-nums shrink-0 w-12 text-end whitespace-nowrap">
-            {effect.thickness} px
-          </span>
         </div>
       )}
 

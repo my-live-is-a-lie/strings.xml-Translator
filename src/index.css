@@ -1147,15 +1147,8 @@ html.dark .tv-bg { box-shadow: none; }
   );
 }
 
-/* The px readout sits physically to the right of the track in both UIs: the RTL row is
-   mirrored back so the track takes the left side and the value keeps the right side. */
-[dir='rtl'] .fx-row {
-  flex-direction: row-reverse;
-}
-/* The readout keeps its value-then-unit order for an Arabic reader and hugs the panel edge it now sits on. */
-[dir='rtl'] .fx-value {
-  text-align: right;
-}
+/* The px readout holds the inline start of the row in both UIs (physical right in Arabic,
+   physical left in English), so the two panels stay exact mirrors of each other. */
 
 .fx-slider::-webkit-slider-runnable-track {
   -webkit-appearance: none;
