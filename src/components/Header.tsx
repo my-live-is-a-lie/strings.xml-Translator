@@ -976,7 +976,7 @@ const HeaderBase: React.FC<HeaderProps> = ({
             {/* Sub-menu Row: Theme Options (نهار / ليل / ثقب أسود) matching mockup */}
             {themeSubmenuOpen && (
               <div className="px-4 py-2.5 flex items-center gap-6 border-b border-slate-200/80 dark:border-[#252C3A] bg-slate-50/70 dark:bg-[#141822]/60 animate-in fade-in duration-150">
-                {THEME_OPTIONS.map((theme) => {
+                {[...THEME_OPTIONS].reverse().map((theme) => {
                   const isSelected = appTheme === theme.id;
                   return (
                     <button
@@ -1005,7 +1005,7 @@ const HeaderBase: React.FC<HeaderProps> = ({
                 ref={paletteRowRef}
                 className="px-4 py-2.5 flex items-start justify-between sm:justify-start sm:gap-4 border-b border-slate-200/80 dark:border-[#252C3A] bg-slate-50/70 dark:bg-[#141822]/60 animate-in fade-in duration-150"
               >
-                {ACCENT_COLORS.map((c) => {
+                {[...ACCENT_COLORS].reverse().map((c) => {
                   const isSelected = accentColor === c.id;
                   const variants = ACCENT_VARIANTS[c.id];
                   const variantIndex = accentVariantIndexes[c.id] ?? 0;
