@@ -129,7 +129,7 @@ function markerFor(ch: string): { glyph: string; name: string } {
 // Adjacent markers would otherwise draw their labels on top of each other, so each marker in a run
 // takes the next of three heights above the line.
 // Below the line rather than above it: the marker boxes sit on the line itself, so a label there would touch them.
-const MARKER_LABEL_LEVELS = ['-15px', '-33px'];
+const MARKER_LABEL_LEVELS = [4, 22];
 
 function renderInvisibleChar(ch: string, key: string, level = 0) {
   const { glyph, name } = markerFor(ch);
@@ -143,15 +143,17 @@ function renderInvisibleChar(ch: string, key: string, level = 0) {
     >
       {/* the real character stays in flow, invisible, so the text under the textarea never shifts */}
       <span className="opacity-0 whitespace-pre">{ch}</span>
-      {/* A filled badge in the lane reserved above the text: readable at phone size, and it never lands on the
-          characters or on a neighbouring badge because adjacent badges alternate between two lanes. */}
+      {/* An outlined label in the lane reserved above the text: readable at phone size, and it never lands on the
+          characters or on a neighbouring label because the lanes are assigned by measured position. */}
       <span
         aria-hidden="true"
         data-marker-badge={level}
-        className="absolute whitespace-pre text-center"
+        className="absolute whitespace-pre text-center text-slate-900 dark:text-white"
         style={{
           left: '50%',
-          top: MARKER_LABEL_LEVELS[level % MARKER_LABEL_LEVELS.length],
+          // Measured from the top of the line box, not from a guessed pixel offset: the label sits entirely above
+          // the line it belongs to, so it can never touch a glyph whatever the font size or line height.
+          bottom: `calc(100% + ${MARKER_LABEL_LEVELS[level % MARKER_LABEL_LEVELS.length]}px)`,
           transform: 'translateX(-50%)',
           zIndex: 2,
           fontSize: '11px',
@@ -159,14 +161,10 @@ function renderInvisibleChar(ch: string, key: string, level = 0) {
           letterSpacing: '0.02em',
           lineHeight: '15px',
           padding: '0 5px',
-          color: '#ffffff',
-          // White on a dark red fill reads at phone size in both themes; the shadow thickens the stroke so the
-          // glyph does not read as a hairline.
-          textShadow: '0 0 0.6px #ffffff, 0 0 0.6px #ffffff',
-          backgroundColor: '#991B1B',
-          border: '1.5px solid #ffffff',
+          // No fill: the page shows through and the badge is only a red frame around the label, so the label
+          // colour has to come from the theme (dark ink on the light page, light ink on the dark page).
+          border: '1.5px solid #DC2626',
           borderRadius: '5px',
-          boxShadow: '0 1px 3px rgba(0,0,0,0.6)',
         }}
       >
         {glyph}

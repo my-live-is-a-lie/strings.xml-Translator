@@ -99,7 +99,7 @@ export const HighlightedTextarea = forwardRef<HTMLTextAreaElement, HighlightedTe
     // Markers that sit close together need more than the two base lanes, so the lane depth follows what the
     // measured badges actually need (see the layout effect below).
     const [extraLanes, setExtraLanes] = useState(0);
-    const labelLane = hasInvisibleMarkers ? 38 + 18 * extraLanes : 0;
+    const labelLane = hasInvisibleMarkers ? 40 + 18 * extraLanes : 0;
 
     const [isExpanded, setIsExpanded] = useState(false);
     const [isDragging, setIsDragging] = useState(false);
@@ -143,7 +143,7 @@ export const HighlightedTextarea = forwardRef<HTMLTextAreaElement, HighlightedTe
         while (laneRight[lane] !== undefined && item.left < laneRight[lane] + 3) lane++;
         laneRight[lane] = item.right;
         if (lane > deepestLane) deepestLane = lane;
-        item.el.style.top = `${-15 - 18 * lane}px`;
+        item.el.style.bottom = `${4 + 18 * lane}px`;
       }
       const needed = Math.max(0, deepestLane - 1);
       if (needed !== extraLanes) setExtraLanes(needed);
