@@ -24,8 +24,10 @@ import {
 
 type MenuState = { target: FontTarget; kind: 'family' | 'style' | 'spacing' } | null;
 
-const menuClass =
-  'absolute top-full mt-1 start-0 z-40 min-w-[8.5rem] max-w-[14rem] max-h-56 overflow-y-auto rounded-xl border border-slate-200 dark:border-[#2A3446] bg-white dark:bg-[#161922] shadow-lg py-1 flex flex-col no-scrollbar';
+// The menus stay inside the panel: each one opens towards the panel interior from the edge its
+// trigger sits on, so a selector parked at the panel edge never pushes its list past the border.
+const menuBase =
+  'absolute top-full mt-1 z-40 min-w-[8.5rem] max-h-56 overflow-y-auto rounded-xl border border-slate-200 dark:border-[#2A3446] bg-white dark:bg-[#161922] shadow-lg py-1 flex flex-col no-scrollbar';
 const spacingMenuClass =
   'absolute top-full mt-1 end-0 z-40 min-w-[8.5rem] max-w-[14rem] max-h-56 overflow-y-auto rounded-xl border border-slate-200 dark:border-[#2A3446] bg-white dark:bg-[#161922] shadow-lg py-1 flex flex-col no-scrollbar';
 const chipClass = 'flex items-center gap-1.5 max-w-full min-w-0 text-base text-slate-900 dark:text-white cursor-pointer select-none';
@@ -80,6 +82,63 @@ export default function FontPanel({ targetLang, uiLang, sourceLang }: { targetLa
 
     return (
       <div className="flex items-center gap-5 min-w-0">
+        {/* Every side in this row follows the writing direction, so the two UIs stay exact mirrors: the add button
+            holds the inline start (physical right in Arabic, physical left in English) and the selectors take the
+            inline end, weight first and family second, which reads reversed in Arabic. */}
+        {target === 'app' && (
+          <button
+            type="button"
+            onClick={() => {
+              setMenu(null);
+              setAddOpen(true);
+            }}
+            title={tb('font_add')}
+            aria-label={tb('font_add')}
+            className="w-7 h-7 rounded-full shrink-0 flex items-center justify-center text-lg leading-none text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white bg-slate-200/70 dark:bg-[#252F42] cursor-pointer"
+          >
+            +
+          </button>
+        )}
+        <div className={`relative min-w-0 max-w-[40%] ${target === 'app' ? 'ms-auto' : ''}`}>
+          <button
+            type="button"
+            data-font-chip
+            disabled={!multiStyle}
+            onClick={() => toggle('style')}
+            className={`${chipClass} disabled:cursor-default`}
+            style={previewStyle}
+            aria-haspopup="listbox"
+            aria-expanded={open === 'style'}
+            aria-label={tb('font_pick_style')}
+          >
+            <span className="truncate">{variant.label}</span>
+            {multiStyle && (
+              <ChevronDown className={`w-4 h-4 shrink-0 text-slate-400 transition-transform ${open === 'style' ? 'rotate-180' : ''}`} />
+            )}
+          </button>
+          {open === 'style' && (
+            <div data-font-menu role="listbox" className={`${menuBase} max-w-[10rem] start-0`}>
+              {family.variants.map((v) => (
+                <button
+                  key={v.key}
+                  type="button"
+                  role="option"
+                  aria-selected={v.key === variant.key}
+                  onClick={() => {
+                    setFontChoice(target, { f: family.id, v: v.key });
+                    setMenu(null);
+                  }}
+                  className={`${menuItemClass} ${
+                    v.key === variant.key ? 'text-[var(--accent-primary)]' : 'text-slate-800 dark:text-slate-100'
+                  }`}
+                  style={{ fontFamily: family.css, fontWeight: v.weight, fontStyle: v.italic ? 'italic' : 'normal' }}
+                >
+                  {v.label}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
         <div className="relative min-w-0 max-w-[45%]">
           <button
             type="button"
@@ -97,7 +156,11 @@ export default function FontPanel({ targetLang, uiLang, sourceLang }: { targetLa
             <ChevronDown className={`w-4 h-4 shrink-0 text-slate-400 transition-transform ${open === 'family' ? 'rotate-180' : ''}`} />
           </button>
           {open === 'family' && (
-            <div data-font-menu role="listbox" className={menuClass}>
+            <div
+              data-font-menu
+              role="listbox"
+              className={`${menuBase} max-w-[14rem] ${target === 'app' ? 'end-0' : 'start-0'}`}
+            >
               {families.map((f) => (
                 <button
                   key={f.id}
@@ -121,61 +184,7 @@ export default function FontPanel({ targetLang, uiLang, sourceLang }: { targetLa
           )}
         </div>
 
-        <div className="relative min-w-0 max-w-[40%]">
-          <button
-            type="button"
-            data-font-chip
-            disabled={!multiStyle}
-            onClick={() => toggle('style')}
-            className={`${chipClass} disabled:cursor-default`}
-            style={previewStyle}
-            aria-haspopup="listbox"
-            aria-expanded={open === 'style'}
-            aria-label={tb('font_pick_style')}
-          >
-            <span className="truncate">{variant.label}</span>
-            {multiStyle && (
-              <ChevronDown className={`w-4 h-4 shrink-0 text-slate-400 transition-transform ${open === 'style' ? 'rotate-180' : ''}`} />
-            )}
-          </button>
-          {open === 'style' && (
-            <div data-font-menu role="listbox" className={menuClass}>
-              {family.variants.map((v) => (
-                <button
-                  key={v.key}
-                  type="button"
-                  role="option"
-                  aria-selected={v.key === variant.key}
-                  onClick={() => {
-                    setFontChoice(target, { f: family.id, v: v.key });
-                    setMenu(null);
-                  }}
-                  className={`${menuItemClass} ${
-                    v.key === variant.key ? 'text-[var(--accent-primary)]' : 'text-slate-800 dark:text-slate-100'
-                  }`}
-                  style={{ fontFamily: family.css, fontWeight: v.weight, fontStyle: v.italic ? 'italic' : 'normal' }}
-                >
-                  {v.label}
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
 
-        {target === 'app' && (
-          <button
-            type="button"
-            onClick={() => {
-              setMenu(null);
-              setAddOpen(true);
-            }}
-            title={tb('font_add')}
-            aria-label={tb('font_add')}
-            className="ms-auto w-7 h-7 rounded-full shrink-0 flex items-center justify-center text-lg leading-none text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white bg-slate-200/70 dark:bg-[#252F42] cursor-pointer"
-          >
-            +
-          </button>
-        )}
       </div>
     );
   };
@@ -287,7 +296,7 @@ export default function FontPanel({ targetLang, uiLang, sourceLang }: { targetLa
         ))}
       </div>
       {effect.kind !== 'none' && (
-        <div className="flex items-center gap-3">
+        <div className="fx-row flex items-center gap-3">
           <input
             type="range"
             className="fx-slider flex-1 min-w-0"
@@ -299,7 +308,7 @@ export default function FontPanel({ targetLang, uiLang, sourceLang }: { targetLa
             style={{ '--p': `${effectPct}%` } as CSSProperties}
             aria-label={tb('font_effect_thickness')}
           />
-          <span className="text-sm font-medium text-slate-700 dark:text-slate-200 tabular-nums shrink-0 w-12 text-end">
+          <span className="fx-value text-sm font-medium text-slate-700 dark:text-slate-200 tabular-nums shrink-0 w-12 text-end whitespace-nowrap">
             {effect.thickness} px
           </span>
         </div>

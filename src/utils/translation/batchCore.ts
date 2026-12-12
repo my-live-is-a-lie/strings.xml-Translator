@@ -117,13 +117,15 @@ export function buildBatchPrompt(
   targetLang: string,
   targetLocaleName?: string,
   sourceLang?: string,
-  wrapKey?: string
+  wrapKey?: string,
+  keys?: ReadonlyArray<string | undefined>
 ): string {
   const langLabel = targetLocaleName ? `${targetLocaleName} (${targetLang})` : targetLang;
-  const items = JSON.stringify(texts.map((text, id) => ({ id, text })));
+  const hasKeys = !!keys && keys.some(Boolean);
+  const items = JSON.stringify(texts.map((text, id) => (hasKeys && keys![id] ? { id, key: keys![id], text } : { id, text })));
   return `Translate each of the following Android strings.xml values from ${sourceLangName(sourceLang)} to ${langLabel}.
 Every value is plain text. Translate each one on its own, keep its meaning and tone, and add nothing.
-${wrapKey ? `Reply with ONLY a JSON object {"${wrapKey}": [...]} whose array holds` : 'Reply with ONLY a JSON array of'} objects {"id": number, "text": string}: one object per input, the same id as the input, "text" being the translation. Never merge, split, reorder or skip items.
+${hasKeys ? 'Some items have a "key": the string\'s resource name, given as context only. Never translate it and never put it in the output.\n' : ''}${wrapKey ? `Reply with ONLY a JSON object {"${wrapKey}": [...]} whose array holds` : 'Reply with ONLY a JSON array of'} objects {"id": number, "text": string}: one object per input, the same id as the input, "text" being the translation. Never merge, split, reorder or skip items.
 
 Input:
 ${items}`;

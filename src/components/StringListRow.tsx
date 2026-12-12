@@ -85,7 +85,6 @@ const StringListRowBase: React.FC<StringListRowProps> = ({
     targetSnippet = previewItem?.target || '';
   }
 
-  const padSide = isAr ? 'pr-5.5' : 'pl-5.5';
   const align = isAr ? 'right' : 'left';
 
   return (
@@ -107,32 +106,62 @@ const StringListRowBase: React.FC<StringListRowProps> = ({
         onClick={() => onSelect(item.id)}
         className="absolute inset-0 rounded-2xl cursor-pointer focus-visible:outline-2 focus-visible:outline-[#0B57D0] dark:focus-visible:outline-[#A8C7FA]"
       />
-      <div className="pointer-events-none flex flex-col gap-1">
-          {/* Header: Checkbox, Status, Key & Type */}
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2 min-w-0">
-              {onBulkUpdateTranslations && (
-                <button
-                  type="button"
-                  role="checkbox"
-                  aria-checked={isChecked}
-                  aria-label={t('select_for_bulk_translation', item.name)}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onToggleChecked(item.id);
-                  }}
-                  className="pointer-events-auto relative z-10 p-0.5 -ms-1 rounded hover:bg-slate-200/70 dark:hover:bg-slate-700/70 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition shrink-0 cursor-pointer"
-                  title={t('select_for_bulk_translation_2')}
-                >
-                  {isChecked ? (
-                    <CheckSquare className="w-3.5 h-3.5 text-[#1EB996]" />
-                  ) : (
-                    <Square className="w-3.5 h-3.5" />
-                  )}
-                </button>
+      {/* dir="ltr" keeps the control column physically at the far left in both UI languages, even inside the RTL UI;
+          the texts inside the content column set their own direction and alignment. */}
+      <div dir="ltr" className="pointer-events-none flex items-start gap-1.5">
+        {/* Control column, where it has always been: the select checkbox with the reset button stacked directly
+            under it. Untranslated rows keep an empty slot under the checkbox so the rows stay aligned. */}
+        <div dir="ltr" className="flex flex-col items-center gap-0.5 shrink-0">
+          {onBulkUpdateTranslations && (
+            <button
+              type="button"
+              role="checkbox"
+              aria-checked={isChecked}
+              aria-label={t('select_for_bulk_translation', item.name)}
+              onClick={(e) => {
+                e.stopPropagation();
+                onToggleChecked(item.id);
+              }}
+              className="pointer-events-auto relative z-10 w-[22px] h-[22px] flex items-center justify-center rounded hover:bg-slate-200/70 dark:hover:bg-slate-700/70 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition shrink-0 cursor-pointer"
+              title={t('select_for_bulk_translation_2')}
+            >
+              {isChecked ? (
+                <CheckSquare className="w-3.5 h-3.5 text-[#1EB996]" />
+              ) : (
+                <Square className="w-3.5 h-3.5" />
               )}
+            </button>
+          )}
+          {onResetItemHistory &&
+            (item.status !== 'untranslated' ? (
+              <button
+                type="button"
+                aria-label={t('reset_translation_of', item.name)}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onResetItemHistory(item.id);
+                }}
+                className="pointer-events-auto relative z-10 w-[22px] h-[22px] flex items-center justify-center rounded text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-500/10 transition shrink-0 cursor-pointer"
+                title={t('reset_individual_translation_history')}
+              >
+                <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+              </button>
+            ) : (
+              <span aria-hidden="true" className="w-[22px] shrink-0" />
+            ))}
+        </div>
+
+        {/* Row content column: the key, the source text and the translation all start at the same edge, beside the
+            fixed controls. Each text keeps its own direction and alignment inside this column. */}
+        <div className="flex-1 min-w-0 flex flex-col gap-1">
+          {/* Key line: always laid out left to right so the key itself reads correctly in both UI languages */}
+          {/* In Arabic the header mirrors: the key sits at the right, its text right-aligned with the source and the
+              translation, and the badges take the opposite (left) end. The key itself always renders left to right. */}
+          <div dir="ltr" className={`flex items-start justify-between gap-2 ${isAr ? 'flex-row-reverse' : ''}`}>
+            <span className={`flex items-center gap-1 min-w-0 ${isAr ? 'flex-row-reverse' : ''}`}>
               <span
                 dir="ltr"
+                style={{ textAlign: align }}
                 className={`font-mono text-xs break-words ${
                   isSelected
                     ? 'font-semibold text-[#0B57D0] dark:text-[#A8C7FA]'
@@ -142,11 +171,10 @@ const StringListRowBase: React.FC<StringListRowProps> = ({
                 <bdi>{breakAfterUnderscores(highlightText(item.name, searchQuery))}</bdi>
               </span>
               <SourceChangeBadge item={item} isAr={isAr} />
-            </div>
+            </span>
 
-            {/* Right: Type indicator on its own line above the controls; QA Badge, Source Badge (AI vs Manual) & Individual Reset Button pinned at the inline-end edge */}
-            <div className="flex flex-col items-end gap-0.5 shrink-0">
-              {/* Clean unboxed type indicator, above the controls instead of inline */}
+            {/* Type indicator on its own line above the QA and source badges, pinned at the far end of the header */}
+            <div className={`flex flex-col gap-0.5 shrink-0 ${isAr ? 'items-start' : 'items-end'}`}>
               {item.type !== 'string' && (
                 <span className="text-[10px] font-mono text-slate-600 dark:text-slate-400">
                   {isAr ? (item.type === 'plural' ? 'جمع' : 'مصفوفة') : item.type}
@@ -154,75 +182,45 @@ const StringListRowBase: React.FC<StringListRowProps> = ({
               )}
               <div className="flex items-center gap-1 shrink-0">
                 {(() => {
-                const itemQa = qa;
-                if (!itemQa) return null;
-                const tooltip = itemQa.issues
-                  .map((i) => (isAr ? i.messageAr : i.messageEn))
-                  .join('\n');
-                return (
-                  <span
-                    className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-700 dark:text-rose-300 text-[9px] font-semibold ring-1 ring-rose-500/30"
-                    title={tooltip}
-                  >
-                    <ShieldAlert className="w-2.5 h-2.5 shrink-0" />
-                    <span>
-                      {itemQa.hasPlaceholderIssue && itemQa.hasHtmlIssue
-                        ? t('qa')
-                        : itemQa.hasPlaceholderIssue
-                          ? '%s'
-                          : 'HTML'}
+                  const itemQa = qa;
+                  if (!itemQa) return null;
+                  const tooltip = itemQa.issues
+                    .map((i) => (isAr ? i.messageAr : i.messageEn))
+                    .join('\n');
+                  return (
+                    <span
+                      className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-700 dark:text-rose-300 text-[9px] font-semibold ring-1 ring-rose-500/30"
+                      title={tooltip}
+                    >
+                      <ShieldAlert className="w-2.5 h-2.5 shrink-0" />
+                      <span>
+                        {itemQa.hasPlaceholderIssue && itemQa.hasHtmlIssue
+                          ? t('qa')
+                          : itemQa.hasPlaceholderIssue
+                            ? '%s'
+                            : 'HTML'}
+                      </span>
                     </span>
-                  </span>
-                );
-              })()}
-              {item.status === 'needs_review' ? (
-                <AlertCircle className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
-              ) : null}
-              {item.status !== 'untranslated' && (
-                <>
-                  {item.translationSource === 'ai' && (
+                  );
+                })()}
+                {item.status === 'needs_review' ? (
+                  <AlertCircle className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
+                ) : null}
+                {item.status !== 'untranslated' && item.translationSource === 'ai' && (
                   <span
-                    className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[9px] font-semibold ${
-                      item.translationSource === 'ai'
-                        ? 'bg-amber-500/15 text-amber-600 dark:text-amber-300'
-                        : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                    className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[9px] font-semibold bg-amber-500/15 text-amber-600 dark:text-amber-300"
+                    title={`${t('translated_with_ai')}${
+                      item.translationEngine ? ` (${engineLabel(item.translationEngine)})` : ''
                     }`}
-                    title={
-                      item.translationSource === 'ai'
-                        ? `${t('translated_with_ai')}${
-                            item.translationEngine ? ` (${engineLabel(item.translationEngine)})` : ''
-                          }`
-                        : t('manual_input_2')
-                    }
                   >
                     <Sparkles className="w-2.5 h-2.5" />
                   </span>
-                  )}
-
-                  {onResetItemHistory && (
-                    <button
-                      type="button"
-                      aria-label={t('reset_translation_of', item.name)}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onResetItemHistory(item.id);
-                      }}
-                      className="pointer-events-auto relative z-10 p-1 rounded-md text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-500/10 transition cursor-pointer"
-                      title={
-                        t('reset_individual_translation_history')
-                      }
-                    >
-                      <RotateCcw className="w-3 h-3" aria-hidden="true" />
-                    </button>
-                  )}
-                </>
-              )}
+                )}
               </div>
             </div>
           </div>
 
-          {/* Source English preview + target preview; the arrow expands / collapses clipped text */}
-          {/* Tapping the texts (not the key line) expands / collapses them and the key */}
+          {/* Source preview + target preview; tapping them expands / collapses the clipped text */}
           <div
             className="pointer-events-auto relative z-10 cursor-pointer"
             onClick={() => setExpanded((v) => !v)}
@@ -230,7 +228,7 @@ const StringListRowBase: React.FC<StringListRowProps> = ({
             <p
               dir="auto"
               style={{ textAlign: align }}
-              className={`text-xs text-slate-600 dark:text-slate-400 ${expanded ? 'whitespace-pre-wrap break-words' : 'line-clamp-1'} ${padSide}`}
+              className={`text-xs text-slate-600 dark:text-slate-400 ${expanded ? 'whitespace-pre-wrap break-words' : 'line-clamp-3'}`}
             >
               {sourceSnippet ? (
                 <bdi>{highlightText(sourceSnippet, searchQuery)}</bdi>
@@ -242,7 +240,7 @@ const StringListRowBase: React.FC<StringListRowProps> = ({
             <p
               dir="auto"
               style={{ textAlign: align }}
-              className={`text-[11px] mt-1 ${expanded ? 'whitespace-pre-wrap break-words' : 'line-clamp-1'} ${padSide}`}
+              className={`text-[11px] mt-1 ${expanded ? 'whitespace-pre-wrap break-words' : 'line-clamp-3'}`}
             >
               {targetSnippet ? (
                 <span className="text-emerald-700 dark:text-emerald-300 font-medium">
@@ -255,6 +253,7 @@ const StringListRowBase: React.FC<StringListRowProps> = ({
               )}
             </p>
           </div>
+        </div>
       </div>
     </div>
   );

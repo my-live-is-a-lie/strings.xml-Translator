@@ -8,6 +8,7 @@ import { isBatchSafe } from './batchCore';
 import { cacheKeyFor, cachedSegmentLookup } from './translatorCache';
 import { getActiveProvider } from './translatorCore';
 import { glossaryMatch } from './translatorEngines';
+import { effectiveStringKey } from './stringKeySettings';
 import { prewarmProviderBatch } from './translator';
 
 // Strings already sent by a prefetch (keyed like the cache: provider, key, folder, target language and source language,
@@ -28,14 +29,21 @@ export function resetSuggestPrefetch(): void {
 export async function prefetchUpcoming(
   upcoming: readonly string[],
   targetLang: string,
-  targetLocaleName: string | undefined
+  targetLocaleName: string | undefined,
+  /** The resource name of each upcoming source (same order); sent as context when that option is on. */
+  names?: readonly string[]
 ): Promise<void> {
   if (inFlight || !getPrefetchEnabled()) return;
   const provider = getActiveProvider();
   if (provider.isBuiltIn || !provider.apiKey) return; // free engines are not batched
   const directLang = targetLang.toLowerCase();
   const baseLang = directLang.split('-')[0];
-  const key = (src: string) => cacheKeyFor(src, directLang, undefined);
+  // A string's name only matters when the key is sent with it: it joins the cache key then, as in translateSingleSegment.
+  const nameOf = new Map<string, string | undefined>();
+  upcoming.forEach((s, i) => {
+    if (!nameOf.has(s)) nameOf.set(s, names?.[i]);
+  });
+  const key = (src: string) => cacheKeyFor(src, directLang, undefined, undefined, effectiveStringKey(nameOf.get(src)));
 
   const plain = upcoming.filter((s) => isBatchSafe(s) && !glossaryMatch(s, directLang, baseLang));
   const first = plain[0];
@@ -51,7 +59,7 @@ export async function prefetchUpcoming(
   chosen.forEach((s) => attempted.add(key(s)));
   inFlight = true;
   try {
-    await prewarmProviderBatch(chosen, targetLang, targetLocaleName);
+    await prewarmProviderBatch(chosen, targetLang, targetLocaleName, chosen.map((s) => nameOf.get(s)));
   } finally {
     inFlight = false;
   }
@@ -63,13 +71,24 @@ export async function prefetchUpcoming(
  * items ahead, so a huge file costs nothing.
  */
 export function upcomingUntranslatedSources(items: readonly ResourceItem[], fromIndex: number, window = 300): string[] {
+  return upcomingUntranslated(items, fromIndex, window).sources;
+}
+
+/** Same list as upcomingUntranslatedSources, with the resource name of each string alongside. */
+export function upcomingUntranslated(
+  items: readonly ResourceItem[],
+  fromIndex: number,
+  window = 300
+): { sources: string[]; names: string[] } {
   const out: string[] = [];
+  const names: string[] = [];
   const end = Math.min(items.length, fromIndex + 1 + window);
   for (let i = Math.max(0, fromIndex + 1); i < end; i++) {
     const it = items[i];
     if (it.type !== 'string' || it.status !== 'untranslated' || it.translatable === false) continue;
     if (it.target && it.target.trim()) continue;
     out.push(it.source);
+    names.push(it.name);
   }
-  return out;
+  return { sources: out, names };
 }

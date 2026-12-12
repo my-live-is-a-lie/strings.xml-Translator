@@ -7,6 +7,11 @@ export const USAGE_STRINGS: Record<string, { en: string; ar: string }> = {
     en: 'When you press Suggest, the next keys are translated with it in one request instead of one key per request, to save your translation provider credit.',
     ar: 'عند الضغط على زر الاقتراح تُترجم معه المفاتيح التالية في طلب واحد بدلاً من ترجمة مفتاح واحد في كل طلب، لتوفير الرصيد الخاص بمزودي الترجمة.',
   },
+  string_key_toggle: { en: 'Send the string key', ar: 'إرسال مفتاح السلسلة' },
+  string_key_hint: {
+    en: 'The string key is sent with the original text, which may make the translation more accurate. It may use more credit and take longer.',
+    ar: 'يُرسَل مفتاح السلسلة مع النص الأصلي، وقد يجعل ذلك الترجمة أدق. قد يستهلك رصيدًا أكبر ووقتًا أطول.',
+  },
   prefetch_count: { en: 'Strings per request', ar: 'عدد النصوص في الطلب' },
   usage_view_today: { en: "View today's usage", ar: 'عرض استهلاك اليوم' },
   usage_details: { en: 'Details', ar: 'التفاصيل' },

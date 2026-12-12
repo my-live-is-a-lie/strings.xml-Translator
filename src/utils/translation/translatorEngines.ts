@@ -4,6 +4,7 @@ import { noTranslationNeeded } from '../qa/noTranslationNeeded';
 import { countLineBreaks } from '../newlines';
 import { ANDROID_LOCALIZATION_DICTIONARY, CASE_INSENSITIVE_GLOSSARY, ARABIC_PLURAL_GLOSSARY } from '../glossary';
 import { geminiTranslateDirect } from './geminiDirect';
+import { effectiveStringKey } from './stringKeySettings';
 import { recordUsage } from './usageMeter';
 import { clearProviderRuntimeErrorOnSuccess, recordModelRuntimeSuccess, reportModelDefiniteFailure, reportProviderKeyProblem } from './providerModels';
 import { fetchGoogleGtxRaw, fetchWithTimeout, providerHttpError } from '../../shared/translateCore';
@@ -191,15 +192,18 @@ export async function translateSingleSegment(
   directLang: string,
   targetLocaleName?: string,
   pluralQuantity?: 'zero' | 'one' | 'two' | 'few' | 'many' | 'other',
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  /** The string's resource name. It is sent as context only when the user turned that option on. */
+  stringName?: string
 ): Promise<SuggestionResult> {
   // Nothing a translator could change (digits, symbols, a lone placeholder, an email or URL):
   // return it as is, before the cache and before any request.
   if (noTranslationNeeded(segment)) return { text: segment, source: 'glossary' };
-  const key = cacheKeyFor(segment, directLang, pluralQuantity);
+  const stringKey = effectiveStringKey(stringName);
+  const key = cacheKeyFor(segment, directLang, pluralQuantity, undefined, stringKey);
   const cached = cachedSegmentLookup(key);
   if (cached) return cached;
-  const result = await translateSingleSegmentUncached(segment, baseLang, directLang, targetLocaleName, pluralQuantity, signal);
+  const result = await translateSingleSegmentUncached(segment, baseLang, directLang, targetLocaleName, pluralQuantity, signal, stringName);
   cacheSegmentResult(key, result);
   return result;
 }
@@ -258,7 +262,8 @@ async function translateIcuPerClause(
   directLang: string,
   targetLocaleName?: string,
   pluralQuantity?: 'zero' | 'one' | 'two' | 'few' | 'many' | 'other',
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  stringName?: string
 ): Promise<{ text: string; source: TranslationEngine } | null> {
   const parts = splitIcuBlocks(coreText);
   if (!parts) return null;
@@ -281,7 +286,7 @@ async function translateIcuPerClause(
         continue;
       }
       if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
-      const res = await translateSingleSegment(part.text, baseLang, directLang, targetLocaleName, pluralQuantity, signal);
+      const res = await translateSingleSegment(part.text, baseLang, directLang, targetLocaleName, pluralQuantity, signal, stringName);
       const translated = res.source !== 'heuristic' && Boolean(res.text.trim()) && res.text !== part.text;
       if (translated) {
         if (res.source !== 'glossary') overallSource = res.source;
@@ -304,7 +309,7 @@ async function translateIcuPerClause(
       let replacement = bodyText;
       if (hasTranslatableText(bodyText)) {
         if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
-        const res = await translateSingleSegment(bodyText, baseLang, directLang, targetLocaleName, pluralQuantity, signal);
+        const res = await translateSingleSegment(bodyText, baseLang, directLang, targetLocaleName, pluralQuantity, signal, stringName);
         const hashCount = (s: string) => (s.match(/#/g) || []).length;
         if (
           res.source !== 'heuristic' &&
@@ -335,8 +340,10 @@ async function translateSingleSegmentUncached(
   directLang: string,
   targetLocaleName?: string,
   pluralQuantity?: 'zero' | 'one' | 'two' | 'few' | 'many' | 'other',
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  stringName?: string
 ): Promise<SuggestionResult> {
+  const stringKey = effectiveStringKey(stringName);
   // The outer whitespace is captured and put back by wrapResult, so a translation keeps
   // the segment's exact surroundings. It must include line breaks, not just spaces and
   // tabs: trim() strips them, and a multiline segment (a pretty-printed ICU block) would
@@ -623,6 +630,7 @@ async function translateSingleSegmentUncached(
         targetLang: directLang,
         targetLocaleName,
         pluralQuantity,
+        stringKey,
         signal,
         sourceLang: activeSourceLang,
         model: activeProvider.type === 'gemini' ? activeProvider.model : undefined,
@@ -828,7 +836,7 @@ async function translateSingleSegmentUncached(
   // each clause body on their own keeps the structure from the source instead.
   // AI providers never reach this: their whole-string reply already succeeds.
   if (coreText.includes('{')) {
-    const perClause = await translateIcuPerClause(coreText, baseLang, directLang, targetLocaleName, pluralQuantity, signal);
+    const perClause = await translateIcuPerClause(coreText, baseLang, directLang, targetLocaleName, pluralQuantity, signal, stringName);
     if (perClause) return { text: wrapResult(perClause.text), source: perClause.source };
   }
 

@@ -385,6 +385,8 @@ export async function geminiTranslateDirect(opts: {
   targetLang?: string;
   targetLocaleName?: string;
   pluralQuantity?: string;
+  /** The string's resource name, sent as context only when the user turned that option on. */
+  stringKey?: string;
   /** Aborts the call when the user cancels (distinct from the per-attempt timeout). */
   signal?: AbortSignal;
   /** Pinned model from the provider's settings; raced first when set, the other candidates still follow. */
@@ -421,7 +423,8 @@ export async function geminiTranslateDirect(opts: {
    */
   hedgeDelayMs?: number | null;
 }): Promise<string> {
-  const { apiKey, sourceText, targetLang = 'ar', targetLocaleName, pluralQuantity, signal, sourceLang } = opts;
+  const { apiKey, sourceText, targetLang = 'ar', targetLocaleName, pluralQuantity, signal, sourceLang, stringKey } = opts;
+  const keyLine = stringKey ? `String key (context only, do not translate it and do not output it): ${stringKey}\n` : '';
   const langLabel = targetLocaleName ? `${targetLocaleName} (${targetLang})` : targetLang;
   const pluralContext = pluralQuantity
     ? `\nThis value is the "${pluralQuantity}" CLDR plural form for ${langLabel}. Translate only this form; ` +
@@ -430,13 +433,13 @@ export async function geminiTranslateDirect(opts: {
   const prompt = `Translate the following Android strings.xml value from ${sourceLangName(sourceLang)} to ${langLabel}.${pluralContext}
 Return ONLY the translated text without any metadata labels (never output "[ترجمة المصطلح: ...]") and preserve all placeholders (%s, %d, %1$s, %2$d, \\n, HTML tags) exactly as they appear; for an ICU MessageFormat block, protect only its syntax (variable names, format types, clause keywords, offset:, =0/=1 selectors, #, and the ' quote marks) and translate the human-readable text inside each clause.
 
-Source string:
+${keyLine}Source string:
 ${sourceText}`;
 
   // A plain string gets the short instructions and prompt; anything else (syntax, ICU, a plural form) always
   // gets the full ones. A short-profile reply that fails any check is asked again, once, with the full profile.
   const plain = !pluralQuantity && isBatchSafe(sourceText);
-  const shortPrompt = `Translate this Android UI string from ${sourceLangName(sourceLang)} to ${langLabel}. Return ONLY the translation.\n\n${sourceText}`;
+  const shortPrompt = `Translate this Android UI string from ${sourceLangName(sourceLang)} to ${langLabel}. Return ONLY the translation.\n\n${keyLine}${stringKey ? 'Source string:\n' : ''}${sourceText}`;
   type Profile = 'short' | 'full';
   const bodyFor = (profile: Profile, generationConfig: Record<string, unknown>) =>
     JSON.stringify({

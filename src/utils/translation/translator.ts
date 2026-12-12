@@ -7,6 +7,7 @@ import { fetchWithTimeout } from '../../shared/translateCore';
 import { hasMultilineIcuBlock, validatePlaceholders } from '../qa/placeholderCheck';
 import { API_BASE, SuggestionResult, TranslationEngine, activeSourceLang, getActiveProvider, logFallback, stripMetadataLabels } from './translatorCore';
 import { cacheKeyFor, cacheSegmentResult, cachedSegmentLookup } from './translatorCache';
+import { effectiveStringKey } from './stringKeySettings';
 import { glossaryMatch, isEchoReply, normalizeEngineReply, translateSingleSegment } from './translatorEngines';
 import { GEMINI_BATCH_MAX_CHARS, GEMINI_BATCH_MAX_TEXTS, geminiTranslateBatch } from './geminiBatch';
 import { POLLUTED_RESULT, runBatchGroups, selectBatchable, splitIntoBatches } from './batchCore';
@@ -66,7 +67,9 @@ export async function suggestTranslation(
   targetLocaleName?: string,
   pluralQuantity?: 'zero' | 'one' | 'two' | 'few' | 'many' | 'other',
   /** Aborts the in-flight engine calls (e.g. the user navigated to another string mid-suggestion). */
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  /** The string's resource name (sent as context only when the user turned that option on). */
+  stringName?: string
 ): Promise<SuggestionResult> {
   // Both the shared last-call flag and each result's own flag describe this suggestion.
   lastSuggestionRejectedForIcu = false;
@@ -83,7 +86,7 @@ export async function suggestTranslation(
 
   if (parts.length === 1) {
     return finishSuggestion(
-      await translateSingleSegment(sourceText, baseLang, directLang, targetLocaleName, pluralQuantity, signal)
+      await translateSingleSegment(sourceText, baseLang, directLang, targetLocaleName, pluralQuantity, signal, stringName)
     );
   }
 
@@ -92,7 +95,7 @@ export async function suggestTranslation(
   // accepted. Such a string is translated whole and checked whole.
   if (hasMultilineIcuBlock(sourceText)) {
     return finishSuggestion(
-      await translateSingleSegment(sourceText, baseLang, directLang, targetLocaleName, pluralQuantity, signal)
+      await translateSingleSegment(sourceText, baseLang, directLang, targetLocaleName, pluralQuantity, signal, stringName)
     );
   }
 
@@ -106,7 +109,7 @@ export async function suggestTranslation(
         return part; // Keep exact \n / \\n / multiline separator untouched
       }
       separatorRegex.lastIndex = 0;
-      const res = await translateSingleSegment(part, baseLang, directLang, targetLocaleName, pluralQuantity, signal);
+      const res = await translateSingleSegment(part, baseLang, directLang, targetLocaleName, pluralQuantity, signal, stringName);
       if (res.icuRejected) anyPartRejected = true;
       if (res.source !== 'glossary' && res.source !== 'heuristic') overallSource = res.source;
       return res.text;
@@ -120,7 +123,7 @@ export async function suggestTranslation(
   // splitting. A damaged block is never returned.
   if (sourceText.includes('{') && !validatePlaceholders(sourceText, joined, directLang).valid) {
     return finishSuggestion(
-      await translateSingleSegment(sourceText, baseLang, directLang, targetLocaleName, pluralQuantity, signal)
+      await translateSingleSegment(sourceText, baseLang, directLang, targetLocaleName, pluralQuantity, signal, stringName)
     );
   }
 
@@ -153,19 +156,20 @@ const SERVER_BATCH_TEXTS = 50;
 const SERVER_BATCH_TIMEOUT_MS = 60000;
 
 /** The one step that turns a group reply into cache entries. A reply that is empty, polluted or an echo is dropped. */
-function cacheBatchReply(src: string, raw: string | null | undefined, directLang: string, sourceLang: string, provider: ReturnType<typeof getActiveProvider>): void {
+function cacheBatchReply(src: string, raw: string | null | undefined, directLang: string, sourceLang: string, provider: ReturnType<typeof getActiveProvider>, stringKey?: string): void {
   if (!raw) return;
   const cleaned = normalizeEngineReply(src, stripMetadataLabels(raw, src));
   if (!cleaned || POLLUTED_RESULT.test(cleaned)) return;
   if (isEchoReply(src, cleaned, directLang.split('-')[0])) return;
-  cacheSegmentResult(cacheKeyFor(src, directLang, undefined, sourceLang), { text: cleaned, source: provider.type });
+  cacheSegmentResult(cacheKeyFor(src, directLang, undefined, sourceLang, stringKey), { text: cleaned, source: provider.type });
 }
 
 function batchSenderFor(
   provider: ReturnType<typeof getActiveProvider>,
   directLang: string,
   targetLocaleName: string | undefined,
-  sourceLang: string
+  sourceLang: string,
+  keyOf: (src: string) => string | undefined
 ): BatchSender | null {
   const apiKey = provider.apiKey || '';
   const usage = (providerType: string, group: string[], startedAt: number, tokens?: { inputTokens?: number; outputTokens?: number }) =>
@@ -184,6 +188,7 @@ function batchSenderFor(
           targetLang: directLang,
           targetLocaleName,
           sourceLang,
+          keys: group.map(keyOf),
           model: provider.model,
           thinkingLevel: provider.thinkingLevel,
           onUsage: (u) => usage('gemini', group, startedAt, u),
@@ -238,20 +243,28 @@ function batchSenderFor(
 export async function prewarmProviderBatch(
   sources: string[],
   targetLang: string,
-  targetLocaleName?: string
+  targetLocaleName?: string,
+  /** The resource name of each source (same order). Sent as context when the user turned that option on. */
+  names?: ReadonlyArray<string | undefined>
 ): Promise<void> {
   const provider = getActiveProvider();
   if (provider.isBuiltIn || !provider.apiKey) return;
+  // The key of the first string with each text (a repeated text with another key goes the per-string way).
+  const keyBySrc = new Map<string, string | undefined>();
+  sources.forEach((src, i) => {
+    if (!keyBySrc.has(src)) keyBySrc.set(src, effectiveStringKey(names?.[i]));
+  });
+  const keyOf = (src: string) => keyBySrc.get(src);
 
   const directLang = targetLang.toLowerCase();
   const baseLang = directLang.split('-')[0];
   const sourceLang = activeSourceLang;
-  const sender = batchSenderFor(provider, directLang, targetLocaleName, sourceLang);
+  const sender = batchSenderFor(provider, directLang, targetLocaleName, sourceLang, keyOf);
   if (!sender) return;
 
   // A glossary term keeps its glossary translation (the per-string path answers it) and a cached string is never sent again.
   const pending = selectBatchable(sources).filter(
-    (src) => !glossaryMatch(src, directLang, baseLang) && !cachedSegmentLookup(cacheKeyFor(src, directLang, undefined, sourceLang))
+    (src) => !glossaryMatch(src, directLang, baseLang) && !cachedSegmentLookup(cacheKeyFor(src, directLang, undefined, sourceLang, keyOf(src)))
   );
   if (pending.length < sender.minTexts) return;
 
@@ -269,7 +282,7 @@ export async function prewarmProviderBatch(
         // The key is built from the active provider, so another provider's reply must not be cached under it.
         if (getActiveProvider().id !== provider.id) return false;
         sender.onAnswered?.(res);
-        group.forEach((src, idx) => cacheBatchReply(src, res.translations[idx], directLang, sourceLang, provider));
+        group.forEach((src, idx) => cacheBatchReply(src, res.translations[idx], directLang, sourceLang, provider, keyOf(src)));
       },
     });
   } catch {
@@ -297,11 +310,19 @@ export async function bulkTranslateItems(
 
   // One batch request per 50 plain strings before the per-item pass (no effect for built-in providers)
   const batchSources: string[] = [];
+  const batchNames: string[] = [];
   for (const it of normalizedInput) {
-    if (it.type === 'string') batchSources.push((it as SingleStringItem).source);
-    else if (it.type === 'array') for (const ai of (it as ArrayStringItem).items) batchSources.push(ai.source);
+    if (it.type === 'string') {
+      batchSources.push((it as SingleStringItem).source);
+      batchNames.push(it.name);
+    } else if (it.type === 'array') {
+      for (const ai of (it as ArrayStringItem).items) {
+        batchSources.push(ai.source);
+        batchNames.push(`${it.name}[${ai.index}]`);
+      }
+    }
   }
-  await prewarmProviderBatch(batchSources, targetLang, targetLocaleName);
+  await prewarmProviderBatch(batchSources, targetLang, targetLocaleName, batchNames);
 
   const results: ResourceItem[] = new Array(total);
   let completed = 0;
@@ -309,7 +330,7 @@ export async function bulkTranslateItems(
   const translateOneItem = async (item: ResourceItem): Promise<ResourceItem> => {
     if (item.type === 'string') {
       const single = item as SingleStringItem;
-      const res = await suggestTranslation(single.source, targetLang, targetLocaleName);
+      const res = await suggestTranslation(single.source, targetLang, targetLocaleName, undefined, undefined, single.name);
       // `heuristic` = no engine produced a usable reply and the source came back untouched.
       // Keeping it as the target would put English text in a translated file, so the string
       // keeps its previous target (usually empty) and stays in the "Untranslated" filter.
@@ -341,7 +362,7 @@ export async function bulkTranslateItems(
       const updatedQuantities = await Promise.all(
         plural.items.map(async (pi) => {
           try {
-            const res = await suggestTranslation(pi.source, targetLang, targetLocaleName, pi.quantity);
+            const res = await suggestTranslation(pi.source, targetLang, targetLocaleName, pi.quantity, undefined, item.name);
             engineUsed = engineUsed ?? res?.source;
             return {
               ...pi,
@@ -378,7 +399,7 @@ export async function bulkTranslateItems(
       const updatedElements = await Promise.all(
         arr.items.map(async (ai) => {
           try {
-            const res = await suggestTranslation(ai.source, targetLang, targetLocaleName);
+            const res = await suggestTranslation(ai.source, targetLang, targetLocaleName, undefined, undefined, `${item.name}[${ai.index}]`);
             engineUsed = engineUsed ?? res?.source;
             return {
               ...ai,
