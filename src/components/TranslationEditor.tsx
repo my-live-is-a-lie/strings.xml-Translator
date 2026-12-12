@@ -2555,6 +2555,7 @@ export const TranslationEditor: React.FC<TranslationEditorProps> = ({
                   applyAutoClose(e.currentTarget, draftItem.target, 'string', handleSingleTextChange);
                 }}
                 placeholder=""
+                aria-label={t('translation_box_label')}
                 rows={1}
                 containerClassName="rounded-xl bg-slate-100/90 dark:bg-[#0E121A] border border-slate-200/90 dark:border-transparent"
                 backdropClassName="border-0 border-b-2 border-transparent px-3.5 pt-2 pb-3.5 sm:pt-2.5 sm:pb-4 text-xs sm:text-sm leading-relaxed"
