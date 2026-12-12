@@ -157,8 +157,8 @@ const StringListRowBase: React.FC<StringListRowProps> = ({
           {/* Key line: always laid out left to right so the key itself reads correctly in both UI languages */}
           {/* In Arabic the header mirrors: the key sits at the right, its text right-aligned with the source and the
               translation, and the badges take the opposite (left) end. The key itself always renders left to right. */}
-          <div dir="ltr" className={`flex items-start justify-between gap-2 ${isAr ? 'flex-row-reverse' : ''}`}>
-            <span className={`flex items-center gap-1 min-w-0 ${isAr ? 'flex-row-reverse' : ''}`}>
+          <div dir="ltr" className="flex items-start justify-between gap-2 rtl:flex-row-reverse">
+            <span className="flex items-center gap-1 min-w-0 rtl:flex-row-reverse">
               <span
                 dir="ltr"
                 style={{ textAlign: align }}
@@ -174,7 +174,7 @@ const StringListRowBase: React.FC<StringListRowProps> = ({
             </span>
 
             {/* Type indicator on its own line above the QA and source badges, pinned at the far end of the header */}
-            <div className={`flex flex-col gap-0.5 shrink-0 ${isAr ? 'items-start' : 'items-end'}`}>
+            <div className="flex flex-col gap-0.5 shrink-0 items-end rtl:items-start">
               {item.type !== 'string' && (
                 <span className="text-[10px] font-mono text-slate-600 dark:text-slate-400">
                   {isAr ? (item.type === 'plural' ? 'جمع' : 'مصفوفة') : item.type}

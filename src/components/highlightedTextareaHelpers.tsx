@@ -99,7 +99,7 @@ export function handleAtomicTokenKeyDown(
  *
  * The bidi controls (LRM, RLM, LRE, RLE, PDF, LRO, RLO) and the zero-width joiners are NOT in Weblate's set and
  * Weblate draws nothing at all for them: they sit in the text invisibly and one backspace deletes them like any
- * other character. Verified against his own Weblate session, so they are deliberately absent here too.
+ * other character, so they are deliberately absent here too.
  */
 export const INVISIBLE_CHAR_MARKERS: Record<string, { glyph: string | null; name: string }> = {
   '\t': { glyph: '\u2192', name: 'Tab' },
@@ -113,7 +113,12 @@ export const INVISIBLE_CHAR_MARKERS: Record<string, { glyph: string | null; name
 /** Every character the marker pass looks for: Weblate's WHITESPACE_REGEX, character for character. */
 export const INVISIBLE_CHAR_SOURCE = '[\t\u00A0\u00AD\u1680\u2000-\u200A\u202F\u205F\u3000]';
 
-function markerFor(ch: string): { glyph: string | null; name: string } {
+// Built once: the split pattern (with the multi-space and line-break cases) and a single-character test derived
+// from the same source, so the two can never drift apart.
+const MARKER_SPLIT_RE = new RegExp(`( {2,}|\\r?\\n|${INVISIBLE_CHAR_SOURCE})`, 'g');
+const MARKER_CHAR_RE = new RegExp(`^${INVISIBLE_CHAR_SOURCE}$`);
+
+export function markerFor(ch: string): { glyph: string | null; name: string } {
   const known = INVISIBLE_CHAR_MARKERS[ch];
   if (known) return known;
   // The remaining space separators (U+2000 to U+2008, U+200A, U+1680) share Weblate's ordinary-space symbol.
@@ -165,7 +170,7 @@ export function renderContentWithWhitespaceIndicators(
   if (!text) return null;
 
   // Split text by 2 or more consecutive spaces, by line breaks, and by characters that render as nothing
-  const parts = text.split(new RegExp(`( {2,}|\\r?\\n|${INVISIBLE_CHAR_SOURCE})`, 'g'));
+  const parts = text.split(MARKER_SPLIT_RE);
   return parts.map((part, idx) => {
     if (!part) return null;
 
@@ -210,10 +215,7 @@ export function renderContentWithWhitespaceIndicators(
       );
     }
 
-    if (
-      part.length === 1 &&
-      (INVISIBLE_CHAR_MARKERS[part] || /[\u1680\u2000-\u200A\u205F\u3000]/.test(part))
-    ) {
+    if (part.length === 1 && MARKER_CHAR_RE.test(part)) {
       return renderInvisibleChar(part, `i${idx}`);
     }
 

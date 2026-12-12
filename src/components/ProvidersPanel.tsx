@@ -26,7 +26,6 @@ import { DeleteProviderDialog } from './providers/DeleteProviderDialog';
 import { useT, tg } from '../i18n/i18n';
 import { PREFETCH_HINT_MS, PREFETCH_MAX, PREFETCH_MIN, setPrefetchCount, setPrefetchEnabled, usePrefetchCount, usePrefetchEnabled } from '../utils/translation/prefetchSettings';
 import { STRING_KEY_HINT_MS, providerAcceptsStringKey, setStringKeyEnabled, useStringKeyEnabled } from '../utils/translation/stringKeySettings';
-import { getActiveProvider } from '../utils/translation/translatorCore';
 import { openUsagePanel, setShowUsageLine, useShowUsageLine } from '../utils/translation/usageMeter';
 import { getProviderRuntimeErrorsSnapshot, subscribeModelLists } from '../utils/translation/providerModels';
 
@@ -257,7 +256,7 @@ export const ProvidersPanel: React.FC<ProvidersPanelProps> = ({ isAr, onChanged,
                 </span>
               </div>
               {/* Only the provider that is actually in use can send the key; a card that is merely being configured cannot. */}
-              {providerAcceptsStringKey(getActiveProvider().type) && (
+              {providerAcceptsStringKey(activeProviderObj?.type) && (
                 <>
                   <button
                     id="string-key-toggle"

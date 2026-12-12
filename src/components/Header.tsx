@@ -35,6 +35,11 @@ const ACCENT_COLORS = [
   { id: 'cyan', label: 'Cyan', labelAr: 'سماوي', swatchClass: 'bg-cyan-500' },
 ] as const satisfies readonly { id: AccentColorId; label: string; labelAr: string; swatchClass: string }[];
 
+// The pickers show their options in reverse order (the user asked for that order in both interfaces), computed
+// once here so the render does not copy the arrays on every pass.
+const ACCENT_COLORS_REVERSED = [...ACCENT_COLORS].reverse();
+const THEME_OPTIONS_REVERSED = [...THEME_OPTIONS].reverse();
+
 const ACCENT_VARIANTS_STORAGE_KEY = 'app_accent_variants';
 /** Vertical drag distance (px) needed to cycle one step through a swatch's shade variants. */
 const ACCENT_DRAG_STEP_PX = 20;
@@ -968,7 +973,7 @@ const HeaderBase: React.FC<HeaderProps> = ({
             {/* Sub-menu Row: Theme Options (نهار / ليل / ثقب أسود) matching mockup */}
             {themeSubmenuOpen && (
               <div className="px-4 py-2.5 flex items-center justify-end gap-6 border-b border-slate-200/80 dark:border-[#252C3A] bg-slate-50/70 dark:bg-[#141822]/60 animate-in fade-in duration-150">
-                {[...THEME_OPTIONS].reverse().map((theme) => {
+                {THEME_OPTIONS_REVERSED.map((theme) => {
                   const isSelected = appTheme === theme.id;
                   return (
                     <button
@@ -997,7 +1002,7 @@ const HeaderBase: React.FC<HeaderProps> = ({
                 ref={paletteRowRef}
                 className="px-4 py-2.5 flex items-start justify-between sm:justify-start sm:gap-4 border-b border-slate-200/80 dark:border-[#252C3A] bg-slate-50/70 dark:bg-[#141822]/60 animate-in fade-in duration-150"
               >
-                {[...ACCENT_COLORS].reverse().map((c) => {
+                {ACCENT_COLORS_REVERSED.map((c) => {
                   const isSelected = accentColor === c.id;
                   const variants = ACCENT_VARIANTS[c.id];
                   const variantIndex = accentVariantIndexes[c.id] ?? 0;

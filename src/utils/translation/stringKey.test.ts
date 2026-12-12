@@ -1,9 +1,15 @@
 // @vitest-environment jsdom
-// The "send the string key" option: off by default, written into the Gemini prompt (single and batch) and into
-// Lara's instructions only when on, part of the cache key, and a no-op for providers that take no context.
+// The "send the string key" option: off by default, written into the Gemini prompt (single and batch) when on,
+// part of the cache key, and a no-op for the providers that take no context.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { addCustomProvider, getCustomProviders, removeCustomProvider, setActiveSourceLang } from './translator';
-import { suggestTranslation, prewarmProviderBatch } from './translator';
+import {
+  addCustomProvider,
+  getCustomProviders,
+  prewarmProviderBatch,
+  removeCustomProvider,
+  setActiveSourceLang,
+  suggestTranslation,
+} from './translator';
 import { cacheKeyFor } from './translatorCache';
 import { cleanStringKey, effectiveStringKey, getStringKeyEnabled, setStringKeyEnabled } from './stringKeySettings';
 import { buildBatchPrompt } from './batchCore';
