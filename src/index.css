@@ -1147,9 +1147,6 @@ html.dark .tv-bg { box-shadow: none; }
   );
 }
 
-/* The px readout holds the inline end of the row in both UIs (physical left in Arabic,
-   physical right in English), so the two panels stay exact mirrors of each other. */
-
 .fx-slider::-webkit-slider-runnable-track {
   -webkit-appearance: none;
   appearance: none;
