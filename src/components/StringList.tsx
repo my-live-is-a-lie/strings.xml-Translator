@@ -464,7 +464,7 @@ const StringListBase: React.FC<StringListProps> = ({
         {/* Translation source summary + QA checks, merged into one collapsible card */}
         <div
           id="sidebar-translation-stats-summary"
-          className="rounded-xl bg-slate-50/90 dark:bg-[#191C24] border border-slate-200/80 dark:border-slate-800/90"
+          className="rounded-xl panel-raised border border-slate-200/80 dark:border-slate-800/90"
         >
           {/* The whole header row is one tap target, open or closed: the title, the badges and the chevron
               all live inside the same button, so tapping anywhere on the row toggles it. "Show all" stays a
@@ -536,7 +536,7 @@ const StringListBase: React.FC<StringListProps> = ({
               className={`flex items-center justify-between gap-1.5 px-2.5 py-1.5 rounded-lg border text-start transition cursor-pointer ${
                 aiOn
                   ? 'bg-amber-500/15 border-amber-500/50 text-amber-800 dark:text-amber-200 ring-1 ring-amber-500/30'
-                  : 'bg-white dark:bg-[#13161C] border-slate-200/70 dark:border-slate-800 hover:border-amber-500/40 text-slate-700 dark:text-slate-200'
+                  : 'panel-inset border-slate-200/70 dark:border-slate-800 hover:border-amber-500/40 text-slate-700 dark:text-slate-200'
               }`}
             >
               <div className="flex items-center gap-1.5 min-w-0">
@@ -558,7 +558,7 @@ const StringListBase: React.FC<StringListProps> = ({
               className={`flex items-center justify-between gap-1.5 px-2.5 py-1.5 rounded-lg border text-start transition cursor-pointer ${
                 manualOn
                   ? 'bg-[#1EB996]/15 border-[#1EB996]/50 text-emerald-900 dark:text-emerald-200 ring-1 ring-[#1EB996]/30'
-                  : 'bg-white dark:bg-[#13161C] border-slate-200/70 dark:border-slate-800 hover:border-[#1EB996]/40 text-slate-700 dark:text-slate-200'
+                  : 'panel-inset border-slate-200/70 dark:border-slate-800 hover:border-[#1EB996]/40 text-slate-700 dark:text-slate-200'
               }`}
             >
               <div className="flex items-center gap-1.5 min-w-0">
@@ -634,7 +634,7 @@ const StringListBase: React.FC<StringListProps> = ({
               className={`flex items-center justify-between gap-1.5 px-2.5 py-1.5 rounded-lg border text-start transition cursor-pointer ${
                 qaFilter === 'placeholder'
                   ? 'bg-rose-500/15 border-rose-500/50 text-rose-800 dark:text-rose-200 ring-1 ring-rose-500/30'
-                  : 'bg-white dark:bg-[#13161C] border-slate-200/70 dark:border-slate-800 hover:border-rose-500/40 text-slate-700 dark:text-slate-200'
+                  : 'panel-inset border-slate-200/70 dark:border-slate-800 hover:border-rose-500/40 text-slate-700 dark:text-slate-200'
               }`}
             >
               <div className="flex items-center gap-1.5 min-w-0">
@@ -672,7 +672,7 @@ const StringListBase: React.FC<StringListProps> = ({
               className={`flex items-center justify-between gap-1.5 px-2.5 py-1.5 rounded-lg border text-start transition cursor-pointer ${
                 qaFilter === 'html'
                   ? 'bg-amber-500/15 border-amber-500/50 text-amber-800 dark:text-amber-200 ring-1 ring-amber-500/30'
-                  : 'bg-white dark:bg-[#13161C] border-slate-200/70 dark:border-slate-800 hover:border-amber-500/40 text-slate-700 dark:text-slate-200'
+                  : 'panel-inset border-slate-200/70 dark:border-slate-800 hover:border-amber-500/40 text-slate-700 dark:text-slate-200'
               }`}
             >
               <div className="flex items-center gap-1.5 min-w-0">
@@ -723,7 +723,7 @@ const StringListBase: React.FC<StringListProps> = ({
                         key={iss.id}
                         type="button"
                         onClick={() => onSelect(iss.itemId)}
-                        className="w-full text-start px-2 py-1.5 rounded-lg bg-white dark:bg-[#13161C] border border-rose-200/70 dark:border-rose-900/40 hover:border-rose-400 transition cursor-pointer flex flex-col gap-0.5"
+                        className="w-full text-start px-2 py-1.5 rounded-lg panel-inset border border-rose-200/70 dark:border-rose-900/40 hover:border-rose-400 transition cursor-pointer flex flex-col gap-0.5"
                       >
                         <div className="flex items-center justify-between gap-1">
                           <span className="font-mono text-[10px] font-semibold text-slate-800 dark:text-slate-100 truncate">
