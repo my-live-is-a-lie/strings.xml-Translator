@@ -3,23 +3,46 @@ import { useEffect, useRef } from 'react';
 const FOCUSABLE =
   'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
+/** An open dialog that knows how to close itself. */
+export interface OpenDialog {
+  /** The element carrying `role="dialog"`, which is also where the ref from `useDialog` is attached. */
+  el: HTMLElement;
+  /** Closes this dialog through its own path, never through a synthesised Escape key. */
+  close: () => void;
+}
+
 /**
- * Each open dialog registers its own close callback here, so a single shared piece of chrome (the sheet
- * handle) can close whichever dialog it was rendered into through that dialog's own path instead of
- * synthesising an Escape key and hoping the right handler is the one that hears it.
+ * Every open dialog, in the order it opened. A single shared piece of chrome (the sheet handle) reads this to
+ * find the dialog it belongs in, so it never has to watch the document for dialog elements appearing and
+ * disappearing, and it cannot miss one that mounted before it started listening.
  */
-const closeHandlers = new WeakMap<HTMLElement, () => void>();
+const openDialogs = new Map<HTMLElement, () => void>();
+let snapshot: OpenDialog[] = [];
+const listeners = new Set<() => void>();
 
-/** True when this element is an open dialog that knows how to close itself. */
-export const isClosableDialog = (el: Element | null | undefined): el is HTMLElement =>
-  !!el && el instanceof HTMLElement && closeHandlers.has(el);
+const publish = () => {
+  snapshot = Array.from(openDialogs, ([el, close]) => ({ el, close }));
+  for (const listener of listeners) listener();
+};
 
-/** Closes the dialog that owns `el`. Returns false when nothing was registered for it. */
-export const closeDialog = (el: HTMLElement | null | undefined): boolean => {
-  const close = el ? closeHandlers.get(el) : undefined;
-  if (!close) return false;
-  close();
-  return true;
+/** Subscribe to dialogs opening and closing. Returns the unsubscribe. */
+export const subscribeDialogs = (listener: () => void) => {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+};
+
+/** The open dialogs, oldest first. The same array until one opens or closes, as useSyncExternalStore requires. */
+export const getOpenDialogs = (): OpenDialog[] => snapshot;
+
+const registerDialog = (el: HTMLElement, close: () => void) => {
+  openDialogs.set(el, close);
+  publish();
+};
+
+const unregisterDialog = (el: HTMLElement) => {
+  if (openDialogs.delete(el)) publish();
 };
 
 /**
@@ -70,12 +93,12 @@ export function useDialog<T extends HTMLElement = HTMLDivElement>(isOpen: boolea
       }
     };
 
-    if (container) closeHandlers.set(container, () => onCloseRef.current());
+    if (container) registerDialog(container, () => onCloseRef.current());
 
     document.addEventListener('keydown', onKeyDown, true);
     return () => {
       document.removeEventListener('keydown', onKeyDown, true);
-      if (container) closeHandlers.delete(container);
+      if (container) unregisterDialog(container);
       previouslyFocused?.focus?.();
     };
   }, [isOpen]);
