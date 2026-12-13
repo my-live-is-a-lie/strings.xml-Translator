@@ -766,7 +766,7 @@ const StringListBase: React.FC<StringListProps> = ({
                 type="button"
                 onClick={handleToggleSelectUntranslated}
                 disabled={filteredUntranslated.length === 0 || isBulkTranslating}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200/80 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-medium transition cursor-pointer disabled:opacity-40 disabled:pointer-events-none truncate"
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg panel-raised hover:bg-slate-200/80 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-medium transition cursor-pointer disabled:opacity-40 disabled:pointer-events-none truncate"
                 title={t('select_all_untranslated_strings_in')}
               >
                 {allFilteredUntranslatedSelected ? (
