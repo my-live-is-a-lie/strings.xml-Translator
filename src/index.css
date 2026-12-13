@@ -674,6 +674,15 @@ html:not(.dark) {
   background-color: var(--panel-inset) !important;
 }
 
+/* The sheet handle under a dialog: the strip takes the inset surface token, and the pill is a tint of the
+   app's own text colour, so it reads as a quiet line in every theme without a raw hex per theme. */
+.sheet-handle-strip {
+  background-color: var(--panel-inset);
+}
+.sheet-handle-pill {
+  background-color: color-mix(in srgb, var(--app-text) 26%, transparent);
+}
+
 /* Bind App Accent Classes to Dynamic Theme Tokens */
 .bg-\[\#1EB996\],
 .dark .dark\:bg-\[\#1EB996\],

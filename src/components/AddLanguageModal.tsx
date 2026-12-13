@@ -5,10 +5,12 @@ import { addCustomLanguage, removeCustomLanguage, useCustomLanguages, useT } fro
 import { saveFile } from '../utils/storage/saveFile';
 import { debugIgnored } from '../utils/debug';
 import { generateEnglishUiXml, parseUiXml } from '../i18n/stringsXml';
+import { useDialog } from '../utils/editor/useDialog';
 
 type Props = { onClose: () => void; activeCode: string; onAdded: (code: string) => void; onRemoved: (code: string) => void };
 
 export default function AddLanguageModal({ onClose, activeCode, onAdded, onRemoved }: Props) {
+  const dialogRef = useDialog(true, onClose);
   const { t, tb } = useT();
   const langs = useCustomLanguages();
   const [name, setName] = useState('');
@@ -36,7 +38,9 @@ export default function AddLanguageModal({ onClose, activeCode, onAdded, onRemov
   return createPortal(
     <div className="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-black/50" onClick={onClose}>
       <div
+        ref={dialogRef}
         role="dialog"
+        aria-modal="true"
         className="w-full max-w-md max-h-[90dvh] overflow-y-auto rounded-2xl bg-white dark:bg-[#161922] border border-slate-200 dark:border-[#252C3A] shadow-2xl p-4 flex flex-col gap-3 text-slate-800 dark:text-slate-100"
         onClick={(e) => e.stopPropagation()}
       >
