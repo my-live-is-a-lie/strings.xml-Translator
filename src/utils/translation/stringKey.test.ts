@@ -45,12 +45,15 @@ function stubGemini() {
 
 // The server route that DeepL and Lara batches go through: every call is recorded, and it answers like the server.
 const serverCalls: string[] = [];
+const serverBodies: string[] = [];
 function stubServer() {
   serverCalls.length = 0;
+  serverBodies.length = 0;
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: unknown, init: RequestInit) => {
       serverCalls.push(String(url));
+      serverBodies.push(String(init.body));
       const texts: string[] = JSON.parse(String(init.body)).texts ?? [];
       return new Response(JSON.stringify({ translations: texts.map((t) => `ar-${t}`) }), { status: 200 });
     })
@@ -191,6 +194,47 @@ describe('per-provider transports', () => {
     expect(effectiveStringKey('menu_title')).toBe('menu_title');
     addCustomProvider({ name: 'LT', type: 'libretranslate', apiKey: 'k' });
     expect(effectiveStringKey('menu_title')).toBeUndefined();
+  });
+});
+
+describe('the key only rides on short labels', () => {
+  it('is off for a sentence and on for a bare label, per request', () => {
+    setStringKeyEnabled(true);
+    addCustomProvider({ name: 'DeepL', type: 'deepl', apiKey: 'k:fx' });
+    // Short labels: the name is what tells a translator what the string is.
+    expect(effectiveStringKey('delete_account_button', 'Delete')).toBe('delete_account_button');
+    expect(effectiveStringKey('save_changes_button', 'Save Changes')).toBe('save_changes_button');
+    // A sentence carries its own context, so the key would only cost a request.
+    expect(
+      effectiveStringKey('welcome_text', 'Welcome back! Your changes are saved and ready to share with the team.')
+    ).toBeUndefined();
+  });
+
+  it('still sends the key on a long string for Gemini, which carries it per item', () => {
+    setStringKeyEnabled(true);
+    addCustomProvider({ name: 'Gemini', type: 'gemini', apiKey: 'k-test' });
+    const long = 'Welcome back! Your changes are saved and ready to share with the team.';
+    expect(effectiveStringKey('welcome_text', long)).toBe('welcome_text');
+  });
+
+  it('keeps long strings in the batch and takes short labels out of it', async () => {
+    setStringKeyEnabled(true);
+    setPrefetchEnabled(true);
+    addCustomProvider({ name: 'DeepL', type: 'deepl', apiKey: 'k:fx' });
+    stubServer();
+    await prewarmProviderBatch(
+      ['Delete', 'Welcome back! Your changes are saved and ready to share with the team.'],
+      'ar',
+      'Arabic',
+      ['delete_button', 'welcome_text']
+    );
+    const batches = serverCalls.filter((u) => u.includes('translate-batch'));
+    expect(batches).toHaveLength(1);
+    // The batch carries the sentence and not the label, and no batch body carries a key.
+    const batchBody = serverBodies[serverCalls.findIndex((u) => u.includes('translate-batch'))];
+    expect(batchBody).toContain('Welcome back');
+    expect(batchBody).not.toContain('"Delete"');
+    expect(batchBody).not.toContain('delete_button');
   });
 });
 

@@ -252,7 +252,7 @@ export async function prewarmProviderBatch(
   // The key of the first string with each text (a repeated text with another key goes the per-string way).
   const keyBySrc = new Map<string, string | undefined>();
   sources.forEach((src, i) => {
-    if (!keyBySrc.has(src)) keyBySrc.set(src, effectiveStringKey(names?.[i]));
+    if (!keyBySrc.has(src)) keyBySrc.set(src, effectiveStringKey(names?.[i], src));
   });
   // Only Gemini carries a key per item of a batch. DeepL and Lara take it in a per-request field, so a string that
   // has a key must take the single-string call that sends it: a batch reply cached under that string's keyed entry

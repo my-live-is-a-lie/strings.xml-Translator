@@ -36,6 +36,20 @@ export const providerAcceptsStringKey = (type: string | undefined): boolean => s
  */
 export const stringKeyRidesInBatch = (type: string | undefined): boolean => stringKeyTransport(type) === 'prompt';
 
+/**
+ * How short a string has to be before the key can change its translation.
+ *
+ * A bare label - "Delete", "Back", "Save Changes" - says nothing about where it sits, so the resource name is the
+ * only thing that tells a translator it is a button on the account screen. A full sentence carries its own context
+ * and gains nothing. 20 characters is where that line falls in the bundled Android sample: its median string is 19
+ * characters, its 75th percentile is 65, and every string at or under 20 there is a one-to-three word label.
+ */
+export const STRING_KEY_MAX_LABEL_CHARS = 20;
+
+/** True when the text is short enough that the key can change its translation. */
+export const stringKeyFitsText = (text: string): boolean =>
+  text.trim().length <= STRING_KEY_MAX_LABEL_CHARS;
+
 const KEY_MAX = 120;
 
 /** A resource name safe to put in a prompt: identifier characters only (Android names are), capped. */

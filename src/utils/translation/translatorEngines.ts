@@ -199,7 +199,7 @@ export async function translateSingleSegment(
   // Nothing a translator could change (digits, symbols, a lone placeholder, an email or URL):
   // return it as is, before the cache and before any request.
   if (noTranslationNeeded(segment)) return { text: segment, source: 'glossary' };
-  const stringKey = effectiveStringKey(stringName);
+  const stringKey = effectiveStringKey(stringName, segment);
   const key = cacheKeyFor(segment, directLang, pluralQuantity, undefined, stringKey);
   const cached = cachedSegmentLookup(key);
   if (cached) return cached;
@@ -343,7 +343,7 @@ async function translateSingleSegmentUncached(
   signal?: AbortSignal,
   stringName?: string
 ): Promise<SuggestionResult> {
-  const stringKey = effectiveStringKey(stringName);
+  const stringKey = effectiveStringKey(stringName, segment);
   // The outer whitespace is captured and put back by wrapResult, so a translation keeps
   // the segment's exact surroundings. It must include line breaks, not just spaces and
   // tabs: trim() strips them, and a multiline segment (a pretty-printed ICU block) would

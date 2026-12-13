@@ -47,13 +47,13 @@ export async function prefetchUpcoming(
   // has a key is left to the single-string call that sends it, exactly as prewarmProviderBatch does.
   const ridesInBatch = stringKeyRidesInBatch(provider.type);
   const key = (src: string) =>
-    cacheKeyFor(src, directLang, undefined, undefined, ridesInBatch ? effectiveStringKey(nameOf.get(src)) : undefined);
+    cacheKeyFor(src, directLang, undefined, undefined, ridesInBatch ? effectiveStringKey(nameOf.get(src), src) : undefined);
 
   const plain = upcoming.filter(
     (s) =>
       isBatchSafe(s) &&
       !glossaryMatch(s, directLang, baseLang) &&
-      (ridesInBatch || !effectiveStringKey(nameOf.get(s)))
+      (ridesInBatch || !effectiveStringKey(nameOf.get(s), s))
   );
   const first = plain[0];
   if (first === undefined || cachedSegmentLookup(key(first)) || attempted.has(key(first))) return;
