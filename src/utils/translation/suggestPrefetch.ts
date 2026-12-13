@@ -8,7 +8,7 @@ import { isBatchSafe } from './batchCore';
 import { cacheKeyFor, cachedSegmentLookup } from './translatorCache';
 import { getActiveProvider } from './translatorCore';
 import { glossaryMatch } from './translatorEngines';
-import { effectiveStringKey } from './stringKeySettings';
+import { effectiveStringKey, stringKeyRidesInBatch } from './stringKeySettings';
 import { prewarmProviderBatch } from './translator';
 
 // Strings already sent by a prefetch (keyed like the cache: provider, key, folder, target language and source language,
@@ -43,9 +43,18 @@ export async function prefetchUpcoming(
   upcoming.forEach((s, i) => {
     if (!nameOf.has(s)) nameOf.set(s, names?.[i]);
   });
-  const key = (src: string) => cacheKeyFor(src, directLang, undefined, undefined, effectiveStringKey(nameOf.get(src)));
+  // Only Gemini carries a key per item of a batch. DeepL and Lara take it in a per-request field, so a string that
+  // has a key is left to the single-string call that sends it, exactly as prewarmProviderBatch does.
+  const ridesInBatch = stringKeyRidesInBatch(provider.type);
+  const key = (src: string) =>
+    cacheKeyFor(src, directLang, undefined, undefined, ridesInBatch ? effectiveStringKey(nameOf.get(src)) : undefined);
 
-  const plain = upcoming.filter((s) => isBatchSafe(s) && !glossaryMatch(s, directLang, baseLang));
+  const plain = upcoming.filter(
+    (s) =>
+      isBatchSafe(s) &&
+      !glossaryMatch(s, directLang, baseLang) &&
+      (ridesInBatch || !effectiveStringKey(nameOf.get(s)))
+  );
   const first = plain[0];
   if (first === undefined || cachedSegmentLookup(key(first)) || attempted.has(key(first))) return;
 
