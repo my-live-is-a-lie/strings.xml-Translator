@@ -187,18 +187,24 @@ export const ExternalAiModal: React.FC<Props> = ({ items: selectedItems, reviewP
               const json = requestJson(part, label);
               const suffix = parts.length > 1 ? `-part${i + 1}` : '';
               return (
-                <li key={i} className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 dark:border-slate-700 px-3 py-2">
-                  <span data-ext="part-count" className="text-xs flex-1 min-w-24">
+                <li key={i} className="flex items-start gap-2 rounded-xl border border-slate-200 dark:border-slate-700 px-3 py-2">
+                  <span data-ext="part-count" className="text-xs flex-1 min-w-0 pt-1.5">
                     {parts.length > 1
                       ? t('external_ai_part_count', t('part_of', i + 1, parts.length), part.length)
                       : t('external_ai_string_count', part.length)}
                   </span>
-                  <button type="button" data-ext="copy-text" className="btn-ext" onClick={() => copy(buildTextRequest(buildPrompt(label, 'text', [], sourceLangName(getActiveSourceLang())), json), t('request_copied'))}>
-                    {tb('copy_as_text')}
-                  </button>
-                  <button type="button" data-ext="download" className="btn-ext" onClick={() => downloadText(`strings-to-translate${suffix}.json`, json)}>
-                    {tb('download_file')}
-                  </button>
+                  {/* The two actions share one column at the row's end, so "download file" sits directly under
+                      "copy as text" at every width instead of wrapping to a second row of its own; in the RTL UI
+                      the column lands on the other side with the rest of the layout, and the count keeps the
+                      remaining width beside it. */}
+                  <div className="flex shrink-0 flex-col items-stretch gap-2">
+                    <button type="button" data-ext="copy-text" className="btn-ext whitespace-nowrap" onClick={() => copy(buildTextRequest(buildPrompt(label, 'text', [], sourceLangName(getActiveSourceLang())), json), t('request_copied'))}>
+                      {tb('copy_as_text')}
+                    </button>
+                    <button type="button" data-ext="download" className="btn-ext whitespace-nowrap" onClick={() => downloadText(`strings-to-translate${suffix}.json`, json)}>
+                      {tb('download_file')}
+                    </button>
+                  </div>
                 </li>
               );
             })}
