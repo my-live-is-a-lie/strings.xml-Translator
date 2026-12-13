@@ -654,9 +654,10 @@ html[data-theme="black-hole"] .xml-preview {
 }
 html:not(.dark) {
   --accent-fg: var(--accent-fg-on-light, var(--accent-primary));
-  /* Translated and success text on light surfaces: emerald taken deeper and a little less chroma, so an
-     11px Arabic line reads clearly without losing that it is green (8.55:1 on the panel, 9.10:1 on a card). */
-  --ok-fg: #14523f;
+  /* Translated and success text on light surfaces: a mid emerald, brighter than the earlier #14523f so the
+     line reads as green rather than dull, and still well clear of the surfaces it sits on
+     (6.15:1 on the panel, 6.55:1 on a white card). */
+  --ok-fg: #0e6b45;
 }
 
 /* A side panel's body surface: a measured step below the white cards, so the white chips, the selected
