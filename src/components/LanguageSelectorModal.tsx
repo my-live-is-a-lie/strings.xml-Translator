@@ -79,8 +79,8 @@ export const LanguageSelectorModal: React.FC<LanguageSelectorModalProps> = ({
   const inputClass = 'min-w-0 w-full px-3 py-2 text-xs rounded-xl bg-white dark:bg-[#1A202C] border border-slate-200 dark:border-[#2D384C] text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:border-[#1EB996]';
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-3 sm:p-4 overflow-y-auto animate-in fade-in duration-150">
-      <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="language-modal-title" tabIndex={-1} className="outline-none w-full max-w-xl bg-white dark:bg-[#161A23] rounded-3xl border border-slate-200 dark:border-[#283244] shadow-2xl overflow-hidden flex flex-col my-4 max-h-[88dvh]">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-3 sm:p-4 overflow-hidden animate-in fade-in duration-150">
+      <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="language-modal-title" tabIndex={-1} className="outline-none w-full max-w-xl bg-white dark:bg-[#161A23] rounded-3xl border border-slate-200 dark:border-[#283244] shadow-2xl overflow-hidden flex flex-col max-h-[88dvh]">
         <div className="px-5 py-4 border-b border-slate-100 dark:border-[#242D3D] flex items-center justify-between gap-3 shrink-0">
           <div>
             <h2 data-i18n id="language-modal-title" className="text-base font-semibold text-slate-900 dark:text-white">{t('switch_target_language_2')}</h2>
