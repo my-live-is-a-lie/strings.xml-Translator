@@ -19,8 +19,19 @@ export function DialogSheetHandles() {
   const [target, setTarget] = useState<HTMLElement | null>(null);
 
   useEffect(() => {
+    let retries = 0;
     const sync = () => {
-      const open = Array.from(document.querySelectorAll<HTMLElement>(DIALOG)).filter(isClosableDialog);
+      const dialogs = Array.from(document.querySelectorAll<HTMLElement>(DIALOG));
+      const open = dialogs.filter(isClosableDialog);
+      // A dialog element can land a frame before useDialog has registered its close callback (a dialog that is
+      // already open when the page loads does exactly that), and then no further mutation would ever re-scan for
+      // it. Look again next frame, a bounded number of times.
+      if (!open.length && dialogs.length && retries < 10) {
+        retries += 1;
+        window.requestAnimationFrame(sync);
+        return;
+      }
+      retries = 0;
       const top = open.length ? open[open.length - 1] : null;
       // The handle goes inside the card, which for a full-screen wrapper dialog is its single child.
       setTarget(top ? (sheetTarget(top)?.card ?? top) : null);
