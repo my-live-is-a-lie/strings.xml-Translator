@@ -84,7 +84,7 @@ export const UpdateSourceModal: React.FC<UpdateSourceModalProps> = ({
         aria-labelledby="update-source-title"
         tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-xl bg-white dark:bg-[#1E1F20] rounded-3xl m3-elevation-3 border border-slate-200/80 dark:border-slate-800/80 p-6 flex flex-col gap-4 my-6 outline-none"
+        className="w-full max-w-xl max-h-[calc(100dvh-2rem)] overflow-y-auto bg-white dark:bg-[#1E1F20] rounded-3xl m3-elevation-3 border border-slate-200/80 dark:border-slate-800/80 p-6 flex flex-col gap-4 my-6 outline-none"
       >
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-3">
