@@ -7,18 +7,20 @@ import { sheetTarget } from '../utils/ui/sheetTarget';
 /**
  * How high a dialog sits, as the browser will paint it.
  *
- * The card itself is usually not positioned, and the `z-50`/`z-[120]` that actually decides the order sits on
- * the full-screen wrapper above it, so the answer is the highest z-index anywhere on the way up to the body.
- * An unpositioned card in a plain wrapper answers 0, and then the dialog that opened last wins, which is the
- * order a modal stack is expected to have.
+ * Only the body's own children are compared in the root stacking context, so the answer is the outermost
+ * z-index on the way up to the body, not the highest one: a `z-[999]` card inside a `z-50` wrapper is still
+ * painted below a dialog whose wrapper sits at `z-[120]`. The card itself is usually not positioned, and the
+ * `z-50`/`z-[120]` that decides the order sits on the full-screen wrapper above it. A dialog with no numeric
+ * z-index anywhere answers 0, and then the one that opened last wins, which is the order a modal stack is
+ * expected to have.
  */
 const stackingZ = (el: HTMLElement): number => {
-  let highest = 0;
+  let outermost = 0;
   for (let node: HTMLElement | null = el; node && node !== document.body; node = node.parentElement) {
     const value = Number.parseInt(window.getComputedStyle(node).zIndex, 10);
-    if (!Number.isNaN(value) && value > highest) highest = value;
+    if (!Number.isNaN(value)) outermost = value;
   }
-  return highest;
+  return outermost;
 };
 
 /**
@@ -47,8 +49,10 @@ export function DialogSheetHandles() {
   }, [dialogs]);
 
   // Where the handle goes is a question about layout, so it is answered when the top dialog changes rather than
-  // on every render: the app re-renders on every keystroke behind an open dialog.
-  const card = useMemo(() => (top ? (sheetTarget(top.el)?.card ?? top.el) : null), [top]);
+  // on every render: the app re-renders on every keystroke behind an open dialog. Keyed on the element, because
+  // every publish hands out a new entry object for the same dialog.
+  const topEl = top?.el ?? null;
+  const card = useMemo(() => (topEl ? (sheetTarget(topEl)?.card ?? topEl) : null), [topEl]);
 
   if (!top || !card) return null;
   return createPortal(<SheetHandle onClose={top.close} />, card);

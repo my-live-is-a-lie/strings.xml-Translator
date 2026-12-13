@@ -4,6 +4,8 @@ import { TAP_SLOP, closeThreshold, isTap, rubberBand, shouldClose } from '../uti
 import { sheetTarget } from '../utils/ui/sheetTarget';
 
 const EXIT_MS = 70;
+/** The strip's own height, which the card's bottom padding is set to while the handle is mounted. */
+const STRIP_HEIGHT = 36;
 const SPRING_MS = 280;
 /** After handing the close to the dialog, how long to wait before concluding that it declined. */
 const REFUSAL_CHECK_MS = 250;
@@ -29,8 +31,8 @@ interface SheetHandleProps {
  * It is a real button now, not decoration: focusable, labelled, and it answers Enter and Space, because a press
  * closes the dialog. A cancelled pointer or a lost capture still never closes anything.
  *
- * It stays at the bottom edge of the visible card (sticky), so a tall dialog that scrolls still shows it, and it
- * moves itself back to the end of the card when the dialog adds content after it.
+ * It is pinned to the card's bottom edge, out of the flow, so it never makes the card taller than its own
+ * max-height, and it moves itself back to the end of the card when the dialog adds content after it.
  *
  * The strip deliberately does NOT use `touch-action: none`. On Chrome a large drag on a touch-action:none region
  * makes the browser swallow the click of the next tap for about a second - a plain inert div with that style and
@@ -110,40 +112,26 @@ export function SheetHandle({ onClose }: SheetHandleProps) {
 
   // The handle has to sit on the card's own bottom edge, not inside its padding: these dialogs carry their own
   // p-4/p-5, and a strip placed inside that padding reads as a grey bar pasted in the middle of the card with a
-  // white gap under it. So the touch area is widened past the horizontal padding and the card's bottom padding is
-  // dropped while the handle is mounted, which puts it flush with the edge and lets the card's rounded corner
-  // clip it. Nothing per dialog: it measures whatever padding it finds.
+  // white gap under it.
   //
-  // Two things make that measurement more than a one-off. The width has to be said out loud: `w-full` plus a
-  // negative margin shifts the strip instead of widening it, which left it a padding short of the card's right
-  // edge and put the pill half a padding off the card's centre. And the padding itself moves: a responsive
-  // `px-3.5 sm:p-6` changes with the viewport, so rotating a phone with a dialog open crosses that breakpoint.
+  // It is taken out of the flow instead of being laid out as the card's last child. In flow it added its own
+  // height to the card, and a card that was already at its max-height grew past the screen with it - which is
+  // what put a scrollbar on the page and shifted the dialog off centre. Out of the flow it costs the card
+  // nothing; the padding it sits in is given back to the content so the last row is never underneath it.
   useEffect(() => {
     const el = button.current;
     const card = el ? sheetTarget(el)?.card : null;
     if (!el || !card) return;
-    const fitToPadding = () => {
-      const cs = window.getComputedStyle(card);
-      const left = parseFloat(cs.paddingLeft) || 0;
-      const right = parseFloat(cs.paddingRight) || 0;
-      // Inline margins follow the writing direction; padding does not. In RTL the inline start is the right edge,
-      // so a card with lopsided padding would get the two values the wrong way round and the strip would sit off
-      // its edge. The width is the sum either way.
-      const [start, end] = cs.direction === 'rtl' ? [right, left] : [left, right];
-      el.style.marginInlineStart = start ? `-${start}px` : '';
-      el.style.marginInlineEnd = end ? `-${end}px` : '';
-      el.style.width = left || right ? `calc(100% + ${left + right}px)` : '';
-    };
-    fitToPadding();
-    // Captured once, from the card's own inline style: re-reading the computed value later would only find the
-    // zero written below.
-    const previousBottom = card.style.paddingBottom;
-    if ((parseFloat(window.getComputedStyle(card).paddingBottom) || 0) > 0) card.style.paddingBottom = '0px';
-    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(fitToPadding);
-    observer?.observe(card);
+    const previousPosition = card.style.position;
+    const previousPadding = card.style.paddingBottom;
+    const position = window.getComputedStyle(card).position;
+    if (position !== 'relative' && position !== 'absolute' && position !== 'fixed' && position !== 'sticky') {
+      card.style.position = 'relative'; // the strip is positioned against the card
+    }
+    card.style.paddingBottom = `${STRIP_HEIGHT}px`;
     return () => {
-      observer?.disconnect();
-      card.style.paddingBottom = previousBottom;
+      card.style.position = previousPosition;
+      card.style.paddingBottom = previousPadding;
     };
   }, []);
 
@@ -375,7 +363,7 @@ export function SheetHandle({ onClose }: SheetHandleProps) {
       onKeyUp={(e) => {
         if (e.key === ' ' || e.key === 'Enter') close();
       }}
-      className="sheet-handle-strip sticky bottom-0 flex w-full items-center justify-center h-9 bg-inherit cursor-grab active:cursor-grabbing select-none shrink-0 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--accent-fg)]"
+      className="sheet-handle-strip absolute inset-x-0 bottom-0 flex items-center justify-center h-9 bg-inherit cursor-grab active:cursor-grabbing select-none focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--accent-fg)]"
     >
       {/* Centered in a flex row, so changing the width grows and shrinks it from both ends */}
       <span

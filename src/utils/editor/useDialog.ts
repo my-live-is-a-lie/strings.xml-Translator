@@ -36,13 +36,44 @@ export const subscribeDialogs = (listener: () => void) => {
 /** The open dialogs, oldest first. The same array until one opens or closes, as useSyncExternalStore requires. */
 export const getOpenDialogs = (): OpenDialog[] => snapshot;
 
+/**
+ * The page behind a dialog must not scroll, and it must not move either.
+ *
+ * `overflow: hidden` on the root takes the page's scrollbar away; on a platform that draws a classic scrollbar
+ * that widens the viewport, which both shifts the page content and lets a `position: fixed` dialog centre
+ * itself on a wider box than the screen - the dialog then sits a few pixels left of centre. Giving the root
+ * back the scrollbar's width as padding keeps the content exactly where it was, while the fixed overlay, which
+ * ignores the root's padding, now centres on the whole screen.
+ */
+let unlocked: { overflow: string; paddingRight: string } | null = null;
+
+const lockPageScroll = () => {
+  if (unlocked) return;
+  const root = document.documentElement;
+  const gap = window.innerWidth - root.clientWidth;
+  unlocked = { overflow: root.style.overflow, paddingRight: root.style.paddingRight };
+  root.style.overflow = 'hidden';
+  if (gap > 0) root.style.paddingRight = `${gap}px`;
+};
+
+const unlockPageScroll = () => {
+  if (!unlocked) return;
+  const root = document.documentElement;
+  root.style.overflow = unlocked.overflow;
+  root.style.paddingRight = unlocked.paddingRight;
+  unlocked = null;
+};
+
 const registerDialog = (el: HTMLElement, close: () => void) => {
   openDialogs.set(el, close);
+  if (openDialogs.size === 1) lockPageScroll();
   publish();
 };
 
 const unregisterDialog = (el: HTMLElement) => {
-  if (openDialogs.delete(el)) publish();
+  if (!openDialogs.delete(el)) return;
+  if (openDialogs.size === 0) unlockPageScroll();
+  publish();
 };
 
 /**
