@@ -4,6 +4,7 @@ import {
   SingleStringItem,
   PluralStringItem,
   ArrayStringItem,
+  ArrayElementItem,
   TranslationProject,
   FilterStatus,
   SourceFilter,
@@ -22,6 +23,14 @@ export const defaultExportOptions: ExportOptions = {
   includeComments: true,
   onlyMatchingFilter: false,
 };
+
+/**
+ * The text written for one element of a string-array: its translation, or the source text when it has
+ * none. An element always keeps its place in the list, so the app reading the file sees the same length
+ * and the same order.
+ */
+const arrayElementText = (el: ArrayElementItem): string =>
+  (el.target && el.target.trim() ? el.target : el.source) ?? '';
 
 /**
  * Filters project items based on status filter, search query, and translation source filter.
@@ -353,7 +362,10 @@ export function generateAndroidXml(
         if (!arr) return fullMatch;
 
         const anyTranslated = arr.items.some((el) => el.target && el.target.trim().length > 0);
-        if (!anyTranslated) {
+        // An array that holds no text at all (no elements, or only empty ones) is not untranslated
+        // content, so it keeps its shape instead of being left out with the untranslated strings.
+        const carriesNoText = arr.items.every((el) => !arrayElementText(el).trim());
+        if (!anyTranslated && !carriesNoText) {
           if (!options.fallbackToSource) {
             return '';
           }
@@ -363,18 +375,17 @@ export function generateAndroidXml(
         const localIndentMatch = innerBlock.match(/^[ \t]*(?=<item\b)/m);
         const localItemIndent = localIndentMatch ? localIndentMatch[0] : itemIndent;
 
+        // An array is a list: its length and the position of every element belong to the app that reads
+        // it. So each element is written, and one with no translation carries the source text instead
+        // of being dropped, which would shift every element after it.
         const childLines: string[] = [];
         for (const el of arr.items) {
-          let val = el.target;
-          if (!val || !val.trim()) {
-            if (!options.fallbackToSource) continue;
-            val = el.source;
-          }
-          const encoded = encodeAndroidXmlString(val, options.autoEscapeApostrophes, el.source);
+          const encoded = encodeAndroidXmlString(arrayElementText(el), options.autoEscapeApostrophes, el.source);
           childLines.push(`${localItemIndent}<item>${encoded}</item>`);
         }
 
-        if (childLines.length === 0) return '';
+        // An array with no elements stays an empty array: dropping it would remove the resource.
+        if (childLines.length === 0) return fullMatch;
         return `${openTag}${childLines.join('\n')}\n${closeTag}`;
       }
     );
@@ -463,23 +474,23 @@ export function generateAndroidXml(
       }
     } else if (item.type === 'array') {
       const arr = item as ArrayStringItem;
+      const anyTranslated = arr.items.some((el) => el.target && el.target.trim().length > 0);
+      const carriesNoText = arr.items.every((el) => !arrayElementText(el).trim());
+      // Same rule as the raw-file path: a list with no text in it keeps its shape, and a list with no
+      // translation at all is left out when the fallback is off.
+      if (!anyTranslated && !carriesNoText && !effectiveFallbackToSource) continue;
       const childLines: string[] = [];
 
+      // Every element keeps its place, as in the raw-file path above: an untranslated one carries the
+      // source text, and an array with no elements is still written as an empty array.
       for (const el of arr.items) {
-        let val = el.target;
-        if (!val || !val.trim()) {
-          if (!effectiveFallbackToSource) continue;
-          val = el.source;
-        }
-        const encoded = encodeAndroidXmlString(val, options.autoEscapeApostrophes, el.source);
+        const encoded = encodeAndroidXmlString(arrayElementText(el), options.autoEscapeApostrophes, el.source);
         childLines.push(`${itemIndent}<item>${encoded}</item>`);
       }
 
-      if (childLines.length > 0) {
-        lines.push(`${indent}<string-array name="${arr.name}"${translatableAttr}${formattedAttr}>`);
-        lines.push(...childLines);
-        lines.push(`${indent}</string-array>`);
-      }
+      lines.push(`${indent}<string-array name="${arr.name}"${translatableAttr}${formattedAttr}>`);
+      lines.push(...childLines);
+      lines.push(`${indent}</string-array>`);
     }
   }
 
