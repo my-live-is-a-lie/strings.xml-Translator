@@ -33,9 +33,10 @@ test('external AI dialog matches the mobile Arabic layout', async ({ page }, tes
   const cancel = await dialog.getByRole('button', { name: 'إلغاء', exact: true }).boundingBox();
   const apply = await dialog.locator('#ext-apply').boundingBox();
   const bounds = await dialog.boundingBox();
-  // In the RTL UI the pair sits at the row's end side, which is the dialog's physical left.
-  expect(cancel!.x).toBeGreaterThan(apply!.x);
-  expect(apply!.x - bounds!.x).toBeLessThan(25);
+  // In the RTL UI the pair sits at the row's end side, which is the dialog's physical left, with Apply
+  // first in reading order so Cancel ends up at the outer edge.
+  expect(apply!.x).toBeGreaterThan(cancel!.x);
+  expect(cancel!.x - bounds!.x).toBeLessThan(25);
   await page.screenshot({ path: screenshotPath('external-ai-dialog-verification.png') });
 
   await dialog.locator('#ext-reply').fill('نص عربي للتأكد من اتجاه الكتابة');
