@@ -5,18 +5,14 @@
  * role on a full-screen wrapper that carries the dimmed background, with the card as its only child; the handle
  * has to go inside that card, not at the bottom of the screen, and a drag has to move the card, not the overlay.
  *
- * A dialog can say so itself: a direct child marked `data-sheet-card` is its card, and the dialog is the backdrop.
- * Without the mark, a wrapper is recognised by what only a wrapper looks like: positioned out of the flow
- * (fixed or absolute), covering the viewport in both directions, and holding a single element. Height alone is
- * not enough: an ordinary card that has grown to its max-height covers 90% of the screen too.
+ * A wrapper is recognised by what only a wrapper looks like: positioned out of the flow (fixed or absolute),
+ * covering the viewport in both directions, and holding a single element. Height alone is not enough: an
+ * ordinary card that has grown to its max-height covers 90% of the screen too.
  */
 export interface SheetTarget {
   card: HTMLElement;
   backdrop: HTMLElement | null;
 }
-
-/** Put on the card of a dialog whose `role="dialog"` sits on a full-screen wrapper. */
-export const SHEET_CARD_ATTR = 'data-sheet-card';
 
 const DIALOG = '[role="dialog"], [role="alertdialog"]';
 
@@ -34,10 +30,6 @@ function wrapperCard(dialog: HTMLElement): HTMLElement | null {
 export const sheetTarget = (el: Element | null | undefined): SheetTarget | null => {
   const dialog = el?.closest<HTMLElement>(DIALOG);
   if (!dialog) return null;
-  const marked = Array.from(dialog.children).find(
-    (child): child is HTMLElement => child instanceof HTMLElement && child.hasAttribute(SHEET_CARD_ATTR),
-  );
-  if (marked) return { card: marked, backdrop: dialog };
   const wrapped = wrapperCard(dialog);
   if (wrapped) return { card: wrapped, backdrop: dialog };
   return { card: dialog, backdrop: dialog.parentElement };

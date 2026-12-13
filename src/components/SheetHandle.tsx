@@ -113,19 +113,32 @@ export function SheetHandle({ onClose }: SheetHandleProps) {
   // white gap under it. So the touch area is widened past the horizontal padding and the card's bottom padding is
   // dropped while the handle is mounted, which puts it flush with the edge and lets the card's rounded corner
   // clip it. Nothing per dialog: it measures whatever padding it finds.
+  //
+  // Two things make that measurement more than a one-off. The width has to be said out loud: `w-full` plus a
+  // negative margin shifts the strip instead of widening it, which left it a padding short of the card's right
+  // edge and put the pill half a padding off the card's centre. And the padding itself moves: a responsive
+  // `px-3.5 sm:p-6` changes with the viewport, so rotating a phone with a dialog open crosses that breakpoint.
   useEffect(() => {
     const el = button.current;
     const card = el ? sheetTarget(el)?.card : null;
     if (!el || !card) return;
-    const cs = window.getComputedStyle(card);
-    const left = parseFloat(cs.paddingLeft) || 0;
-    const right = parseFloat(cs.paddingRight) || 0;
-    const bottom = parseFloat(cs.paddingBottom) || 0;
+    const fitToPadding = () => {
+      const cs = window.getComputedStyle(card);
+      const left = parseFloat(cs.paddingLeft) || 0;
+      const right = parseFloat(cs.paddingRight) || 0;
+      el.style.marginInlineStart = left ? `-${left}px` : '';
+      el.style.marginInlineEnd = right ? `-${right}px` : '';
+      el.style.width = left || right ? `calc(100% + ${left + right}px)` : '';
+    };
+    fitToPadding();
+    // Captured once, from the card's own inline style: re-reading the computed value later would only find the
+    // zero written below.
     const previousBottom = card.style.paddingBottom;
-    el.style.marginInlineStart = left ? `-${left}px` : '';
-    el.style.marginInlineEnd = right ? `-${right}px` : '';
-    if (bottom > 0) card.style.paddingBottom = '0px';
+    if ((parseFloat(window.getComputedStyle(card).paddingBottom) || 0) > 0) card.style.paddingBottom = '0px';
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(fitToPadding);
+    observer?.observe(card);
     return () => {
+      observer?.disconnect();
       card.style.paddingBottom = previousBottom;
     };
   }, []);

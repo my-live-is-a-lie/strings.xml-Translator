@@ -2,7 +2,7 @@
 // Where the sheet handle goes: the card itself, or the single card inside a full-screen wrapper. A tall card that
 // has simply reached its max-height must never be taken for a wrapper.
 import { afterEach, describe, expect, it } from 'vitest';
-import { SHEET_CARD_ATTR, sheetTarget } from './sheetTarget';
+import { sheetTarget } from './sheetTarget';
 
 const size = (el: HTMLElement, width: number, height: number) => {
   el.getBoundingClientRect = () =>
@@ -93,16 +93,4 @@ describe('sheetTarget', () => {
     expect(sheetTarget(busy)?.card).toBe(busy);
   });
 
-  it('trusts a card the dialog marks itself, whatever it looks like', () => {
-    const backdrop = make('div');
-    const dialog = make('div', { role: 'dialog' });
-    const header = make('div');
-    const card = make('section', { [SHEET_CARD_ATTR]: '' });
-    dialog.appendChild(header);
-    dialog.appendChild(card);
-    backdrop.appendChild(dialog);
-    document.body.appendChild(backdrop);
-    size(dialog, 300, 200);
-    expect(sheetTarget(card)).toEqual({ card, backdrop: dialog });
-  });
 });

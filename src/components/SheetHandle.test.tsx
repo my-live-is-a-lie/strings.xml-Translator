@@ -153,6 +153,49 @@ describe('SheetHandle', () => {
     root = createRoot(dialog);
   });
 
+  it('re-reads the card padding when the card’s box changes, and stops watching when it goes', () => {
+    act(() => root.unmount());
+    dialog.style.padding = '20px';
+    const callbacks: ResizeObserverCallback[] = [];
+    const observed: Element[] = [];
+    let disconnected = 0;
+    (globalThis as Record<string, unknown>).ResizeObserver = class {
+      constructor(callback: ResizeObserverCallback) {
+        callbacks.push(callback);
+      }
+      observe(el: Element) {
+        observed.push(el);
+      }
+      disconnect() {
+        disconnected += 1;
+      }
+    };
+    try {
+      root = createRoot(dialog);
+      act(() => {
+        root.render(<SheetHandle onClose={onClose} />);
+      });
+      const el = strip();
+      expect(observed).toContain(dialog);
+      expect(el.style.width).toBe('calc(100% + 40px)');
+
+      // what a breakpoint change does under an open dialog: the padding moves, the box does not
+      dialog.style.padding = '0 24px';
+      act(() => {
+        for (const cb of callbacks) cb([{ target: dialog } as unknown as ResizeObserverEntry], {} as ResizeObserver);
+      });
+      expect(el.style.marginInlineStart).toBe('-24px');
+      expect(el.style.marginInlineEnd).toBe('-24px');
+      expect(el.style.width).toBe('calc(100% + 48px)');
+
+      act(() => root.unmount());
+      expect(disconnected).toBe(1);
+    } finally {
+      Reflect.deleteProperty(globalThis, 'ResizeObserver');
+      root = createRoot(dialog);
+    }
+  });
+
   it('restores the dialog and the backdrop when it goes away mid-drag', () => {
     const el = strip();
     fire(el, 'pointerdown', { clientY: 500 });
