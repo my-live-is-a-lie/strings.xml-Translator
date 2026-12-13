@@ -539,7 +539,6 @@ const TableViewBase: React.FC<TableViewProps> = ({
           translationSource: val.trim() ? 'manual' : undefined,
         });
       },
-      placeholder: t('type_translation'),
       className: inputClassName,
     };
     // Multi-line (mobile cards): grows with the text so long translations are fully readable.
