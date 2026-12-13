@@ -628,7 +628,7 @@ export const ImportModal: React.FC<ImportModalProps> = ({
         </div>
 
         {/* Modal Footer */}
-        <div className="p-6 pt-4 flex items-center gap-5">
+        <div className="p-6 pt-4 flex items-center gap-3 sm:gap-5">
           {pendingReport ? (
             <>
               <button onClick={() => setPendingReport(null)} className={FOOTER_SECONDARY_BTN}>
