@@ -29,8 +29,29 @@ export const defaultExportOptions: ExportOptions = {
  * none. An element always keeps its place in the list, so the app reading the file sees the same length
  * and the same order.
  */
-const arrayElementText = (el: ArrayElementItem): string =>
-  (el.target && el.target.trim() ? el.target : el.source) ?? '';
+const arrayElementText = (el: ArrayElementItem): string => (el.target?.trim() ? el.target : el.source);
+
+const hasAnyTranslation = (arr: ArrayStringItem): boolean => arr.items.some((el) => Boolean(el.target.trim()));
+
+/**
+ * Whether a string-array is left out of the export: it holds text, none of it is translated, and the
+ * fallback is off. A list with no text at all (no elements, or only empty ones) is not untranslated
+ * content, so it keeps its shape. Both export paths ask this one question, so they cannot drift apart.
+ */
+const shouldOmitArray = (arr: ArrayStringItem, fallbackToSource: boolean): boolean => {
+  const hasAnyText = arr.items.some((el) => Boolean(arrayElementText(el).trim()));
+  return !hasAnyTranslation(arr) && hasAnyText && !fallbackToSource;
+};
+
+/**
+ * The <item> lines of a string-array. An array is a list: its length and the position of every element
+ * belong to the app that reads the file, so each element is written and an untranslated one carries the
+ * source text instead of being dropped, which would shift every element after it.
+ */
+const renderArrayItems = (arr: ArrayStringItem, itemIndent: string, options: ExportOptions): string[] =>
+  arr.items.map(
+    (el) => `${itemIndent}<item>${encodeAndroidXmlString(arrayElementText(el), options.autoEscapeApostrophes, el.source)}</item>`
+  );
 
 /**
  * Filters project items based on status filter, search query, and translation source filter.
@@ -361,31 +382,18 @@ export function generateAndroidXml(
         const arr = itemMap.get(`array:${name}`) as ArrayStringItem | undefined;
         if (!arr) return fullMatch;
 
-        const anyTranslated = arr.items.some((el) => el.target && el.target.trim().length > 0);
-        // An array that holds no text at all (no elements, or only empty ones) is not untranslated
-        // content, so it keeps its shape instead of being left out with the untranslated strings.
-        const carriesNoText = arr.items.every((el) => !arrayElementText(el).trim());
-        if (!anyTranslated && !carriesNoText) {
-          if (!options.fallbackToSource) {
-            return '';
-          }
-          return fullMatch;
-        }
+        // This path edits the original file in place, so it only runs for a full export; the forced
+        // fallback of a filter-only export never reaches it (see effectiveFallbackToSource below).
+        if (shouldOmitArray(arr, options.fallbackToSource)) return '';
+        // Nothing translated: an array with no text at all (no elements, or only empty ones) keeps its
+        // shape, and with the fallback on the block is already right in the file. Both stay byte for
+        // byte rather than being rebuilt.
+        if (!hasAnyTranslation(arr)) return fullMatch;
 
         const localIndentMatch = innerBlock.match(/^[ \t]*(?=<item\b)/m);
         const localItemIndent = localIndentMatch ? localIndentMatch[0] : itemIndent;
 
-        // An array is a list: its length and the position of every element belong to the app that reads
-        // it. So each element is written, and one with no translation carries the source text instead
-        // of being dropped, which would shift every element after it.
-        const childLines: string[] = [];
-        for (const el of arr.items) {
-          const encoded = encodeAndroidXmlString(arrayElementText(el), options.autoEscapeApostrophes, el.source);
-          childLines.push(`${localItemIndent}<item>${encoded}</item>`);
-        }
-
-        // An array with no elements stays an empty array: dropping it would remove the resource.
-        if (childLines.length === 0) return fullMatch;
+        const childLines = renderArrayItems(arr, localItemIndent, options);
         return `${openTag}${childLines.join('\n')}\n${closeTag}`;
       }
     );
@@ -474,19 +482,10 @@ export function generateAndroidXml(
       }
     } else if (item.type === 'array') {
       const arr = item as ArrayStringItem;
-      const anyTranslated = arr.items.some((el) => el.target && el.target.trim().length > 0);
-      const carriesNoText = arr.items.every((el) => !arrayElementText(el).trim());
-      // Same rule as the raw-file path: a list with no text in it keeps its shape, and a list with no
-      // translation at all is left out when the fallback is off.
-      if (!anyTranslated && !carriesNoText && !effectiveFallbackToSource) continue;
-      const childLines: string[] = [];
-
-      // Every element keeps its place, as in the raw-file path above: an untranslated one carries the
-      // source text, and an array with no elements is still written as an empty array.
-      for (const el of arr.items) {
-        const encoded = encodeAndroidXmlString(arrayElementText(el), options.autoEscapeApostrophes, el.source);
-        childLines.push(`${itemIndent}<item>${encoded}</item>`);
-      }
+      // Same rule as the raw-file path, with the fallback this path actually uses: it is also forced on
+      // when every exported string is untranslated, which the in-place path never sees.
+      if (shouldOmitArray(arr, effectiveFallbackToSource)) continue;
+      const childLines = renderArrayItems(arr, itemIndent, options);
 
       lines.push(`${indent}<string-array name="${arr.name}"${translatableAttr}${formattedAttr}>`);
       lines.push(...childLines);
