@@ -381,6 +381,7 @@ export const UI_STRINGS: Record<string, { en: string; ar: string }> = {
   "empty_string": { en: "Empty string", ar: "نص فارغ" },
   "search": { en: "Search", ar: "بحث" },
   "close_drawer": { en: "Close drawer", ar: "إغلاق القائمة" },
+  "close_dialog": { en: "Close dialog", ar: "إغلاق النافذة" },
   "close_search": { en: "Close search", ar: "إغلاق البحث" },
   "sort_by_length_off": { en: "Sort by length: off", ar: "فرز حسب الطول: معطّل" },
   "shortest_first": { en: "Shortest first", ar: "الأقصر أولاً" },

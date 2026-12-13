@@ -674,6 +674,13 @@ html:not(.dark) {
   background-color: var(--panel-inset) !important;
 }
 
+/* The sheet handle under a dialog: no band of its own, so it can never read as a strip pasted inside
+   a card that has its own padding - the card's own surface shows behind it. The pill is a tint of the
+   app's own text colour, which works in every theme without a raw hex per theme. */
+.sheet-handle-pill {
+  background-color: color-mix(in srgb, var(--app-text) 26%, transparent);
+}
+
 /* Bind App Accent Classes to Dynamic Theme Tokens */
 .bg-\[\#1EB996\],
 .dark .dark\:bg-\[\#1EB996\],

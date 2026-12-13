@@ -5,6 +5,7 @@ import { Header } from './components/Header';
 import { applyAppTheme, getInitialAppTheme, AppTheme } from './utils/ui/theme';
 import { applyAppDirection } from './utils/editor/direction';
 import { StringList } from './components/StringList';
+import { DialogSheetHandles } from './components/DialogSheetHandles';
 import { StringsListDrawer } from './components/StringsListDrawer';
 import { TranslationEditor } from './components/TranslationEditor';
 import { TableView } from './components/TableView';
@@ -1058,6 +1059,9 @@ currentItem ? (
         paddingRight: 'var(--safe-area-inset-right, env(safe-area-inset-right, 0px))',
       }}
     >
+      {/* One sheet handle for whichever dialog is open; it portals itself into the top-most dialog */}
+      <DialogSheetHandles />
+
       {!splitActive && (activeView === 'editor' ? slideAway(headerNode) : headerNode)}
 
       {splitActive && (

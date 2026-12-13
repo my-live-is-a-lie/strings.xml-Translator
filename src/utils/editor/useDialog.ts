@@ -4,6 +4,25 @@ const FOCUSABLE =
   'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 /**
+ * Each open dialog registers its own close callback here, so a single shared piece of chrome (the sheet
+ * handle) can close whichever dialog it was rendered into through that dialog's own path instead of
+ * synthesising an Escape key and hoping the right handler is the one that hears it.
+ */
+const closeHandlers = new WeakMap<HTMLElement, () => void>();
+
+/** True when this element is an open dialog that knows how to close itself. */
+export const isClosableDialog = (el: Element | null | undefined): el is HTMLElement =>
+  !!el && el instanceof HTMLElement && closeHandlers.has(el);
+
+/** Closes the dialog that owns `el`. Returns false when nothing was registered for it. */
+export const closeDialog = (el: HTMLElement | null | undefined): boolean => {
+  const close = el ? closeHandlers.get(el) : undefined;
+  if (!close) return false;
+  close();
+  return true;
+};
+
+/**
  * Keyboard accessibility for modal dialogs: moves focus into the dialog when it opens, keeps Tab inside it,
  * closes on Escape, and gives focus back to the element that opened it.
  * Attach the returned ref to the dialog container (the element with role="dialog").
@@ -51,9 +70,12 @@ export function useDialog<T extends HTMLElement = HTMLDivElement>(isOpen: boolea
       }
     };
 
+    if (container) closeHandlers.set(container, () => onCloseRef.current());
+
     document.addEventListener('keydown', onKeyDown, true);
     return () => {
       document.removeEventListener('keydown', onKeyDown, true);
+      if (container) closeHandlers.delete(container);
       previouslyFocused?.focus?.();
     };
   }, [isOpen]);

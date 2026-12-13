@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Trash2, Upload, X } from 'lucide-react';
 import { useT } from '../i18n/i18n';
+import { useDialog } from '../utils/editor/useDialog';
 import {
   addFontFiles,
   buildFamilies,
@@ -15,6 +16,7 @@ import {
 type Props = { target: FontTarget; onClose: () => void };
 
 export default function AddFontModal({ target, onClose }: Props) {
+  const dialogRef = useDialog(true, onClose);
   const { t, tb } = useT();
   const snap = useFonts();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -44,7 +46,9 @@ export default function AddFontModal({ target, onClose }: Props) {
     <>
       <div className="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-black/50" onClick={onClose}>
         <div
+          ref={dialogRef}
           role="dialog"
+          aria-modal="true"
           className="w-full max-w-md max-h-[90dvh] overflow-y-auto rounded-2xl bg-white dark:bg-[#161922] border border-slate-200 dark:border-[#252C3A] shadow-2xl flex flex-col gap-3 text-slate-800 dark:text-slate-100"
           onClick={(e) => e.stopPropagation()}
         >
