@@ -5,6 +5,8 @@ import { sheetTarget } from '../utils/ui/sheetTarget';
 
 const EXIT_MS = 70;
 const SPRING_MS = 280;
+/** After handing the close to the dialog, how long to wait before concluding that it declined. */
+const REFUSAL_CHECK_MS = 250;
 const SPRING = 'cubic-bezier(0.34, 1.56, 0.64, 1)';
 const PILL_TRANSITION = `width 160ms ease-out, transform ${SPRING_MS}ms ${SPRING}`;
 
@@ -17,7 +19,8 @@ interface SheetHandleProps {
  * The pill at the bottom of a dialog, behaving like the Android navigation-bar gesture.
  *  - A single press closes the dialog with the same short shrink-and-fly-up the drag uses.
  *  - Dragging UP: the dialog follows the finger and shrinks into a small card (no fading). Letting go far
- *    enough, or with a quick flick, closes it the same way, otherwise it springs back.
+ *    enough, or with a quick flick, closes it the same way, otherwise it springs back. What counts is where the
+ *    finger is when it lets go, so dragging up and coming back to the start does not close.
  *  - Dragging DOWN: rubber-band resistance. The dialog moves down a little while it grows, and the pill sinks;
  *    letting go springs both back.
  *
@@ -26,11 +29,18 @@ interface SheetHandleProps {
  * It is a real button now, not decoration: focusable, labelled, and it answers Enter and Space, because a press
  * closes the dialog. A cancelled pointer or a lost capture still never closes anything.
  *
+ * It stays at the bottom edge of the visible card (sticky), so a tall dialog that scrolls still shows it, and it
+ * moves itself back to the end of the card when the dialog adds content after it.
+ *
  * The strip deliberately does NOT use `touch-action: none`. On Chrome a large drag on a touch-action:none region
  * makes the browser swallow the click of the next tap for about a second - a plain inert div with that style and
  * no listeners reproduces it - which showed up as "the first tap after closing with the handle does nothing".
  * Instead a non-passive touchmove listener stops the dialog from scrolling itself while a drag is running, which
  * leaves the browser's tap handling alone.
+ *
+ * The close is handed to the dialog's own onClose, which may decline (busy, asks to confirm first). When the
+ * dialog is still there shortly after, the card springs back and the handle answers again, instead of being left
+ * shrunk and dead.
  *
  * Every style it writes is restored on unmount, so a dialog that goes away mid-drag cannot leave the next one
  * shrunk or its backdrop transparent.
@@ -46,7 +56,9 @@ export function SheetHandle({ onClose }: SheetHandleProps) {
     lastY: number;
     lastT: number;
     velocity: number;
+    /** Where the finger is now, in px above where it started (negative = below). Not the furthest it has been. */
     dy: number;
+    /** The furthest the finger has been from where it started, any direction: decides tap versus drag. */
     maxDist: number;
     threshold: number;
     startedAt: number;
@@ -54,6 +66,8 @@ export function SheetHandle({ onClose }: SheetHandleProps) {
   const touched = useRef<{ card: HTMLElement; backdrop: HTMLElement | null } | null>(null);
   const detach = useRef<(() => void) | null>(null);
   const timer = useRef<number | null>(null);
+  const refusal = useRef<number | null>(null);
+  const mounted = useRef(false);
   const closing = useRef(false);
   const dragged = useRef(false);
   const onCloseRef = useRef(onClose);
@@ -116,14 +130,31 @@ export function SheetHandle({ onClose }: SheetHandleProps) {
     };
   }, []);
 
-  useEffect(
-    () => () => {
+  // Content the dialog adds later (an error line, a footer that appears after a click) is appended by React after
+  // this button, which would leave the handle in the middle of the card. Keep it the last child. The parent check
+  // matters: once React has removed the handle there is nothing to put back.
+  useEffect(() => {
+    const el = button.current;
+    const card = el?.parentElement;
+    if (!el || !card) return;
+    const keepLast = () => {
+      if (el.parentNode === card && card.lastElementChild !== el) card.appendChild(el);
+    };
+    const observer = new MutationObserver(keepLast);
+    observer.observe(card, { childList: true });
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
       if (timer.current !== null) window.clearTimeout(timer.current);
+      if (refusal.current !== null) window.clearTimeout(refusal.current);
       detach.current?.();
       restore();
-    },
-    [],
-  );
+    };
+  }, []);
 
   const parts = (el: HTMLElement) => sheetTarget(el);
 
@@ -184,9 +215,28 @@ export function SheetHandle({ onClose }: SheetHandleProps) {
   const exit = (el: HTMLElement) => {
     const p = parts(el);
     if (!p) return;
+    // Remembered so restore() can undo it, which a press (no drag before it) would otherwise leave behind.
+    touched.current = p;
     p.card.style.transition = `transform ${EXIT_MS}ms cubic-bezier(0.4, 0, 1, 1)`;
     p.card.style.transform = `translateY(${-window.innerHeight * 0.5}px) scale(0.3)`;
     dim(p.backdrop, 0, `background-color ${EXIT_MS}ms ease-out`);
+  };
+
+  /**
+   * Asks the dialog to close, then checks that it did. A dialog whose own onClose declines (it is busy, or asks
+   * to confirm first) stays mounted; the card then springs back and the handle answers again, instead of
+   * staying shrunk with a handle that no longer responds.
+   */
+  const handOver = () => {
+    timer.current = null;
+    onCloseRef.current();
+    refusal.current = window.setTimeout(() => {
+      refusal.current = null;
+      const el = button.current;
+      if (!mounted.current || !el || !el.isConnected) return;
+      closing.current = false;
+      springBack(el);
+    }, REFUSAL_CHECK_MS);
   };
 
   /** The one way out of here: the same animation for a press, a drag and the keyboard. Runs once. */
@@ -197,12 +247,12 @@ export function SheetHandle({ onClose }: SheetHandleProps) {
     const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches ?? false;
     if (!el || reduce) {
       restore();
-      onCloseRef.current();
+      handOver();
       return;
     }
     setPill(0, false);
     exit(el);
-    timer.current = window.setTimeout(() => onCloseRef.current(), EXIT_MS);
+    timer.current = window.setTimeout(handOver, EXIT_MS);
   };
 
   // Not memoised on purpose: it reads the live refs and the paint helpers of this render, and the window
@@ -277,7 +327,7 @@ export function SheetHandle({ onClose }: SheetHandleProps) {
     d.lastY = e.clientY;
     d.lastT = e.timeStamp;
     const moved = d.startY - e.clientY; // positive = upwards
-    d.dy = Math.max(d.dy, moved);
+    d.dy = moved; // where the finger is now: letting go back at the start must not close
     d.maxDist = Math.max(d.maxDist, Math.abs(moved), Math.abs(e.clientX - d.startX));
     if (moved > 0) paintUp(e.currentTarget, moved);
     else paintDown(e.currentTarget, -moved);
@@ -308,7 +358,7 @@ export function SheetHandle({ onClose }: SheetHandleProps) {
       onKeyUp={(e) => {
         if (e.key === ' ' || e.key === 'Enter') close();
       }}
-      className="sheet-handle-strip flex w-full items-center justify-center h-9 bg-transparent cursor-grab active:cursor-grabbing select-none shrink-0 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--accent-fg)]"
+      className="sheet-handle-strip sticky bottom-0 flex w-full items-center justify-center h-9 bg-inherit cursor-grab active:cursor-grabbing select-none shrink-0 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--accent-fg)]"
     >
       {/* Centered in a flex row, so changing the width grows and shrinks it from both ends */}
       <span

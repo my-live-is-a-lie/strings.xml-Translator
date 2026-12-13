@@ -21,7 +21,7 @@ export const closeThreshold = (dialogHeight: number): number => {
 };
 
 export interface SheetRelease {
-  /** Furthest the finger travelled upwards, in px. */
+  /** How far above where it started the finger is at the moment it lets go, in px (negative = below). */
   dy: number;
   /** Last measured speed, px per ms, positive upwards. */
   velocity: number;

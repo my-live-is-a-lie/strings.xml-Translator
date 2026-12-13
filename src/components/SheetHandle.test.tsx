@@ -63,6 +63,7 @@ const press = (fromY: number, toY: number, steps = 1, stepMs = 10) => {
 };
 
 const settle = () => act(() => void vi.advanceTimersByTime(200));
+const advance = (ms: number) => act(() => void vi.advanceTimersByTime(ms));
 
 describe('SheetHandle', () => {
   it('closes on a single press, through the same exit animation as a drag', () => {
@@ -92,6 +93,18 @@ describe('SheetHandle', () => {
     press(500, 200, 10);
     settle();
     expect(closed).toBe(1);
+  });
+
+  it('does not close when the finger goes far up and comes back to where it started', () => {
+    dialog.getBoundingClientRect = () => ({ height: 800, width: 400, top: 0, left: 0, right: 400, bottom: 800, x: 0, y: 0, toJSON: () => ({}) });
+    const el = strip();
+    fire(el, 'pointerdown', { clientY: 500 });
+    fire(el, 'pointermove', { clientY: 200, timeStamp: 100 }); // 300px up, past the 150px threshold
+    fire(el, 'pointermove', { clientY: 500, timeStamp: 600 }); // and back to the start
+    fire(el, 'pointerup', { clientY: 500 });
+    settle();
+    expect(closed).toBe(0);
+    expect(dialog.style.transform).toBe('');
   });
 
   it('never closes on a cancelled pointer, however far it went', () => {
@@ -152,5 +165,77 @@ describe('SheetHandle', () => {
     expect(backdrop.style.backgroundColor).toBe('');
     expect(backdrop.style.backdropFilter).toBe('');
     root = createRoot(dialog); // keep afterEach happy
+  });
+
+  describe('when the dialog declines to close', () => {
+    it('springs the card back and answers the next press, instead of staying shrunk and dead', () => {
+      press(500, 500);
+      advance(70); // the exit has run and the dialog was asked to close
+      expect(closed).toBe(1);
+      expect(dialog.style.transform).toContain('scale(0.3)');
+
+      advance(300); // it is still here, so it did not close
+      expect(dialog.style.transform).toBe('');
+      expect(backdrop.style.backgroundColor).toBe('');
+
+      press(500, 500);
+      advance(70);
+      expect(closed).toBe(2);
+    });
+
+    it('does the same when the exit animation is skipped for reduced motion', () => {
+      Object.defineProperty(window, 'matchMedia', {
+        configurable: true,
+        writable: true,
+        value: () => ({ matches: true }),
+      });
+      try {
+        press(500, 500);
+        expect(closed).toBe(1);
+        advance(300);
+        press(500, 500);
+        expect(closed).toBe(2);
+      } finally {
+        Reflect.deleteProperty(window, 'matchMedia');
+      }
+    });
+
+    it('leaves everything alone when the dialog did close and the handle went with it', () => {
+      press(500, 500);
+      advance(70);
+      expect(closed).toBe(1);
+      act(() => root.unmount()); // the dialog closed, so the handle is gone
+      advance(400);
+      expect(dialog.style.transform).toBe('');
+      expect(closed).toBe(1);
+      root = createRoot(dialog); // keep afterEach happy
+    });
+  });
+
+  describe('inside a dialog that scrolls', () => {
+    it('sticks to the bottom edge of the visible card', () => {
+      const cls = strip().className.split(/\s+/);
+      expect(cls).toContain('sticky');
+      expect(cls).toContain('bottom-0');
+    });
+
+    it('moves back to the end of the card when content is added after it', async () => {
+      const late = document.createElement('p');
+      dialog.appendChild(late); // what React does with a line that appears after the handle was mounted
+      await act(async () => {
+        await Promise.resolve();
+      });
+      expect(dialog.lastElementChild).toBe(strip());
+    });
+
+    it('does not put the handle back once it has been removed', async () => {
+      const el = strip();
+      act(() => root.unmount());
+      await act(async () => {
+        await Promise.resolve();
+      });
+      expect(el.isConnected).toBe(false);
+      root = createRoot(dialog); // keep afterEach happy
+    });
   });
 });
