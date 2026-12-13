@@ -507,13 +507,9 @@ export const ImportModal: React.FC<ImportModalProps> = ({
                     : 'border-slate-200 dark:border-slate-700 focus:border-[#0B57D0] focus:ring-2 focus:ring-[#0B57D0]/20'
                 }`}
               />
-              {showNameMissing ? (
+              {showNameMissing && (
                 <p role="alert" className="mt-1 text-[11px] text-rose-600 dark:text-rose-400">
                   {t('project_name_required')}
-                </p>
-              ) : (
-                <p className="mt-1 text-[11px] text-slate-400 dark:text-slate-500">
-                  {t('project_name_export_hint')}
                 </p>
               )}
             </div>
@@ -652,9 +648,9 @@ export const ImportModal: React.FC<ImportModalProps> = ({
                   onLoadSample();
                   onClose();
                 }}
-                className="py-2 text-xs text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white font-medium cursor-pointer"
+                className="py-2 text-xs text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white font-medium cursor-pointer whitespace-nowrap"
               >
-                <span data-i18n>{t('load_sample_app')}</span>
+                <span data-i18n>{t('load_sample')}</span>
               </button>
               <button ref={startButtonRef} onClick={handleProcessImport} className={`ms-auto ${FOOTER_PRIMARY_BTN}`}>
                 {tb('start_translating')}
