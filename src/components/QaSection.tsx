@@ -32,7 +32,7 @@ export const QaSection: React.FC<QaSectionProps> = ({ project, isAr, onSelectStr
   return (
     <div
       id="drawer-qa-checks-section"
-      className="flex flex-col shrink-0 rounded-2xl border border-slate-200/90 dark:border-[#2F384B] bg-slate-100/80 dark:bg-[#202634] p-3.5 gap-3"
+      className="flex flex-col shrink-0 rounded-2xl border border-slate-200/90 dark:border-[#2F384B] panel-raised p-3.5 gap-3"
     >
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
@@ -76,7 +76,7 @@ export const QaSection: React.FC<QaSectionProps> = ({ project, isAr, onSelectStr
           className={`flex flex-col gap-1 p-2.5 rounded-xl border text-start transition cursor-pointer ${
             qaDrawerFilter === 'placeholder' && qaDrawerExpanded
               ? 'bg-rose-500/15 border-rose-500/50 ring-1 ring-rose-500/30'
-              : 'bg-white dark:bg-[#171C27] border-slate-200/80 dark:border-[#2B3346] hover:border-rose-500/40'
+              : 'panel-inset border-slate-200/80 dark:border-[#2B3346] hover:border-rose-500/40'
           }`}
         >
           <div className="flex items-center justify-between gap-1">
@@ -112,7 +112,7 @@ export const QaSection: React.FC<QaSectionProps> = ({ project, isAr, onSelectStr
           className={`flex flex-col gap-1 p-2.5 rounded-xl border text-start transition cursor-pointer ${
             qaDrawerFilter === 'html' && qaDrawerExpanded
               ? 'bg-amber-500/15 border-amber-500/50 ring-1 ring-amber-500/30'
-              : 'bg-white dark:bg-[#171C27] border-slate-200/80 dark:border-[#2B3346] hover:border-amber-500/40'
+              : 'panel-inset border-slate-200/80 dark:border-[#2B3346] hover:border-amber-500/40'
           }`}
         >
           <div className="flex items-center justify-between gap-1">

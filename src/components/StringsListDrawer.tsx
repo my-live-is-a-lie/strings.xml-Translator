@@ -110,7 +110,7 @@ const StringsListDrawerBase: React.FC<StringsListDrawerProps> = ({
   };
 
   return (
-    <div className={`fixed inset-0 z-50 ${always ? '' : 'md:hidden'} flex`} style={{ direction: 'ltr', justifyContent: inlineSign() === -1 ? 'flex-start' : 'flex-end' }}>
+    <div data-open-panel className={`fixed inset-0 z-50 ${always ? '' : 'md:hidden'} flex`} style={{ direction: 'ltr', justifyContent: inlineSign() === -1 ? 'flex-start' : 'flex-end' }}>
       {/* Backdrop with 200ms snappy fade */}
       <div
         ref={backdropRef}
@@ -220,10 +220,11 @@ const StringsListDrawerBase: React.FC<StringsListDrawerProps> = ({
           currentDeltaXRef.current = 0;
           gestureRef.current = null;
         }}
-        className={`relative w-72 sm:w-80 max-w-[85vw] h-dvh max-h-dvh overflow-hidden bg-white dark:bg-[#161922] ${inlineSign() === -1 ? 'border-r slide-in-from-left' : 'border-l slide-in-from-right'} border-slate-200 dark:border-[#252C3A] shadow-2xl z-10 flex flex-col animate-in duration-200 touch-pan-y will-change-transform`}
+        className={`relative w-72 sm:w-80 max-w-[85vw] h-dvh max-h-dvh overflow-hidden panel-surface ${inlineSign() === -1 ? 'border-r slide-in-from-left' : 'border-l slide-in-from-right'} border-slate-200 dark:border-[#252C3A] shadow-2xl z-10 flex flex-col animate-in duration-200 touch-pan-y will-change-transform`}
       >
         {/* Drawer Header */}
-        <div className="relative flex items-center justify-between gap-2 px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] border-b border-slate-200/80 dark:border-[#252C3A]">
+        {/* The title row keeps its own white surface: only the list body below it takes the panel step. */}
+        <div className="relative flex items-center justify-between gap-2 px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] border-b border-slate-200/80 dark:border-[#252C3A] bg-white dark:bg-[#161922]">
           <span data-i18n
             className="text-xs font-bold text-slate-800 dark:text-slate-100 transition-opacity duration-200"
             style={{ opacity: searchOpen ? 0 : 1 }}
@@ -233,7 +234,7 @@ const StringsListDrawerBase: React.FC<StringsListDrawerProps> = ({
           <div className="flex items-center gap-1">
             <button
               onClick={openSearch}
-              className="w-8 h-8 inline-flex items-center justify-center rounded-xl text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#202634] transition cursor-pointer"
+              className="w-8 h-8 inline-flex items-center justify-center rounded-xl text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#202634] transition cursor-pointer"
               style={{ opacity: searchOpen ? 0 : 1, pointerEvents: searchOpen ? 'none' : 'auto' }}
               tabIndex={searchOpen ? -1 : 0}
               title={t('search')}
@@ -243,7 +244,7 @@ const StringsListDrawerBase: React.FC<StringsListDrawerProps> = ({
             </button>
             <button
               onClick={handleCloseButton}
-              className="w-8 h-8 inline-flex items-center justify-center rounded-xl text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#202634] transition cursor-pointer"
+              className="w-8 h-8 inline-flex items-center justify-center rounded-xl text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#202634] transition cursor-pointer"
               title={
                 !searchOpen
                   ? t('close_drawer')
@@ -308,6 +309,7 @@ const StringsListDrawerBase: React.FC<StringsListDrawerProps> = ({
             onBulkUpdateTranslations={onBulkUpdateTranslations}
             onResetItemHistory={onResetItemHistory}
             hideSearch
+            panelSurface
           />
         </div>
       </aside>

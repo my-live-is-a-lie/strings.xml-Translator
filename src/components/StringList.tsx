@@ -43,6 +43,10 @@ interface StringListProps {
   onResetItemHistory?: (id: string) => void;
   /** The host (mobile drawer) provides its own search field in its header. */
   hideSearch?: boolean;
+  /** Paints the list on the side-panel surface instead of the plain card white (drawer and sidebar). */
+  panelSurface?: boolean;
+  /** Keeps the search/filters block on plain white above that surface (the desktop sidebar's header row). */
+  panelHeaderWhite?: boolean;
 }
 
 // Wrapped with React.memo below: re-renders only when its props change
@@ -64,6 +68,8 @@ const StringListBase: React.FC<StringListProps> = ({
   onBulkUpdateTranslations,
   onResetItemHistory,
   hideSearch = false,
+  panelSurface = false,
+  panelHeaderWhite = false,
 }) => {
   const { t, tb } = useT();
   const isAr = appLang === 'ar';
@@ -340,7 +346,7 @@ const StringListBase: React.FC<StringListProps> = ({
   };
 
   return (
-    <div className="relative flex flex-col h-full overflow-hidden bg-white dark:bg-[#131314] border-e border-slate-200/80 dark:border-slate-800/80 select-none">
+    <div className={`relative flex flex-col h-full overflow-hidden ${panelSurface ? 'panel-surface' : 'bg-white'} dark:bg-[#131314] border-e border-slate-200/80 dark:border-slate-800/80 select-none`}>
       {externalAiOpen && (
         <ExternalAiModal
           items={items.filter((i) => checkedIds.has(i.id))}
@@ -368,7 +374,7 @@ const StringListBase: React.FC<StringListProps> = ({
       {/* Search & Filter Header */}
       <div
         ref={headerRef}
-        className="sticky top-0 z-30 p-3.5 border-b border-slate-100 dark:border-slate-800/80 bg-white dark:bg-[#131314]"
+        className={`sticky top-0 z-30 p-3.5 border-b border-slate-100 dark:border-slate-800/80 ${panelSurface && !panelHeaderWhite ? 'panel-surface' : 'bg-white'} dark:bg-[#131314]`}
       >
         <div ref={collapseInnerRef}>
         {!hideSearch && (
@@ -387,7 +393,7 @@ const StringListBase: React.FC<StringListProps> = ({
           {searchQuery && (
             <button
               onClick={() => onSearchChange('')}
-              className="p-0.5 rounded-full text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+              className="p-0.5 rounded-full text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200"
               title={t('clear_search')}
             >
               <X className="w-3.5 h-3.5" />
@@ -444,7 +450,7 @@ const StringListBase: React.FC<StringListProps> = ({
                 className={`inline-flex shrink-0 items-center gap-1 px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition cursor-pointer m3-state-layer ${
                   isSelected
                     ? 'bg-[#D3E3FD] text-[#041E49] dark:bg-[#0842A0] dark:text-[#D3E3FD]'
-                    : 'bg-transparent text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-700/80 hover:bg-slate-100 dark:hover:bg-slate-800'
+                    : 'bg-[var(--panel-raised)] text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-700/80 hover:bg-slate-100 dark:hover:bg-[#2a3243]'
                 }`}
               >
                 <span>{chip.label}</span>
@@ -458,7 +464,7 @@ const StringListBase: React.FC<StringListProps> = ({
         {/* Translation source summary + QA checks, merged into one collapsible card */}
         <div
           id="sidebar-translation-stats-summary"
-          className="rounded-xl bg-slate-50/90 dark:bg-[#191C24] border border-slate-200/80 dark:border-slate-800/90"
+          className="rounded-xl panel-raised border border-slate-200/80 dark:border-slate-800/90"
         >
           {/* The whole header row is one tap target, open or closed: the title, the badges and the chevron
               all live inside the same button, so tapping anywhere on the row toggles it. "Show all" stays a
@@ -530,7 +536,7 @@ const StringListBase: React.FC<StringListProps> = ({
               className={`flex items-center justify-between gap-1.5 px-2.5 py-1.5 rounded-lg border text-start transition cursor-pointer ${
                 aiOn
                   ? 'bg-amber-500/15 border-amber-500/50 text-amber-800 dark:text-amber-200 ring-1 ring-amber-500/30'
-                  : 'bg-white dark:bg-[#13161C] border-slate-200/70 dark:border-slate-800 hover:border-amber-500/40 text-slate-700 dark:text-slate-200'
+                  : 'panel-inset border-slate-200/70 dark:border-slate-800 hover:border-amber-500/40 text-slate-700 dark:text-slate-200'
               }`}
             >
               <div className="flex items-center gap-1.5 min-w-0">
@@ -552,7 +558,7 @@ const StringListBase: React.FC<StringListProps> = ({
               className={`flex items-center justify-between gap-1.5 px-2.5 py-1.5 rounded-lg border text-start transition cursor-pointer ${
                 manualOn
                   ? 'bg-[#1EB996]/15 border-[#1EB996]/50 text-emerald-900 dark:text-emerald-200 ring-1 ring-[#1EB996]/30'
-                  : 'bg-white dark:bg-[#13161C] border-slate-200/70 dark:border-slate-800 hover:border-[#1EB996]/40 text-slate-700 dark:text-slate-200'
+                  : 'panel-inset border-slate-200/70 dark:border-slate-800 hover:border-[#1EB996]/40 text-slate-700 dark:text-slate-200'
               }`}
             >
               <div className="flex items-center gap-1.5 min-w-0">
@@ -628,7 +634,7 @@ const StringListBase: React.FC<StringListProps> = ({
               className={`flex items-center justify-between gap-1.5 px-2.5 py-1.5 rounded-lg border text-start transition cursor-pointer ${
                 qaFilter === 'placeholder'
                   ? 'bg-rose-500/15 border-rose-500/50 text-rose-800 dark:text-rose-200 ring-1 ring-rose-500/30'
-                  : 'bg-white dark:bg-[#13161C] border-slate-200/70 dark:border-slate-800 hover:border-rose-500/40 text-slate-700 dark:text-slate-200'
+                  : 'panel-inset border-slate-200/70 dark:border-slate-800 hover:border-rose-500/40 text-slate-700 dark:text-slate-200'
               }`}
             >
               <div className="flex items-center gap-1.5 min-w-0">
@@ -666,7 +672,7 @@ const StringListBase: React.FC<StringListProps> = ({
               className={`flex items-center justify-between gap-1.5 px-2.5 py-1.5 rounded-lg border text-start transition cursor-pointer ${
                 qaFilter === 'html'
                   ? 'bg-amber-500/15 border-amber-500/50 text-amber-800 dark:text-amber-200 ring-1 ring-amber-500/30'
-                  : 'bg-white dark:bg-[#13161C] border-slate-200/70 dark:border-slate-800 hover:border-amber-500/40 text-slate-700 dark:text-slate-200'
+                  : 'panel-inset border-slate-200/70 dark:border-slate-800 hover:border-amber-500/40 text-slate-700 dark:text-slate-200'
               }`}
             >
               <div className="flex items-center gap-1.5 min-w-0">
@@ -717,7 +723,7 @@ const StringListBase: React.FC<StringListProps> = ({
                         key={iss.id}
                         type="button"
                         onClick={() => onSelect(iss.itemId)}
-                        className="w-full text-start px-2 py-1.5 rounded-lg bg-white dark:bg-[#13161C] border border-rose-200/70 dark:border-rose-900/40 hover:border-rose-400 transition cursor-pointer flex flex-col gap-0.5"
+                        className="w-full text-start px-2 py-1.5 rounded-lg panel-inset border border-rose-200/70 dark:border-rose-900/40 hover:border-rose-400 transition cursor-pointer flex flex-col gap-0.5"
                       >
                         <div className="flex items-center justify-between gap-1">
                           <span className="font-mono text-[10px] font-semibold text-slate-800 dark:text-slate-100 truncate">
@@ -760,7 +766,7 @@ const StringListBase: React.FC<StringListProps> = ({
                 type="button"
                 onClick={handleToggleSelectUntranslated}
                 disabled={filteredUntranslated.length === 0 || isBulkTranslating}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200/80 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-medium transition cursor-pointer disabled:opacity-40 disabled:pointer-events-none truncate"
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[var(--panel-raised)] border border-slate-200/80 dark:border-slate-800/90 hover:bg-slate-100 dark:hover:bg-[#2a3243] text-slate-700 dark:text-slate-200 font-medium transition cursor-pointer disabled:opacity-40 disabled:pointer-events-none truncate"
                 title={t('select_all_untranslated_strings_in')}
               >
                 {allFilteredUntranslatedSelected ? (
@@ -777,7 +783,7 @@ const StringListBase: React.FC<StringListProps> = ({
                 <button
                   type="button"
                   onClick={() => setCheckedIds(new Set())}
-                  className="px-1.5 py-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition cursor-pointer shrink-0"
+                  className="px-1.5 py-1 text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 transition cursor-pointer shrink-0"
                   title={t('clear_selection')}
                 >
                   {tb('clear')}

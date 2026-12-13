@@ -539,7 +539,6 @@ const TableViewBase: React.FC<TableViewProps> = ({
           translationSource: val.trim() ? 'manual' : undefined,
         });
       },
-      placeholder: t('type_translation'),
       className: inputClassName,
     };
     // Multi-line (mobile cards): grows with the text so long translations are fully readable.
@@ -813,7 +812,7 @@ const TableViewBase: React.FC<TableViewProps> = ({
                   className={`inline-flex shrink-0 whitespace-nowrap items-center gap-1 px-3 py-1.5 rounded-full text-xs font-medium capitalize transition cursor-pointer m3-state-layer ${
                     isSelected
                       ? 'bg-[#D3E3FD] text-[#041E49] dark:bg-[#0842A0] dark:text-[#D3E3FD]'
-                      : 'bg-transparent text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800'
+                      : 'bg-[var(--panel-raised)] text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-[#2a3243]'
                   }`}
                 >
                   {isSelected && <Check className="w-3 h-3 stroke-[2.5]" />}

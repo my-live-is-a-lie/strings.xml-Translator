@@ -122,7 +122,7 @@ const StringListRowBase: React.FC<StringListRowProps> = ({
                 e.stopPropagation();
                 onToggleChecked(item.id);
               }}
-              className="pointer-events-auto relative z-10 w-[22px] h-[22px] flex items-center justify-center rounded hover:bg-slate-200/70 dark:hover:bg-slate-700/70 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition shrink-0 cursor-pointer"
+              className="pointer-events-auto relative z-10 w-[22px] h-[22px] flex items-center justify-center rounded hover:bg-slate-200/70 dark:hover:bg-slate-700/70 text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 transition shrink-0 cursor-pointer"
               title={t('select_for_bulk_translation_2')}
             >
               {isChecked ? (

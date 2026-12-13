@@ -42,6 +42,10 @@
 
     /* Dynamic App Accent Color Tokens (Default: Teal) */
     --accent-primary: #1eb996;
+    /* Foreground variants of the same teal, so accent text and icons are readable before the picked
+       swatch lands on the root and in every theme. */
+    --accent-fg-on-light: #006647;
+    --accent-fg-on-dark: #00deaf;
     --accent-on-primary: #10151c;
     --accent-hover: #19a585;
     --accent-active: #158c71;
@@ -51,6 +55,16 @@
     --accent-border: #16695e;
     --accent-soft: rgba(30, 185, 150, 0.15);
     --accent-ring: rgba(30, 185, 150, 0.25);
+
+    /* Surface of a side panel's body (the strings list drawer): a step below the white cards so the
+       white chips, the selected row and the text separate from it, while it stays lighter than the
+       page behind it, so the panel still reads as raised. Kept deliberately off pure white: one small
+       step up from the earlier #f6f8fa, which read as a grey slab beside the white cards. */
+    --panel-bg: #fcfdfe;
+    /* A card that sits on that surface (translation source summary, QA checks, the bulk-select chip):
+       lighter than the panel so it reads as raised out of it, with its inner wells a step back down. */
+    --panel-raised: #ffffff;
+    --panel-inset: #f6f8fa;
   }
 
   /* Explicit Day / Light Theme on :root */
@@ -71,6 +85,10 @@
   :root[data-theme="night"] {
     --color-scheme: dark;
     --app-bg: #111318;
+    /* Dark mode keeps exactly the surface the drawer body already had. */
+    --panel-bg: #131314;
+    --panel-raised: #202634;
+    --panel-inset: #171c27;
     --app-text: #e2e2e6;
     --app-surface: #151922;
     --app-subtle: #141822;
@@ -113,79 +131,103 @@
   }
 
   html[data-accent="teal"] {
-    --accent-primary: #1eb996;
-    --accent-on-primary: #10151c;
-    --accent-hover: #19a585;
-    --accent-active: #158c71;
-    --accent-muted: #185f54;
-    --accent-muted-hover: #1c6f63;
-    --accent-muted-active: #144f46;
-    --accent-border: #16695e;
-    --accent-soft: rgba(30, 185, 150, 0.15);
-    --accent-ring: rgba(30, 185, 150, 0.25);
+    --accent-primary: #00a884;
+    --accent-fg-on-dark: #00deaf;
+    --accent-fg-on-light: #006647;
+    --accent-fill: #00a884;
+    --accent-fill-2: #008769;
+    --accent-on-primary: #1e232f;
+    --accent-hover: #009877;
+    --accent-active: #00896b;
+    --accent-muted: #2e6b58;
+    --accent-muted-hover: #377460;
+    --accent-muted-active: #256250;
+    --accent-border: #00896b;
+    --accent-soft: rgba(0, 168, 132, 0.15);
+    --accent-ring: rgba(0, 168, 132, 0.25);
   }
 
   html[data-accent="blue"] {
     --accent-primary: #3b82f6;
+    --accent-fg-on-dark: #a2c6ff;
+    --accent-fg-on-light: #0352c2;
+    --accent-fill: #3b82f6;
+    --accent-fill-2: #1c64d6;
     --accent-on-primary: #10151c;
-    --accent-hover: #2563eb;
-    --accent-active: #1d4ed8;
-    --accent-muted: #1e3a8a;
-    --accent-muted-hover: #1d4ed8;
-    --accent-muted-active: #172554;
-    --accent-border: #1d4ed8;
+    --accent-hover: #2d74e6;
+    --accent-active: #1e65d7;
+    --accent-muted: #32558f;
+    --accent-muted-hover: #3a5e98;
+    --accent-muted-active: #2a4d86;
+    --accent-border: #1e65d7;
     --accent-soft: rgba(59, 130, 246, 0.15);
     --accent-ring: rgba(59, 130, 246, 0.25);
   }
 
   html[data-accent="violet"] {
     --accent-primary: #8b5cf6;
+    --accent-fg-on-dark: #c8bcff;
+    --accent-fg-on-light: #6b34ce;
+    --accent-fill: #8b5cf6;
+    --accent-fill-2: #723dd6;
     --accent-on-primary: #10151c;
-    --accent-hover: #7c3aed;
-    --accent-active: #6d28d9;
-    --accent-muted: #4c1d95;
-    --accent-muted-hover: #5b21b6;
-    --accent-muted-active: #3b0764;
-    --accent-border: #6d28d9;
+    --accent-hover: #7e4de6;
+    --accent-active: #723dd7;
+    --accent-muted: #55418d;
+    --accent-muted-hover: #5d4a96;
+    --accent-muted-active: #4d3983;
+    --accent-border: #723dd7;
     --accent-soft: rgba(139, 92, 246, 0.15);
     --accent-ring: rgba(139, 92, 246, 0.25);
   }
 
   html[data-accent="rose"] {
     --accent-primary: #f43f5e;
+    --accent-fg-on-dark: #ffafb3;
+    --accent-fg-on-light: #b5002d;
+    --accent-fill: #f43f5e;
+    --accent-fill-2: #d10b42;
     --accent-on-primary: #10151c;
-    --accent-hover: #e11d48;
-    --accent-active: #be123c;
-    --accent-muted: #881337;
-    --accent-muted-hover: #9f1239;
-    --accent-muted-active: #4c0519;
-    --accent-border: #be123c;
+    --accent-hover: #e32c51;
+    --accent-active: #d31244;
+    --accent-muted: #933b44;
+    --accent-muted-hover: #9d444d;
+    --accent-muted-active: #89323c;
+    --accent-border: #d31244;
     --accent-soft: rgba(244, 63, 94, 0.15);
     --accent-ring: rgba(244, 63, 94, 0.25);
   }
 
   html[data-accent="amber"] {
     --accent-primary: #f59e0b;
+    --accent-fg-on-dark: #ffb659;
+    --accent-fg-on-light: #924200;
+    --accent-fill: #d08400;
+    --accent-fill-2: #a76900;
     --accent-on-primary: #10151c;
-    --accent-hover: #d97706;
-    --accent-active: #b45309;
-    --accent-muted: #78350f;
-    --accent-muted-hover: #92400e;
-    --accent-muted-active: #451a03;
-    --accent-border: #b45309;
+    --accent-hover: #e39100;
+    --accent-active: #d08500;
+    --accent-muted: #a27640;
+    --accent-muted-hover: #ac7f49;
+    --accent-muted-active: #996d36;
+    --accent-border: #d08500;
     --accent-soft: rgba(245, 158, 11, 0.15);
     --accent-ring: rgba(245, 158, 11, 0.25);
   }
 
   html[data-accent="cyan"] {
     --accent-primary: #06b6d4;
+    --accent-fg-on-dark: #00d7fa;
+    --accent-fg-on-light: #00617d;
+    --accent-fill: #00a3bf;
+    --accent-fill-2: #008299;
     --accent-on-primary: #10151c;
-    --accent-hover: #0891b2;
-    --accent-active: #0e7490;
-    --accent-muted: #164e63;
-    --accent-muted-hover: #155e75;
-    --accent-muted-active: #083344;
-    --accent-border: #0e7490;
+    --accent-hover: #00a7c3;
+    --accent-active: #0098b1;
+    --accent-muted: #3a7a89;
+    --accent-muted-hover: #448393;
+    --accent-muted-active: #317280;
+    --accent-border: #0098b1;
     --accent-soft: rgba(6, 182, 212, 0.15);
     --accent-ring: rgba(6, 182, 212, 0.25);
   }
@@ -240,6 +282,40 @@
 
 .m3-state-layer:active {
   transform: scale(0.985);
+}
+
+/* A filter chip that is switched on changes shape: the frame eases from the pill the row is built on to a soft
+   near-square, and eases back when it is switched off. The corner and the fill share one short ease-out so they
+   settle together instead of the colour arriving first. The radius does not change the element's box, so nothing
+   around a chip moves while it animates.
+
+   The resting corner is 13px rather than Tailwind's rounded-full. A pill there is an effectively infinite radius,
+   and a radius that large is clamped to half the box when it is painted, so a transition away from it holds the
+   shape at the pill for the whole duration and then jumps: it looks like a snap, not a morph. Two finite radii,
+   13px for the 26px tall chip and 6px when it is on, interpolate the whole way and the shape actually moves.
+
+   Pressing a chip or the Filters button shrinks it a little and holds that while the finger stays down; the press
+   is driven by pointer events on the control, so touch and mouse behave the same and a drag off releases it. */
+[data-quick-filters-bar] [data-filter],
+[data-quick-filters-btn] {
+  transition-property: border-radius, background-color, border-color, color, transform;
+  transition-duration: 140ms;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  touch-action: manipulation;
+}
+
+[data-quick-filters-bar] [data-filter][data-pressed='true'],
+[data-quick-filters-btn][data-pressed='true'] {
+  transform: scale(0.96);
+  transition-duration: 90ms;
+  transition-timing-function: cubic-bezier(0.33, 1, 0.68, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-quick-filters-bar] [data-filter],
+  [data-quick-filters-btn] {
+    transition: none;
+  }
 }
 
 /* Custom subtle scrollbar */
@@ -317,7 +393,8 @@
   color: #0550ae;
 }
 .xml-preview .xml-tok-comment {
-  color: #6e7781;
+  /* #6e7781 read at 4.27:1 on the preview's own surface; one step darker clears it at 6.0:1. */
+  color: #57606a;
 }
 .xml-preview .xml-tok-decl {
   color: #d1242f;
@@ -566,12 +643,46 @@ html[data-theme="black-hole"] .xml-preview {
   mask-composite: exclude;
 }
 
+/* Accent used as a foreground colour: lightened on dark surfaces, darkened on light ones, so accent text and
+   icons stay readable whichever swatch is picked. Fills, buttons, borders and backgrounds keep --accent-primary.
+   Every light value clears 7:1 against white (small text's AAA level), not just the 4.5:1 floor, because an
+   Arabic translation line at 11px reads lighter than its own colour: the thin strokes are mostly antialiased
+   edge, so a colour at 4.5:1 looks washed out on a phone. */
+:root {
+  --accent-fg: var(--accent-fg-on-dark, var(--accent-primary));
+  /* Translated / success text: emerald on dark, darkened on light for the same reason as the accent. */
+  --ok-fg: #6ee7b7;
+}
+html:not(.dark) {
+  --accent-fg: var(--accent-fg-on-light, var(--accent-primary));
+  /* Translated and success text on light surfaces: a mid emerald, brighter than the earlier #14523f so the
+     line reads as green rather than dull, and still well clear of the surfaces it sits on
+     (6.15:1 on the panel, 6.55:1 on a white card). */
+  --ok-fg: #0e6b45;
+}
+
+/* A side panel's body surface: a measured step below the white cards, so the white chips, the selected
+   row and the text separate from it while the panel stays lighter than the page behind it. */
+.panel-surface {
+  background-color: var(--panel-bg) !important;
+}
+/* A card on that surface, and the wells inside it. */
+.panel-raised {
+  background-color: var(--panel-raised) !important;
+}
+.panel-inset {
+  background-color: var(--panel-inset) !important;
+}
+
 /* Bind App Accent Classes to Dynamic Theme Tokens */
 .bg-\[\#1EB996\],
 .dark .dark\:bg-\[\#1EB996\],
 .bg-\[\#0B57D0\],
 .dark .dark\:bg-\[\#A8C7FA\] {
-  background-color: var(--accent-primary) !important;
+  /* Filled accent surfaces paint with the swatch's fill: the swatch colour darkened only as far as a white
+     label needs. The label itself is always white, so no accent colour can hand a button a dark label. */
+  background-color: var(--accent-fill, var(--accent-primary)) !important;
+  color: #ffffff !important;
 }
 
 .dark .dark\:text-\[\#062E6F\] {
@@ -581,40 +692,55 @@ html[data-theme="black-hole"] .xml-preview {
 .hover\:bg-\[\#19A585\]:hover,
 .dark .dark\:hover\:bg-\[\#19A585\]:hover,
 .hover\:bg-\[\#0842A0\]:hover {
-  background-color: var(--accent-hover) !important;
+  /* Hovering a filled accent surface lightens the fill a little without dropping the white label's contrast. */
+  background-color: color-mix(in srgb, var(--accent-fill, var(--accent-primary)) 92%, #ffffff) !important;
 }
 
 .active\:bg-\[\#158C71\]:active {
-  background-color: var(--accent-active) !important;
+  background-color: color-mix(in srgb, var(--accent-fill, var(--accent-primary)) 88%, #000000) !important;
 }
 
+/* Secondary filled buttons sit at the same depth as the primary fill, one small step deeper, so a pair of
+   actions reads as one colour family instead of two different depths. */
 .bg-\[\#185F54\] {
-  background-color: var(--accent-muted) !important;
+  background-color: var(--accent-fill-2, var(--accent-fill, var(--accent-primary))) !important;
 }
 
 .hover\:bg-\[\#1C6F63\]:hover {
-  background-color: var(--accent-muted-hover) !important;
+  background-color: color-mix(in srgb, var(--accent-fill-2, var(--accent-fill, var(--accent-primary))) 88%, #ffffff) !important;
 }
 
 .active\:bg-\[\#144F46\]:active {
-  background-color: var(--accent-muted-active) !important;
+  background-color: color-mix(in srgb, var(--accent-fill-2, var(--accent-fill, var(--accent-primary))) 86%, #000000) !important;
 }
 
 .text-\[\#1EB996\],
 .dark .dark\:text-\[\#1EB996\],
 .text-\[\#0B57D0\],
 .dark .dark\:text-\[\#A8C7FA\] {
-  color: var(--accent-primary) !important;
+  color: var(--accent-fg) !important;
 }
 
-/* Accent-colored TEXT on light backgrounds: darken the accent so it keeps at least 4.5:1 contrast */
-html:not(.dark) .text-\[\#1EB996\],
-html:not(.dark) .text-\[\#0B57D0\] {
-  color: color-mix(in srgb, var(--accent-primary) 62%, black) !important;
+/* Translated text and success marks: emerald-700 on white is 5.6:1, which reads thin at 11px, so on light
+   surfaces every emerald step used as text moves one measured step darker. The order between the steps is kept
+   (500 lighter than 600/700) and dark mode is untouched. */
+html:not(.dark) .text-emerald-500 {
+  color: #047857 !important;
+}
+html:not(.dark) .text-emerald-600,
+html:not(.dark) .text-emerald-700 {
+  color: var(--ok-fg) !important;
+}
+
+/* The AI marker (sparkles) and warning text: amber-400/500 on white are 1.4:1 and 2.1:1, so on light
+   surfaces they move to a measured amber that clears 3:1 for the icon and 4.5:1 for the label. */
+html:not(.dark) .text-amber-400,
+html:not(.dark) .text-amber-500 {
+  color: #b45309 !important;
 }
 
 .fill-\[\#1EB996\] {
-  fill: var(--accent-primary) !important;
+  fill: var(--accent-fg) !important;
 }
 
 .border-\[\#16695E\] {
@@ -623,7 +749,7 @@ html:not(.dark) .text-\[\#0B57D0\] {
 
 .border-\[\#1EB996\],
 .focus\:border-\[\#1EB996\]:focus {
-  border-color: var(--accent-primary) !important;
+  border-color: var(--accent-fg) !important;
 }
 
 .bg-\[\#1EB996\]\/10,
@@ -1222,52 +1348,72 @@ html.dark .tv-bg { box-shadow: none; }
 }
 
 /* Accent binding for the remaining hardcoded green/blue utility classes (ring, outline, borders and tints with opacity, hover/focus text) */
-.accent-\[\#0B57D0\] { accent-color: var(--accent-primary) !important; }
-.accent-\[\#1EB996\] { accent-color: var(--accent-primary) !important; }
+.accent-\[\#0B57D0\] { accent-color: var(--accent-fg) !important; }
+.accent-\[\#1EB996\] { accent-color: var(--accent-fg) !important; }
 .bg-\[\#0B57D0\]\/10 { background-color: color-mix(in srgb, var(--accent-primary) 10%, transparent) !important; }
 .bg-\[\#0B57D0\]\/5 { background-color: color-mix(in srgb, var(--accent-primary) 5%, transparent) !important; }
 .bg-\[\#1EB996\]\/12 { background-color: color-mix(in srgb, var(--accent-primary) 12%, transparent) !important; }
 .bg-\[\#1EB996\]\/15 { background-color: color-mix(in srgb, var(--accent-primary) 15%, transparent) !important; }
-.border-\[\#0B57D0\] { border-color: var(--accent-primary) !important; }
+.border-\[\#0B57D0\] { border-color: var(--accent-fg) !important; }
 .border-\[\#0B57D0\]\/40 { border-color: color-mix(in srgb, var(--accent-primary) 40%, transparent) !important; }
 .border-\[\#1EB996\]\/25 { border-color: color-mix(in srgb, var(--accent-primary) 25%, transparent) !important; }
 .border-\[\#1EB996\]\/30 { border-color: color-mix(in srgb, var(--accent-primary) 30%, transparent) !important; }
 .border-\[\#1EB996\]\/40 { border-color: color-mix(in srgb, var(--accent-primary) 40%, transparent) !important; }
 .border-\[\#1EB996\]\/50 { border-color: color-mix(in srgb, var(--accent-primary) 50%, transparent) !important; }
-.dark .dark\:bg-\[\#0842A0\] { background-color: var(--accent-hover) !important; }
-.dark .dark\:bg-\[\#0842A0\]\/70 { background-color: color-mix(in srgb, var(--accent-hover) 70%, transparent) !important; }
+/* Chips and badges painted with the accent carry a white label, and paint with the fill rather than the
+   swatch itself, so a light accent cannot leave a pale chip with pale text on it. */
+.dark .dark\:bg-\[\#0842A0\] { background-color: var(--accent-fill, var(--accent-primary)) !important; color: #ffffff !important; }
+.dark .dark\:bg-\[\#0842A0\]\/70 { background-color: color-mix(in srgb, var(--accent-fill, var(--accent-primary)) 70%, transparent) !important; color: #ffffff !important; }
 .dark .dark\:bg-\[\#1EB996\]\/15 { background-color: color-mix(in srgb, var(--accent-primary) 15%, transparent) !important; }
 .dark .dark\:bg-\[\#1EB996\]\/20 { background-color: color-mix(in srgb, var(--accent-primary) 20%, transparent) !important; }
 .dark .dark\:bg-\[\#1EB996\]\/5 { background-color: color-mix(in srgb, var(--accent-primary) 5%, transparent) !important; }
 .dark .dark\:bg-\[\#A8C7FA\]\/10 { background-color: color-mix(in srgb, var(--accent-primary) 10%, transparent) !important; }
-.dark .dark\:border-\[\#1EB996\] { border-color: var(--accent-primary) !important; }
-.dark .dark\:border-\[\#A8C7FA\] { border-color: var(--accent-primary) !important; }
+.dark .dark\:border-\[\#1EB996\] { border-color: var(--accent-fg) !important; }
+.dark .dark\:border-\[\#A8C7FA\] { border-color: var(--accent-fg) !important; }
 .dark .dark\:border-\[\#A8C7FA\]\/40 { border-color: color-mix(in srgb, var(--accent-primary) 40%, transparent) !important; }
-.dark .dark\:focus-visible\:outline-\[\#A8C7FA\]:focus-visible { outline-color: var(--accent-primary) !important; }
-.dark .dark\:focus-within\:ring-\[\#A8C7FA\]:focus-within { --tw-ring-color: var(--accent-primary) !important; }
-.dark .dark\:focus\:border-\[\#A8C7FA\]:focus { border-color: var(--accent-primary) !important; }
+.dark .dark\:focus-visible\:outline-\[\#A8C7FA\]:focus-visible { outline-color: var(--accent-fg) !important; }
+.dark .dark\:focus-within\:ring-\[\#A8C7FA\]:focus-within { --tw-ring-color: var(--accent-fg) !important; }
+.dark .dark\:focus\:border-\[\#A8C7FA\]:focus { border-color: var(--accent-fg) !important; }
 .dark .dark\:hover\:bg-\[\#1EB996\]\/25:hover { background-color: color-mix(in srgb, var(--accent-primary) 25%, transparent) !important; }
-.dark .dark\:hover\:border-\[\#A8C7FA\]:hover { border-color: var(--accent-primary) !important; }
-.dark .dark\:hover\:text-\[\#1EB996\]:hover { color: var(--accent-primary) !important; }
+.dark .dark\:hover\:border-\[\#A8C7FA\]:hover { border-color: var(--accent-fg) !important; }
+.dark .dark\:hover\:text-\[\#1EB996\]:hover { color: var(--accent-fg) !important; }
 .dark .dark\:ring-\[\#1EB996\]\/30 { --tw-ring-color: color-mix(in srgb, var(--accent-primary) 30%, transparent) !important; }
 .dark .dark\:ring-\[\#A8C7FA\]\/30 { --tw-ring-color: color-mix(in srgb, var(--accent-primary) 30%, transparent) !important; }
-.focus-visible\:outline-\[\#0B57D0\]:focus-visible { outline-color: var(--accent-primary) !important; }
-.focus-within\:ring-\[\#0B57D0\]:focus-within { --tw-ring-color: var(--accent-primary) !important; }
-.focus-within\:ring-\[\#1EB996\]:focus-within { --tw-ring-color: var(--accent-primary) !important; }
-.focus\:border-\[\#0B57D0\]:focus { border-color: var(--accent-primary) !important; }
-.focus\:ring-\[\#0B57D0\]:focus { --tw-ring-color: var(--accent-primary) !important; }
+.focus-visible\:outline-\[\#0B57D0\]:focus-visible { outline-color: var(--accent-fg) !important; }
+.focus-within\:ring-\[\#0B57D0\]:focus-within { --tw-ring-color: var(--accent-fg) !important; }
+.focus-within\:ring-\[\#1EB996\]:focus-within { --tw-ring-color: var(--accent-fg) !important; }
+.focus\:border-\[\#0B57D0\]:focus { border-color: var(--accent-fg) !important; }
+.focus\:ring-\[\#0B57D0\]:focus { --tw-ring-color: var(--accent-fg) !important; }
 .focus\:ring-\[\#0B57D0\]\/20:focus { --tw-ring-color: color-mix(in srgb, var(--accent-primary) 20%, transparent) !important; }
 .focus\:ring-\[\#1EB996\]\/30:focus { --tw-ring-color: color-mix(in srgb, var(--accent-primary) 30%, transparent) !important; }
 .focus\:ring-\[\#1EB996\]\/40:focus { --tw-ring-color: color-mix(in srgb, var(--accent-primary) 40%, transparent) !important; }
 .hover\:bg-\[\#0B57D0\]\/20:hover { background-color: color-mix(in srgb, var(--accent-primary) 20%, transparent) !important; }
 .hover\:bg-\[\#1EB996\]\/10:hover { background-color: color-mix(in srgb, var(--accent-primary) 10%, transparent) !important; }
 .hover\:bg-\[\#1EB996\]\/20:hover { background-color: color-mix(in srgb, var(--accent-primary) 20%, transparent) !important; }
-.hover\:border-\[\#0B57D0\]:hover { border-color: var(--accent-primary) !important; }
+.hover\:border-\[\#0B57D0\]:hover { border-color: var(--accent-fg) !important; }
 .hover\:border-\[\#1EB996\]\/40:hover { border-color: color-mix(in srgb, var(--accent-primary) 40%, transparent) !important; }
-.hover\:text-\[\#1EB996\]:hover { color: var(--accent-primary) !important; }
+.hover\:text-\[\#1EB996\]:hover { color: var(--accent-fg) !important; }
 .ring-\[\#0B57D0\]\/30 { --tw-ring-color: color-mix(in srgb, var(--accent-primary) 30%, transparent) !important; }
 .ring-\[\#1EB996\]\/30 { --tw-ring-color: color-mix(in srgb, var(--accent-primary) 30%, transparent) !important; }
 .ring-\[\#1EB996\]\/40 { --tw-ring-color: color-mix(in srgb, var(--accent-primary) 40%, transparent) !important; }
 .border-\[\#1EB996\]\/60 { border-color: color-mix(in srgb, var(--accent-primary) 60%, transparent) !important; }
 .dark .dark\:hover\:border-t-\[\#1EB996\]\/60:hover { border-top-color: color-mix(in srgb, var(--accent-primary) 60%, transparent) !important; }
 .hover\:border-t-\[\#0B57D0\]\/60:hover { border-top-color: color-mix(in srgb, var(--accent-primary) 60%, transparent) !important; }
+
+/* The panel surface must survive the light-mode blanket overrides above (they force every aside and every
+   dark:bg-[#131314] element to plain white). Same specificity, later in the file, so it wins. This one rule
+   carries both side panels: the strings list drawer and the desktop sidebar. Their header rows keep their own
+   white because they carry their own background, so anything added at the bottom of the override block above
+   has to leave .panel-surface alone. */
+html:not(.dark) .panel-surface,
+html[data-theme="day"] .panel-surface {
+  background-color: var(--panel-bg) !important;
+}
+html:not(.dark) .panel-raised,
+html[data-theme="day"] .panel-raised {
+  background-color: var(--panel-raised) !important;
+}
+html:not(.dark) .panel-inset,
+html[data-theme="day"] .panel-inset {
+  background-color: var(--panel-inset) !important;
+}

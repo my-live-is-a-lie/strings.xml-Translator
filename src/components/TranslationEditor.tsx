@@ -2628,11 +2628,6 @@ export const TranslationEditor: React.FC<TranslationEditorProps> = ({
                         adjustTextareaHeight(e.currentTarget);
                         applyAutoClose(e.currentTarget, pi.target, `plural:${pi.quantity}`, (v) => handlePluralQuantityChange(pi.quantity, v));
                       }}
-                      placeholder={
-                        isAr
-                          ? `ترجمة صيغة ${pi.quantity} (${pluralLabels[pi.quantity] || pi.quantity})...`
-                          : `Translate ${pi.quantity} form (${pluralLabels[pi.quantity] || pi.quantity})...`
-                      }
                       enableSwipeResize={!pluralPick}
                       containerClassName={
                         pluralPick === 'clear'
@@ -2732,9 +2727,6 @@ export const TranslationEditor: React.FC<TranslationEditorProps> = ({
                         adjustTextareaHeight(e.currentTarget);
                         applyAutoClose(e.currentTarget, ai.target, `array:${ai.index}`, (v) => handleArrayItemChange(ai.index, v));
                       }}
-                      placeholder={
-                        t('translate_item', ai.index + 1)
-                      }
                       enableSwipeResize={!pluralPick}
                       containerClassName={
                         pluralPick === 'clear'

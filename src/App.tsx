@@ -986,7 +986,7 @@ export default function App() {
   // In the table view the counts line moves into the table's collapsing top block
   const headerNode = renderHeader(activeView === 'editor' ? 'all' : 'barTrack');
   const quickBarNode = (
-              <div className={`${splitActive ? '' : 'md:hidden'} flex flex-col gap-2 px-4 pt-0.5 pb-2 bg-white/95 dark:bg-[#131314]/95 text-xs`}>
+              <div className={`${splitActive ? '' : 'md:hidden'} flex flex-col gap-2 px-4 pt-0.5 pb-2 bg-[var(--app-bg)] text-xs`}>
                 <div className="flex items-center gap-2 flex-wrap">
                 <button
                   id="mobile-drawer-btn"
@@ -1112,6 +1112,7 @@ currentItem ? (
             {isMdScreen && (
             <div className="hidden md:block w-76 lg:w-84 xl:w-92 shrink-0 h-full">
               <StringList
+                panelSurface
                 items={orderedItems}
                 selectedId={selectedId}
                 onSelect={selectItem}
