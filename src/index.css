@@ -113,79 +113,103 @@
   }
 
   html[data-accent="teal"] {
-    --accent-primary: #1eb996;
-    --accent-on-primary: #10151c;
-    --accent-hover: #19a585;
-    --accent-active: #158c71;
-    --accent-muted: #185f54;
-    --accent-muted-hover: #1c6f63;
-    --accent-muted-active: #144f46;
-    --accent-border: #16695e;
-    --accent-soft: rgba(30, 185, 150, 0.15);
-    --accent-ring: rgba(30, 185, 150, 0.25);
+    --accent-primary: #00a884;
+    --accent-fg-on-dark: #00deaf;
+    --accent-fg-on-light: #008165;
+    --accent-fill: #00a884;
+    --accent-fill-2: #008769;
+    --accent-on-primary: #1e232f;
+    --accent-hover: #009877;
+    --accent-active: #00896b;
+    --accent-muted: #2e6b58;
+    --accent-muted-hover: #377460;
+    --accent-muted-active: #256250;
+    --accent-border: #00896b;
+    --accent-soft: rgba(0, 168, 132, 0.15);
+    --accent-ring: rgba(0, 168, 132, 0.25);
   }
 
   html[data-accent="blue"] {
     --accent-primary: #3b82f6;
+    --accent-fg-on-dark: #a2c6ff;
+    --accent-fg-on-light: #266de0;
+    --accent-fill: #3b82f6;
+    --accent-fill-2: #1c64d6;
     --accent-on-primary: #10151c;
-    --accent-hover: #2563eb;
-    --accent-active: #1d4ed8;
-    --accent-muted: #1e3a8a;
-    --accent-muted-hover: #1d4ed8;
-    --accent-muted-active: #172554;
-    --accent-border: #1d4ed8;
+    --accent-hover: #2d74e6;
+    --accent-active: #1e65d7;
+    --accent-muted: #32558f;
+    --accent-muted-hover: #3a5e98;
+    --accent-muted-active: #2a4d86;
+    --accent-border: #1e65d7;
     --accent-soft: rgba(59, 130, 246, 0.15);
     --accent-ring: rgba(59, 130, 246, 0.25);
   }
 
   html[data-accent="violet"] {
     --accent-primary: #8b5cf6;
+    --accent-fg-on-dark: #c8bcff;
+    --accent-fg-on-light: #8252ec;
+    --accent-fill: #8b5cf6;
+    --accent-fill-2: #723dd6;
     --accent-on-primary: #10151c;
-    --accent-hover: #7c3aed;
-    --accent-active: #6d28d9;
-    --accent-muted: #4c1d95;
-    --accent-muted-hover: #5b21b6;
-    --accent-muted-active: #3b0764;
-    --accent-border: #6d28d9;
+    --accent-hover: #7e4de6;
+    --accent-active: #723dd7;
+    --accent-muted: #55418d;
+    --accent-muted-hover: #5d4a96;
+    --accent-muted-active: #4d3983;
+    --accent-border: #723dd7;
     --accent-soft: rgba(139, 92, 246, 0.15);
     --accent-ring: rgba(139, 92, 246, 0.25);
   }
 
   html[data-accent="rose"] {
     --accent-primary: #f43f5e;
+    --accent-fg-on-dark: #ffafb3;
+    --accent-fg-on-light: #dc224b;
+    --accent-fill: #f43f5e;
+    --accent-fill-2: #d10b42;
     --accent-on-primary: #10151c;
-    --accent-hover: #e11d48;
-    --accent-active: #be123c;
-    --accent-muted: #881337;
-    --accent-muted-hover: #9f1239;
-    --accent-muted-active: #4c0519;
-    --accent-border: #be123c;
+    --accent-hover: #e32c51;
+    --accent-active: #d31244;
+    --accent-muted: #933b44;
+    --accent-muted-hover: #9d444d;
+    --accent-muted-active: #89323c;
+    --accent-border: #d31244;
     --accent-soft: rgba(244, 63, 94, 0.15);
     --accent-ring: rgba(244, 63, 94, 0.25);
   }
 
   html[data-accent="amber"] {
     --accent-primary: #f59e0b;
+    --accent-fg-on-dark: #ffb659;
+    --accent-fg-on-light: #a06500;
+    --accent-fill: #d08400;
+    --accent-fill-2: #a76900;
     --accent-on-primary: #10151c;
-    --accent-hover: #d97706;
-    --accent-active: #b45309;
-    --accent-muted: #78350f;
-    --accent-muted-hover: #92400e;
-    --accent-muted-active: #451a03;
-    --accent-border: #b45309;
+    --accent-hover: #e39100;
+    --accent-active: #d08500;
+    --accent-muted: #a27640;
+    --accent-muted-hover: #ac7f49;
+    --accent-muted-active: #996d36;
+    --accent-border: #d08500;
     --accent-soft: rgba(245, 158, 11, 0.15);
     --accent-ring: rgba(245, 158, 11, 0.25);
   }
 
   html[data-accent="cyan"] {
     --accent-primary: #06b6d4;
+    --accent-fg-on-dark: #00d7fa;
+    --accent-fg-on-light: #007d93;
+    --accent-fill: #00a3bf;
+    --accent-fill-2: #008299;
     --accent-on-primary: #10151c;
-    --accent-hover: #0891b2;
-    --accent-active: #0e7490;
-    --accent-muted: #164e63;
-    --accent-muted-hover: #155e75;
-    --accent-muted-active: #083344;
-    --accent-border: #0e7490;
+    --accent-hover: #00a7c3;
+    --accent-active: #0098b1;
+    --accent-muted: #3a7a89;
+    --accent-muted-hover: #448393;
+    --accent-muted-active: #317280;
+    --accent-border: #0098b1;
     --accent-soft: rgba(6, 182, 212, 0.15);
     --accent-ring: rgba(6, 182, 212, 0.25);
   }
@@ -317,7 +341,8 @@
   color: #0550ae;
 }
 .xml-preview .xml-tok-comment {
-  color: #6e7781;
+  /* #6e7781 read at 4.27:1 on the preview's own surface; one step darker clears it at 6.0:1. */
+  color: #57606a;
 }
 .xml-preview .xml-tok-decl {
   color: #d1242f;
@@ -566,12 +591,24 @@ html[data-theme="black-hole"] .xml-preview {
   mask-composite: exclude;
 }
 
+/* Accent used as a foreground colour: lightened on dark surfaces, darkened on light ones, so accent text and
+   icons stay readable whichever swatch is picked. Fills, buttons, borders and backgrounds keep --accent-primary. */
+:root {
+  --accent-fg: var(--accent-fg-on-dark, var(--accent-primary));
+}
+html:not(.dark) {
+  --accent-fg: var(--accent-fg-on-light, var(--accent-primary));
+}
+
 /* Bind App Accent Classes to Dynamic Theme Tokens */
 .bg-\[\#1EB996\],
 .dark .dark\:bg-\[\#1EB996\],
 .bg-\[\#0B57D0\],
 .dark .dark\:bg-\[\#A8C7FA\] {
-  background-color: var(--accent-primary) !important;
+  /* Filled accent surfaces paint with the swatch's fill: the swatch colour darkened only as far as a white
+     label needs. The label itself is always white, so no accent colour can hand a button a dark label. */
+  background-color: var(--accent-fill, var(--accent-primary)) !important;
+  color: #ffffff !important;
 }
 
 .dark .dark\:text-\[\#062E6F\] {
@@ -581,30 +618,33 @@ html[data-theme="black-hole"] .xml-preview {
 .hover\:bg-\[\#19A585\]:hover,
 .dark .dark\:hover\:bg-\[\#19A585\]:hover,
 .hover\:bg-\[\#0842A0\]:hover {
-  background-color: var(--accent-hover) !important;
+  /* Hovering a filled accent surface lightens the fill a little without dropping the white label's contrast. */
+  background-color: color-mix(in srgb, var(--accent-fill, var(--accent-primary)) 92%, #ffffff) !important;
 }
 
 .active\:bg-\[\#158C71\]:active {
-  background-color: var(--accent-active) !important;
+  background-color: color-mix(in srgb, var(--accent-fill, var(--accent-primary)) 88%, #000000) !important;
 }
 
+/* Secondary filled buttons sit at the same depth as the primary fill, one small step deeper, so a pair of
+   actions reads as one colour family instead of two different depths. */
 .bg-\[\#185F54\] {
-  background-color: var(--accent-muted) !important;
+  background-color: var(--accent-fill-2, var(--accent-fill, var(--accent-primary))) !important;
 }
 
 .hover\:bg-\[\#1C6F63\]:hover {
-  background-color: var(--accent-muted-hover) !important;
+  background-color: color-mix(in srgb, var(--accent-fill-2, var(--accent-fill, var(--accent-primary))) 88%, #ffffff) !important;
 }
 
 .active\:bg-\[\#144F46\]:active {
-  background-color: var(--accent-muted-active) !important;
+  background-color: color-mix(in srgb, var(--accent-fill-2, var(--accent-fill, var(--accent-primary))) 86%, #000000) !important;
 }
 
 .text-\[\#1EB996\],
 .dark .dark\:text-\[\#1EB996\],
 .text-\[\#0B57D0\],
 .dark .dark\:text-\[\#A8C7FA\] {
-  color: var(--accent-primary) !important;
+  color: var(--accent-fg) !important;
 }
 
 /* Accent-colored TEXT on light backgrounds: darken the accent so it keeps at least 4.5:1 contrast */
@@ -623,7 +663,7 @@ html:not(.dark) .text-\[\#0B57D0\] {
 
 .border-\[\#1EB996\],
 .focus\:border-\[\#1EB996\]:focus {
-  border-color: var(--accent-primary) !important;
+  border-color: var(--accent-fg) !important;
 }
 
 .bg-\[\#1EB996\]\/10,
@@ -1222,49 +1262,51 @@ html.dark .tv-bg { box-shadow: none; }
 }
 
 /* Accent binding for the remaining hardcoded green/blue utility classes (ring, outline, borders and tints with opacity, hover/focus text) */
-.accent-\[\#0B57D0\] { accent-color: var(--accent-primary) !important; }
-.accent-\[\#1EB996\] { accent-color: var(--accent-primary) !important; }
+.accent-\[\#0B57D0\] { accent-color: var(--accent-fg) !important; }
+.accent-\[\#1EB996\] { accent-color: var(--accent-fg) !important; }
 .bg-\[\#0B57D0\]\/10 { background-color: color-mix(in srgb, var(--accent-primary) 10%, transparent) !important; }
 .bg-\[\#0B57D0\]\/5 { background-color: color-mix(in srgb, var(--accent-primary) 5%, transparent) !important; }
 .bg-\[\#1EB996\]\/12 { background-color: color-mix(in srgb, var(--accent-primary) 12%, transparent) !important; }
 .bg-\[\#1EB996\]\/15 { background-color: color-mix(in srgb, var(--accent-primary) 15%, transparent) !important; }
-.border-\[\#0B57D0\] { border-color: var(--accent-primary) !important; }
+.border-\[\#0B57D0\] { border-color: var(--accent-fg) !important; }
 .border-\[\#0B57D0\]\/40 { border-color: color-mix(in srgb, var(--accent-primary) 40%, transparent) !important; }
 .border-\[\#1EB996\]\/25 { border-color: color-mix(in srgb, var(--accent-primary) 25%, transparent) !important; }
 .border-\[\#1EB996\]\/30 { border-color: color-mix(in srgb, var(--accent-primary) 30%, transparent) !important; }
 .border-\[\#1EB996\]\/40 { border-color: color-mix(in srgb, var(--accent-primary) 40%, transparent) !important; }
 .border-\[\#1EB996\]\/50 { border-color: color-mix(in srgb, var(--accent-primary) 50%, transparent) !important; }
-.dark .dark\:bg-\[\#0842A0\] { background-color: var(--accent-hover) !important; }
-.dark .dark\:bg-\[\#0842A0\]\/70 { background-color: color-mix(in srgb, var(--accent-hover) 70%, transparent) !important; }
+/* Chips and badges painted with the accent carry a white label, and paint with the fill rather than the
+   swatch itself, so a light accent cannot leave a pale chip with pale text on it. */
+.dark .dark\:bg-\[\#0842A0\] { background-color: var(--accent-fill, var(--accent-primary)) !important; color: #ffffff !important; }
+.dark .dark\:bg-\[\#0842A0\]\/70 { background-color: color-mix(in srgb, var(--accent-fill, var(--accent-primary)) 70%, transparent) !important; color: #ffffff !important; }
 .dark .dark\:bg-\[\#1EB996\]\/15 { background-color: color-mix(in srgb, var(--accent-primary) 15%, transparent) !important; }
 .dark .dark\:bg-\[\#1EB996\]\/20 { background-color: color-mix(in srgb, var(--accent-primary) 20%, transparent) !important; }
 .dark .dark\:bg-\[\#1EB996\]\/5 { background-color: color-mix(in srgb, var(--accent-primary) 5%, transparent) !important; }
 .dark .dark\:bg-\[\#A8C7FA\]\/10 { background-color: color-mix(in srgb, var(--accent-primary) 10%, transparent) !important; }
-.dark .dark\:border-\[\#1EB996\] { border-color: var(--accent-primary) !important; }
-.dark .dark\:border-\[\#A8C7FA\] { border-color: var(--accent-primary) !important; }
+.dark .dark\:border-\[\#1EB996\] { border-color: var(--accent-fg) !important; }
+.dark .dark\:border-\[\#A8C7FA\] { border-color: var(--accent-fg) !important; }
 .dark .dark\:border-\[\#A8C7FA\]\/40 { border-color: color-mix(in srgb, var(--accent-primary) 40%, transparent) !important; }
-.dark .dark\:focus-visible\:outline-\[\#A8C7FA\]:focus-visible { outline-color: var(--accent-primary) !important; }
-.dark .dark\:focus-within\:ring-\[\#A8C7FA\]:focus-within { --tw-ring-color: var(--accent-primary) !important; }
-.dark .dark\:focus\:border-\[\#A8C7FA\]:focus { border-color: var(--accent-primary) !important; }
+.dark .dark\:focus-visible\:outline-\[\#A8C7FA\]:focus-visible { outline-color: var(--accent-fg) !important; }
+.dark .dark\:focus-within\:ring-\[\#A8C7FA\]:focus-within { --tw-ring-color: var(--accent-fg) !important; }
+.dark .dark\:focus\:border-\[\#A8C7FA\]:focus { border-color: var(--accent-fg) !important; }
 .dark .dark\:hover\:bg-\[\#1EB996\]\/25:hover { background-color: color-mix(in srgb, var(--accent-primary) 25%, transparent) !important; }
-.dark .dark\:hover\:border-\[\#A8C7FA\]:hover { border-color: var(--accent-primary) !important; }
-.dark .dark\:hover\:text-\[\#1EB996\]:hover { color: var(--accent-primary) !important; }
+.dark .dark\:hover\:border-\[\#A8C7FA\]:hover { border-color: var(--accent-fg) !important; }
+.dark .dark\:hover\:text-\[\#1EB996\]:hover { color: var(--accent-fg) !important; }
 .dark .dark\:ring-\[\#1EB996\]\/30 { --tw-ring-color: color-mix(in srgb, var(--accent-primary) 30%, transparent) !important; }
 .dark .dark\:ring-\[\#A8C7FA\]\/30 { --tw-ring-color: color-mix(in srgb, var(--accent-primary) 30%, transparent) !important; }
-.focus-visible\:outline-\[\#0B57D0\]:focus-visible { outline-color: var(--accent-primary) !important; }
-.focus-within\:ring-\[\#0B57D0\]:focus-within { --tw-ring-color: var(--accent-primary) !important; }
-.focus-within\:ring-\[\#1EB996\]:focus-within { --tw-ring-color: var(--accent-primary) !important; }
-.focus\:border-\[\#0B57D0\]:focus { border-color: var(--accent-primary) !important; }
-.focus\:ring-\[\#0B57D0\]:focus { --tw-ring-color: var(--accent-primary) !important; }
+.focus-visible\:outline-\[\#0B57D0\]:focus-visible { outline-color: var(--accent-fg) !important; }
+.focus-within\:ring-\[\#0B57D0\]:focus-within { --tw-ring-color: var(--accent-fg) !important; }
+.focus-within\:ring-\[\#1EB996\]:focus-within { --tw-ring-color: var(--accent-fg) !important; }
+.focus\:border-\[\#0B57D0\]:focus { border-color: var(--accent-fg) !important; }
+.focus\:ring-\[\#0B57D0\]:focus { --tw-ring-color: var(--accent-fg) !important; }
 .focus\:ring-\[\#0B57D0\]\/20:focus { --tw-ring-color: color-mix(in srgb, var(--accent-primary) 20%, transparent) !important; }
 .focus\:ring-\[\#1EB996\]\/30:focus { --tw-ring-color: color-mix(in srgb, var(--accent-primary) 30%, transparent) !important; }
 .focus\:ring-\[\#1EB996\]\/40:focus { --tw-ring-color: color-mix(in srgb, var(--accent-primary) 40%, transparent) !important; }
 .hover\:bg-\[\#0B57D0\]\/20:hover { background-color: color-mix(in srgb, var(--accent-primary) 20%, transparent) !important; }
 .hover\:bg-\[\#1EB996\]\/10:hover { background-color: color-mix(in srgb, var(--accent-primary) 10%, transparent) !important; }
 .hover\:bg-\[\#1EB996\]\/20:hover { background-color: color-mix(in srgb, var(--accent-primary) 20%, transparent) !important; }
-.hover\:border-\[\#0B57D0\]:hover { border-color: var(--accent-primary) !important; }
+.hover\:border-\[\#0B57D0\]:hover { border-color: var(--accent-fg) !important; }
 .hover\:border-\[\#1EB996\]\/40:hover { border-color: color-mix(in srgb, var(--accent-primary) 40%, transparent) !important; }
-.hover\:text-\[\#1EB996\]:hover { color: var(--accent-primary) !important; }
+.hover\:text-\[\#1EB996\]:hover { color: var(--accent-fg) !important; }
 .ring-\[\#0B57D0\]\/30 { --tw-ring-color: color-mix(in srgb, var(--accent-primary) 30%, transparent) !important; }
 .ring-\[\#1EB996\]\/30 { --tw-ring-color: color-mix(in srgb, var(--accent-primary) 30%, transparent) !important; }
 .ring-\[\#1EB996\]\/40 { --tw-ring-color: color-mix(in srgb, var(--accent-primary) 40%, transparent) !important; }

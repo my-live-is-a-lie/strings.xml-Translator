@@ -113,7 +113,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ appLang = 'a
                 </h3>
                 <button
                   onClick={() => setShowIOSGuide(false)}
-                  className="p-1 rounded-full text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                  className="p-1 rounded-full text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200"
                 >
                   <X className="w-5 h-5" />
                 </button>

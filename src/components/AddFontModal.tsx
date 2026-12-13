@@ -78,7 +78,7 @@ export default function AddFontModal({ target, onClose }: Props) {
               onClick={() => inputRef.current?.click()}
               className="px-3 h-10 rounded-xl text-sm font-medium cursor-pointer flex items-center justify-center gap-2 transition bg-slate-100 dark:bg-[#1C2333] hover:bg-slate-200 dark:hover:bg-[#242E40] disabled:opacity-60 border border-slate-200/80 dark:border-[#2A3446]"
             >
-              <Upload className="w-4 h-4 shrink-0" style={{ color: 'var(--accent-primary)' }} />
+              <Upload className="w-4 h-4 shrink-0" style={{ color: 'var(--accent-fg)' }} />
               <span data-i18n>{tb('font_browse')}</span>
             </button>
             {message && <p className="text-xs text-slate-500 dark:text-slate-400" data-i18n>{message}</p>}

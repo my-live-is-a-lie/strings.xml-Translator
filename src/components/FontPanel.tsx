@@ -129,7 +129,7 @@ export default function FontPanel({ targetLang, uiLang, sourceLang }: { targetLa
                     setMenu(null);
                   }}
                   className={`${menuItemClass} ${
-                    v.key === variant.key ? 'text-[var(--accent-primary)]' : 'text-slate-800 dark:text-slate-100'
+                    v.key === variant.key ? 'text-[var(--accent-fg)]' : 'text-slate-800 dark:text-slate-100'
                   }`}
                   style={{ fontFamily: family.css, fontWeight: v.weight, fontStyle: v.italic ? 'italic' : 'normal' }}
                 >
@@ -172,7 +172,7 @@ export default function FontPanel({ targetLang, uiLang, sourceLang }: { targetLa
                     setMenu(null);
                   }}
                   className={`${menuItemClass} ${
-                    f.id === family.id ? 'text-[var(--accent-primary)]' : 'text-slate-800 dark:text-slate-100'
+                    f.id === family.id ? 'text-[var(--accent-fg)]' : 'text-slate-800 dark:text-slate-100'
                   }`}
                   style={{ fontFamily: f.css }}
                   dir="auto"
@@ -223,7 +223,7 @@ export default function FontPanel({ targetLang, uiLang, sourceLang }: { targetLa
                     setSpacing(target, v);
                     setMenu(null);
                   }}
-                  className={`${menuItemClass} ${v === value ? 'text-[var(--accent-primary)]' : 'text-slate-800 dark:text-slate-100'}`}
+                  className={`${menuItemClass} ${v === value ? 'text-[var(--accent-fg)]' : 'text-slate-800 dark:text-slate-100'}`}
                 >
                   {v === null ? tb('font_default') : formatSpacingValue(v)}
                 </button>

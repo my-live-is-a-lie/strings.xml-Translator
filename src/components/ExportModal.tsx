@@ -1513,7 +1513,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
             type="button"
             aria-label={t('close')}
             onClick={onClose}
-            className="p-2 rounded-full text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer m3-state-layer"
+            className="p-2 rounded-full text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer m3-state-layer"
           >
             <X className="w-5 h-5" aria-hidden="true" />
           </button>

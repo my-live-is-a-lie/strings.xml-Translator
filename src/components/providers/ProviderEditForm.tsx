@@ -168,7 +168,7 @@ export const ProviderEditForm: React.FC<ProviderEditFormProps> = ({
                 setEditProviderName('');
                 editNameInputRef.current?.focus();
               }}
-              className="absolute end-2 p-0.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+              className="absolute end-2 p-0.5 text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 cursor-pointer"
               aria-label="Clear edited provider name"
             >
               <X className="w-3 h-3" />
@@ -233,7 +233,7 @@ export const ProviderEditForm: React.FC<ProviderEditFormProps> = ({
                 editKeyInputRef.current?.focus(); // clipboard blocked: paste manually
               }
             }}
-            className="absolute end-2 p-0.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+            className="absolute end-2 p-0.5 text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 cursor-pointer"
             title={editApiKey ? t('clear_key_field') : t('paste_from_clipboard')}
             aria-label={editApiKey ? t('clear_key_field') : t('paste_from_clipboard')}
           >

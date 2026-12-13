@@ -170,7 +170,7 @@ export const FilesModal: React.FC<FilesModalProps> = ({
             id="close-files-modal-btn"
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#202938] transition cursor-pointer"
+            className="p-1.5 rounded-lg text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#202938] transition cursor-pointer"
             aria-label="Close"
           >
             <X className="w-4 h-4" />
@@ -297,7 +297,7 @@ export const FilesModal: React.FC<FilesModalProps> = ({
                                   e.stopPropagation();
                                   handleStartRename(file);
                                 }}
-                                className="p-1 -my-0.5 rounded-md text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-200/60 dark:hover:bg-[#263143] transition cursor-pointer shrink-0"
+                                className="p-1 -my-0.5 rounded-md text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 hover:bg-slate-200/60 dark:hover:bg-[#263143] transition cursor-pointer shrink-0"
                                 title={t('rename')}
                                 aria-label={t('rename_2')}
                               >

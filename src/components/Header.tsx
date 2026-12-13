@@ -194,6 +194,19 @@ const HeaderBase: React.FC<HeaderProps> = ({
       else if (t.clientX >= w - EDGE) start = { x: t.clientX, y: t.clientY, side: 'right' };
       else start = null;
       if (!start) return;
+      // One rule for every drag: it belongs to whatever it started on. A touch that begins on a control,
+      // or on a surface that owns its own drag (marked data-gesture-owner), keeps the gesture, so swiping
+      // the delete button or a language row can never open this panel by accident.
+      const target = e.target instanceof Element ? e.target : null;
+      if (!target || target.closest('button,a,input,textarea,select,[role="button"],[contenteditable="true"],[data-gesture-owner]')) {
+        start = null;
+        return;
+      }
+      // While a panel is already open, a drag from the opposite edge must not open the other one behind it.
+      if (document.querySelector('[data-open-panel]')) {
+        start = null;
+        return;
+      }
       // A touch that begins on something that scrolls sideways (e.g. the symbol bar on a narrow phone) belongs to it
       for (let n = e.target instanceof Element ? e.target : null; n && n !== document.body; n = n.parentElement) {
         const ox = getComputedStyle(n).overflowX;
@@ -246,7 +259,10 @@ const HeaderBase: React.FC<HeaderProps> = ({
   const langDrag = useRef<{ x: number; left: number } | null>(null);
   const [drawerSwipeX, setDrawerSwipeX] = useState(0);
   const [isSwipingDrawer, setIsSwipingDrawer] = useState(false);
-  const drawerTouchStartRef = useRef<{ x: number; y: number } | null>(null);
+  const drawerTouchStartRef = useRef<{ x: number; y: number; t: number } | null>(null);
+  // Furthest point the finger reached during the current touch, so the close decision can be made from the
+  // whole gesture rather than from wherever the finger happened to lift.
+  const drawerTouchTravelRef = useRef<{ dx: number; dy: number }>({ dx: 0, dy: 0 });
   const isAr = appLang === 'ar';
   const addLangButton = (
     <button
@@ -296,6 +312,23 @@ const HeaderBase: React.FC<HeaderProps> = ({
   const [themeSubmenuOpen, setThemeSubmenuOpen] = useState(false);
   const [paletteSubmenuOpen, setPaletteSubmenuOpen] = useState(false);
   const [fontSubmenuOpen, setFontSubmenuOpen] = useState(false);
+
+  // The colour row and its open column are a drag surface of their own: a finger on them picks a shade and
+  // must never move the drawer or the page behind it. The guard steps aside when the column itself has
+  // somewhere to scroll, so the column keeps its own scrolling instead of losing the gesture wholesale.
+  useEffect(() => {
+    const el = paletteRowRef.current;
+    if (!el) return;
+    const onMove = (e: TouchEvent) => {
+      if (e.touches.length !== 1) return;
+      const column = el.querySelector<HTMLElement>('[data-accent-variant-menu]');
+      if (column && column.scrollHeight > column.clientHeight + 1) return;
+      e.preventDefault();
+    };
+    el.addEventListener('touchmove', onMove, { passive: false });
+    return () => el.removeEventListener('touchmove', onMove);
+  }, [paletteSubmenuOpen, openVariantSlot]);
+
 
   const [localAppTheme, setLocalAppTheme] = useState<AppTheme>(() => getInitialAppTheme());
 
@@ -419,13 +452,15 @@ const HeaderBase: React.FC<HeaderProps> = ({
   // the previous orange-700 read as red. The yellow band uses amber-500
   // (user-picked from a six-shade comparison): yellow-700 read as brown
   // and yellow-600 still read as mustard.
+  // Each step keeps its own hue and carries a white label at 4.8:1 or better; orange-500 and amber-500 read
+  // as the right colours but only reached 2.8 and 2.2 against white, so both moved one step darker.
   const translatedPillColorClass =
     translatedPercent <= 30
       ? 'bg-red-600'
       : translatedPercent <= 60
-        ? 'bg-orange-500'
+        ? 'bg-orange-700'
         : translatedPercent <= 80
-          ? 'bg-amber-500'
+          ? 'bg-amber-700'
           : 'bg-green-700';
   const exactTranslatedWidth = totalItems > 0 ? (translatedCount / totalItems) * 100 : 0;
   const exactReviewWidth = totalItems > 0 ? (needsReviewCount / totalItems) * 100 : 0;
@@ -751,15 +786,19 @@ const HeaderBase: React.FC<HeaderProps> = ({
           {/* Drawer Content on the Right Side */}
           <aside
             key={shownSide}
+            data-open-panel
             onTouchStart={(e) => {
               if (e.touches.length === 1) {
-                // A drag that starts on a control (a slider, an input, ...) belongs to
-                // that control; the drawer must not move along with it.
-                if ((e.target as Element | null)?.closest('input,textarea,select,button')) return;
+                // A drag belongs to whatever it started on. Only surfaces that own their own drag (the
+                // colour column, the language strip, a slider, a field) keep it; an ordinary button row
+                // does not, so a swipe across the panel's content still closes it.
+                if ((e.target as Element | null)?.closest('input,textarea,select,[contenteditable="true"],[data-gesture-owner]')) return;
                 drawerTouchStartRef.current = {
                   x: e.touches[0].clientX,
                   y: e.touches[0].clientY,
+                  t: Date.now(),
                 };
+                drawerTouchTravelRef.current = { dx: 0, dy: 0 };
                 setIsSwipingDrawer(false);
               }
             }}
@@ -767,28 +806,43 @@ const HeaderBase: React.FC<HeaderProps> = ({
               if (!drawerTouchStartRef.current || e.touches.length !== 1) return;
               const deltaX = e.touches[0].clientX - drawerTouchStartRef.current.x;
               const deltaY = e.touches[0].clientY - drawerTouchStartRef.current.y;
-              // Swiping to the right (positive deltaX): if horizontal movement is dominant, track swipe
-              // (measured towards the drawer's own edge: right in LTR, left in RTL)
+              const travel = drawerTouchTravelRef.current;
+              if (Math.abs(deltaX) > Math.abs(travel.dx)) travel.dx = deltaX;
+              if (Math.abs(deltaY) > Math.abs(travel.dy)) travel.dy = deltaY;
+              // The panel follows the finger only once the drag reads as horizontal (twice as wide as it is
+              // tall); anything more diagonal is left alone so scrolling the panel never drags it sideways.
               const edgeDelta = deltaX * (drawerSide === 'right' ? 1 : -1);
-              if (edgeDelta > 8 && Math.abs(deltaX) > Math.abs(deltaY) * 0.8) {
+              if (edgeDelta > 8 && Math.abs(deltaX) >= Math.abs(deltaY) * 2) {
                 setIsSwipingDrawer(true);
                 setDrawerSwipeX(Math.max(0, edgeDelta));
               }
             }}
             onTouchEnd={() => {
-              if (isSwipingDrawer && drawerSwipeX > 60) {
-                // Sufficient swipe to the right -> close drawer
+              const start = drawerTouchStartRef.current;
+              const { dx, dy } = drawerTouchTravelRef.current;
+              const elapsed = start ? Date.now() - start.t : 0;
+              const distance = Math.abs(dx);
+              // A swipe closes the panel; a sloppy sideways tap does not. All three have to hold: the drag
+              // travels 80px or more, it is dominantly horizontal (twice as wide as it is tall), and it is
+              // fast enough to read as a swipe (0.3px per ms, or 160px however slowly it was dragged).
+              const travelled = distance >= 80;
+              const horizontal = distance >= Math.abs(dy) * 2;
+              const velocity = elapsed > 0 ? distance / elapsed : 0;
+              const deliberate = velocity >= 0.3 || distance >= 160;
+              if (travelled && horizontal && deliberate) {
                 setAppLangMenuOpen(false);
                 setRightDrawerOpen(false);
               }
               setDrawerSwipeX(0);
               setIsSwipingDrawer(false);
               drawerTouchStartRef.current = null;
+              drawerTouchTravelRef.current = { dx: 0, dy: 0 };
             }}
             onTouchCancel={() => {
               setDrawerSwipeX(0);
               setIsSwipingDrawer(false);
               drawerTouchStartRef.current = null;
+              drawerTouchTravelRef.current = { dx: 0, dy: 0 };
             }}
             style={{
               transform: sideSwitching
@@ -841,7 +895,7 @@ const HeaderBase: React.FC<HeaderProps> = ({
                   title={t('font_btn_title')}
                   aria-label="Choose app font"
                 >
-                  <FontIcon style={{ color: 'var(--accent-primary)' }} className="w-5 h-5" />
+                  <FontIcon style={{ color: 'var(--accent-fg)' }} className="w-5 h-5" />
                 </button>
               {/* 4. Accent Color Palette Picker */}
                 <button
@@ -862,7 +916,7 @@ const HeaderBase: React.FC<HeaderProps> = ({
                   title={t('accent_color_palette')}
                   aria-label="Choose accent color"
                 >
-                  <Palette style={{ color: 'var(--accent-primary)' }} className="w-5 h-5" />
+                  <Palette style={{ color: 'var(--accent-fg)' }} className="w-5 h-5" />
                 </button>
 
                 {/* 3. Random Accent Color Picker */}
@@ -874,7 +928,7 @@ const HeaderBase: React.FC<HeaderProps> = ({
                   title={t('pick_random_accent_color')}
                   aria-label="Pick random accent color"
                 >
-                  <Paintbrush style={{ color: 'var(--accent-primary)' }} className="w-5 h-5" />
+                  <Paintbrush style={{ color: 'var(--accent-fg)' }} className="w-5 h-5" />
                 </button>
 
                 {/* 2. Theme Mode Button (Day, Night, Black Hole) */}
@@ -896,7 +950,7 @@ const HeaderBase: React.FC<HeaderProps> = ({
                   title={t('change_app_theme_day_night')}
                   aria-label="Change app theme"
                 >
-                  <Contrast style={{ color: 'var(--accent-primary)' }} className="w-5 h-5" />
+                  <Contrast style={{ color: 'var(--accent-fg)' }} className="w-5 h-5" />
                 </button>
 
                 {/* 1. App Language Button */}
@@ -918,7 +972,7 @@ const HeaderBase: React.FC<HeaderProps> = ({
                   title={t('change_app_language')}
                   aria-label="Change app language"
                 >
-                  <Languages style={{ color: 'var(--accent-primary)' }} className="w-5 h-5" />
+                  <Languages style={{ color: 'var(--accent-fg)' }} className="w-5 h-5" />
                 </button>
               </div>
             </div>
@@ -1000,6 +1054,7 @@ const HeaderBase: React.FC<HeaderProps> = ({
             {paletteSubmenuOpen && (
               <div
                 ref={paletteRowRef}
+                data-gesture-owner
                 className="px-4 py-2.5 flex items-start justify-between sm:justify-start sm:gap-4 border-b border-slate-200/80 dark:border-[#252C3A] bg-slate-50/70 dark:bg-[#141822]/60 animate-in fade-in duration-150"
               >
                 {ACCENT_COLORS_REVERSED.map((c) => {
@@ -1063,6 +1118,7 @@ const HeaderBase: React.FC<HeaderProps> = ({
                       {isOpen && (
                         <div
                           data-accent-variant-menu
+                          style={{ maxHeight: '60vh', overflowY: 'auto', overscrollBehavior: 'contain' }}
                           className="absolute top-full mt-2 z-20 flex flex-col gap-1.5 p-1.5 rounded-2xl bg-white dark:bg-[#1E232F] shadow-lg border border-slate-200/80 dark:border-[#2A3244] animate-in fade-in duration-150"
                         >
                           {/* Selection ring: a single element that slides between shades instead of jumping. */}

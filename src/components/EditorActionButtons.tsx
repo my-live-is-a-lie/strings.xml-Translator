@@ -197,7 +197,7 @@ export const EditorActionButtons: React.FC<EditorActionButtonsProps> = ({
           style={RESIZE_STYLE}
           onClick={onSkip}
           title={t('skip_to_next_string')}
-          className={`flex-1 min-w-0 ${c.h} rounded-full bg-[#185F54] hover:bg-[#1C6F63] active:bg-[#144F46] text-white font-medium text-xs sm:text-sm flex items-center justify-center transition cursor-pointer shadow-xs overflow-hidden ${activeSide === 'A' ? ACTIVE_CLASS : ''} ${gesture.className}`}
+          className={`flex-1 min-w-0 ${c.h} rounded-full bg-[#185F54] hover:bg-[#1C6F63] active:bg-[#144F46] text-white font-bold text-xs sm:text-sm flex items-center justify-center transition cursor-pointer shadow-xs overflow-hidden ${activeSide === 'A' ? ACTIVE_CLASS : ''} ${gesture.className}`}
         >
           <span data-i18n className="whitespace-nowrap">{tb('skip')}</span>
         </button>
@@ -251,7 +251,7 @@ export const EditorActionButtons: React.FC<EditorActionButtonsProps> = ({
         onContextMenu={(e) => e.preventDefault()}
         style={RESIZE_STYLE}
         onClick={onSaveWithoutContinuing}
-        className={`w-full ${c.h} rounded-full bg-[#185F54] hover:bg-[#1C6F63] active:bg-[#144F46] text-white font-medium text-xs sm:text-sm flex items-center justify-center gap-1.5 transition cursor-pointer relative overflow-hidden ${activeSide === 'B' ? ACTIVE_CLASS : ''} ${gesture.className}`}
+        className={`w-full ${c.h} rounded-full bg-[#185F54] hover:bg-[#1C6F63] active:bg-[#144F46] text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 transition cursor-pointer relative overflow-hidden ${activeSide === 'B' ? ACTIVE_CLASS : ''} ${gesture.className}`}
       >
         {showSavedFeedback ? (
           <span className="flex items-center gap-1.5 text-emerald-300 whitespace-nowrap">
