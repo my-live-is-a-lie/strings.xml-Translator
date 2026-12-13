@@ -266,7 +266,7 @@ export const EditorActionButtons: React.FC<EditorActionButtonsProps> = ({
   };
 
   return (
-    <div className={`${compact ? 'px-2 py-1.5' : 'px-3 sm:px-4 py-2.5 sm:py-3'} bg-slate-50 dark:bg-[#131720] border-t border-slate-200 dark:border-[#232936] ${compact ? 'space-y-1.5' : 'space-y-2'}`}>
+    <div className={`${compact ? 'px-2 py-1.5' : 'px-3 sm:px-4 py-2.5 sm:py-3'} bg-slate-50 dark:bg-[#131720] ${compact ? 'space-y-1.5' : 'space-y-2'}`}>
       {/* Row 1 (physical top) */}
       <div ref={row1h.setGrid} style={row1.gridStyle} className="grid gap-2 sm:gap-2.5">
         <div className="flex items-center gap-1.5 min-w-0">
