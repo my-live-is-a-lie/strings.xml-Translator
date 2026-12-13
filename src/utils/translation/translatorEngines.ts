@@ -286,6 +286,10 @@ async function translateIcuPerClause(
         continue;
       }
       if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
+      // Measured per part, not per string: a text run next to a placeholder is its own segment, so a short run of a
+      // long string can carry the key on its own. That is intended — the run is what the translator reads, and a run
+      // that short is exactly the case where the name helps. The cache follows the same split (key from the run), so
+      // this path and the single-string path never collide on a different key for the same text.
       const res = await translateSingleSegment(part.text, baseLang, directLang, targetLocaleName, pluralQuantity, signal, stringName);
       const translated = res.source !== 'heuristic' && Boolean(res.text.trim()) && res.text !== part.text;
       if (translated) {

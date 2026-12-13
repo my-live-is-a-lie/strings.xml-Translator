@@ -40,15 +40,39 @@ export const stringKeyRidesInBatch = (type: string | undefined): boolean => stri
  * How short a string has to be before the key can change its translation.
  *
  * A bare label - "Delete", "Back", "Save Changes" - says nothing about where it sits, so the resource name is the
- * only thing that tells a translator it is a button on the account screen. A full sentence carries its own context
- * and gains nothing. 20 characters is where that line falls in the bundled Android sample: its median string is 19
- * characters, its 75th percentile is 65, and every string at or under 20 there is a one-to-three word label.
+ * only thing that tells a translator it is a button on the account screen. A sentence carries its own context and
+ * gains nothing from the name, so sending a key for it only buys an extra request.
+ *
+ * Characters alone do not measure that across scripts: 16 characters is a two-word label in English but a whole
+ * sentence in Chinese, where one character is roughly a word. So the limit is measured in display columns - an East
+ * Asian wide character counts as two, everything else as one - and capped again by word count for the spaced
+ * scripts, where Arabic and Spanish pack more words into the same width than English does.
+ *
+ * The numbers come from the bundled Android sample: its labels sit at 3 to 16 columns and two words ("Cancel",
+ * "Save Changes", "Delete Item", "Retry Connection", "حفظ التغييرات"), and its sentences start above that.
  */
-export const STRING_KEY_MAX_LABEL_CHARS = 20;
+export const STRING_KEY_MAX_LABEL_COLUMNS = 16;
+export const STRING_KEY_MAX_LABEL_WORDS = 4;
+
+// East Asian wide and fullwidth ranges, where one character carries about one word.
+const WIDE_CHAR = /[\u1100-\u115F\u2E80-\uA4CF\uAC00-\uD7A3\uF900-\uFAFF\uFE30-\uFE6F\uFF00-\uFF60\uFFE0-\uFFE6]/;
+
+/** Width of the text in display columns: wide characters count double. */
+export function displayColumns(text: string): number {
+  let columns = 0;
+  for (const ch of text) columns += WIDE_CHAR.test(ch) ? 2 : 1;
+  return columns;
+}
 
 /** True when the text is short enough that the key can change its translation. */
-export const stringKeyFitsText = (text: string): boolean =>
-  text.trim().length <= STRING_KEY_MAX_LABEL_CHARS;
+export function stringKeyFitsText(text: string): boolean {
+  const trimmed = text.trim();
+  if (!trimmed) return false;
+  return (
+    displayColumns(trimmed) <= STRING_KEY_MAX_LABEL_COLUMNS &&
+    trimmed.split(/\s+/).length <= STRING_KEY_MAX_LABEL_WORDS
+  );
+}
 
 const KEY_MAX = 120;
 

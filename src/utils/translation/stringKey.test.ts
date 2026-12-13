@@ -11,13 +11,15 @@ import {
   setActiveSourceLang,
   suggestTranslation,
 } from './translator';
-import { cacheKeyFor } from './translatorCache';
+import { cacheKeyFor, cachedSegmentLookup } from './translatorCache';
 import {
   cleanStringKey,
   deeplContextField,
   deeplContextWithKey,
+  displayColumns,
   laraExtrasWithKey,
   laraInstructionsWithKey,
+  stringKeyFitsText,
   providerAcceptsStringKey,
   stringKeyRidesInBatch,
   stringKeyTransport,
@@ -83,7 +85,7 @@ describe('setting', () => {
   it('takes effect only for a provider that accepts context', () => {
     setStringKeyEnabled(true);
     addCustomProvider({ name: 'LT', type: 'libretranslate', apiKey: 'k' });
-    expect(effectiveStringKey('a_b')).toBeUndefined();
+    expect(effectiveStringKey('a_b', 'Delete')).toBeUndefined();
   });
   it('keeps the saved choice when the provider changes', () => {
     setStringKeyEnabled(true);
@@ -189,11 +191,40 @@ describe('per-provider transports', () => {
   it('DeepL and Lara now accept the key, and the rest still do not', () => {
     setStringKeyEnabled(true);
     addCustomProvider({ name: 'DeepL', type: 'deepl', apiKey: 'k' });
-    expect(effectiveStringKey('menu_title')).toBe('menu_title');
+    expect(effectiveStringKey('menu_title', 'Delete')).toBe('menu_title');
     addCustomProvider({ name: 'Lara', type: 'lara', apiKey: 'id:secret' });
-    expect(effectiveStringKey('menu_title')).toBe('menu_title');
+    expect(effectiveStringKey('menu_title', 'Delete')).toBe('menu_title');
     addCustomProvider({ name: 'LT', type: 'libretranslate', apiKey: 'k' });
-    expect(effectiveStringKey('menu_title')).toBeUndefined();
+    expect(effectiveStringKey('menu_title', 'Delete')).toBeUndefined();
+  });
+});
+
+describe('the label limit holds across scripts', () => {
+  it('measures display columns, so a wide character counts double', () => {
+    expect(displayColumns('Retry Connection')).toBe(16);
+    expect(displayColumns('删除账户')).toBe(8);
+    // Exactly at the limit fits, one column over does not.
+    expect(stringKeyFitsText('Retry Connection')).toBe(true);
+    expect(stringKeyFitsText('Retry Connections')).toBe(false);
+  });
+
+  it('counts words for the spaced scripts', () => {
+    // 16 columns, so only the word count can reject it.
+    expect(displayColumns('Log in to see it')).toBe(16);
+    expect(stringKeyFitsText('Log in to see it')).toBe(false);
+    expect(stringKeyFitsText('Log in to see')).toBe(true);
+  });
+
+  it('rejects a Chinese sentence and keeps a Chinese label', () => {
+    // 4 characters, 8 columns: a label.
+    expect(stringKeyFitsText('删除账户')).toBe(true);
+    // 9 characters, 18 columns: a sentence.
+    expect(stringKeyFitsText('删除账户并退出登录')).toBe(false);
+  });
+
+  it('keeps an Arabic label and rejects an Arabic sentence', () => {
+    expect(stringKeyFitsText('حفظ التغييرات')).toBe(true);
+    expect(stringKeyFitsText('احفظ كل التغييرات التي أجريتها في هذا الملف')).toBe(false);
   });
 });
 
@@ -235,6 +266,21 @@ describe('the key only rides on short labels', () => {
     expect(batchBody).toContain('Welcome back');
     expect(batchBody).not.toContain('"Delete"');
     expect(batchBody).not.toContain('delete_button');
+  });
+
+  it('gives a long string the same cache key in the batch and the single path', async () => {
+    setStringKeyEnabled(true);
+    setPrefetchEnabled(true);
+    addCustomProvider({ name: 'DeepL', type: 'deepl', apiKey: 'k:fx' });
+    stubServer();
+    const long = 'Welcome back! Your changes are saved and ready to share with the team.';
+    await prewarmProviderBatch([long], 'ar', 'Arabic', ['welcome_text']);
+    expect(serverCalls.filter((u) => u.includes('translate-batch'))).toHaveLength(1);
+    // The batch stored it without a key, so the single call has to compute that same key: otherwise it would look in
+    // an empty keyed entry and pay for a second translation of the same string.
+    const singleKey = cacheKeyFor(long, 'ar', undefined, undefined, effectiveStringKey('welcome_text', long));
+    expect(singleKey).toBe(cacheKeyFor(long, 'ar', undefined, undefined, undefined));
+    expect(cachedSegmentLookup(singleKey)?.text).toContain('ar-Welcome');
   });
 });
 
