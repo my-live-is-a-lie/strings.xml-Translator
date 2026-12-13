@@ -15,6 +15,7 @@ import { libreKeyProblemKind } from './src/shared/libre';
 import { normalizeSourceLang } from './src/shared/sourceLang';
 import { sanitizeDeeplOptions } from './src/shared/deeplOptions';
 import { ProviderKeyError } from './src/shared/providerErrors';
+import { cleanStringKey } from './src/shared/stringKey';
 import { createRateLimiter } from './server/rateLimit';
 import { log, metrics, metricsSnapshot, requestLogger } from './server/observability';
 import { logProviderError, toUserMessage } from './server/errorText';
@@ -69,7 +70,13 @@ function buildLaraExtras(f: {
 function validateProviderFields(
   body: Record<string, unknown>,
   { requireSourceText }: { requireSourceText: boolean }
-): { error?: string; fields?: Record<string, string | undefined>; deeplOptions?: ReturnType<typeof sanitizeDeeplOptions> } {
+): {
+  error?: string;
+  fields?: Record<string, string | undefined>;
+  deeplOptions?: ReturnType<typeof sanitizeDeeplOptions>;
+  /** The string's resource name, accepted only when it is a plain resource name (see cleanStringKey). */
+  stringKey?: string;
+} {
   const providerType = typeof body.providerType === 'string' ? body.providerType : 'auto';
   if (!ALLOWED_PROVIDER_VALUES.includes(providerType)) {
     return { error: 'نوع المزود غير مدعوم / Unsupported provider type.' };
@@ -106,6 +113,7 @@ function validateProviderFields(
 
   return {
     deeplOptions: providerType === 'deepl' ? sanitizeDeeplOptions(body.deeplOptions) : undefined,
+    stringKey: typeof body.stringKey === 'string' ? cleanStringKey(body.stringKey) : undefined,
     fields: {
       providerType,
       apiKey,
@@ -281,7 +289,8 @@ async function startServer() {
         f.folderId,
         buildLaraExtras(f),
         f.sourceLang,
-        validated.deeplOptions
+        validated.deeplOptions,
+        validated.stringKey
       );
       return res.json({ translatedText });
     } catch (error) {

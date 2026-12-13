@@ -9,8 +9,8 @@ export const USAGE_STRINGS: Record<string, { en: string; ar: string }> = {
   },
   string_key_toggle: { en: 'Send the string key', ar: 'إرسال مفتاح السلسلة' },
   string_key_hint: {
-    en: 'The string key is sent with the original text, which may make the translation more accurate. It may use more credit and take longer.',
-    ar: 'يُرسَل مفتاح السلسلة مع النص الأصلي، وقد يجعل ذلك الترجمة أدق. قد يستهلك رصيدًا أكبر ووقتًا أطول.',
+    en: 'The string key is sent with the original text as context, which may make the translation more accurate. With DeepL and Lara it is sent only for short labels, where the name adds context a sentence already has. It may use more credit and take longer.',
+    ar: 'يُرسَل مفتاح السلسلة مع النص الأصلي كسياق، وقد يجعل ذلك الترجمة أدق. مع DeepL وLara يُرسَل في ترجمة التسميات القصيرة فقط، إذ يضيف الاسم سياقًا لا تحتاجه الجملة. قد يستهلك رصيدًا أكبر ووقتًا أطول.',
   },
   prefetch_count: { en: 'Strings per request', ar: 'عدد النصوص في الطلب' },
   usage_view_today: { en: "View today's usage", ar: 'عرض استهلاك اليوم' },

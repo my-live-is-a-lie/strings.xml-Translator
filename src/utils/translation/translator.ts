@@ -7,7 +7,7 @@ import { fetchWithTimeout } from '../../shared/translateCore';
 import { hasMultilineIcuBlock, validatePlaceholders } from '../qa/placeholderCheck';
 import { API_BASE, SuggestionResult, TranslationEngine, activeSourceLang, getActiveProvider, logFallback, stripMetadataLabels } from './translatorCore';
 import { cacheKeyFor, cacheSegmentResult, cachedSegmentLookup } from './translatorCache';
-import { effectiveStringKey } from './stringKeySettings';
+import { effectiveStringKey, stringKeyRidesInBatch } from './stringKeySettings';
 import { glossaryMatch, isEchoReply, normalizeEngineReply, translateSingleSegment } from './translatorEngines';
 import { GEMINI_BATCH_MAX_CHARS, GEMINI_BATCH_MAX_TEXTS, geminiTranslateBatch } from './geminiBatch';
 import { POLLUTED_RESULT, runBatchGroups, selectBatchable, splitIntoBatches } from './batchCore';
@@ -252,9 +252,14 @@ export async function prewarmProviderBatch(
   // The key of the first string with each text (a repeated text with another key goes the per-string way).
   const keyBySrc = new Map<string, string | undefined>();
   sources.forEach((src, i) => {
-    if (!keyBySrc.has(src)) keyBySrc.set(src, effectiveStringKey(names?.[i]));
+    if (!keyBySrc.has(src)) keyBySrc.set(src, effectiveStringKey(names?.[i], src));
   });
-  const keyOf = (src: string) => keyBySrc.get(src);
+  // Only Gemini carries a key per item of a batch. DeepL and Lara take it in a per-request field, so a string that
+  // has a key must take the single-string call that sends it: a batch reply cached under that string's keyed entry
+  // would be a translation made without the key, and the single call would then find it and skip the key.
+  const ridesInBatch = stringKeyRidesInBatch(provider.type);
+  const keyOf = (src: string) => (ridesInBatch ? keyBySrc.get(src) : undefined);
+  const needsSingleCall = (src: string) => !ridesInBatch && Boolean(keyBySrc.get(src));
 
   const directLang = targetLang.toLowerCase();
   const baseLang = directLang.split('-')[0];
@@ -264,7 +269,10 @@ export async function prewarmProviderBatch(
 
   // A glossary term keeps its glossary translation (the per-string path answers it) and a cached string is never sent again.
   const pending = selectBatchable(sources).filter(
-    (src) => !glossaryMatch(src, directLang, baseLang) && !cachedSegmentLookup(cacheKeyFor(src, directLang, undefined, sourceLang, keyOf(src)))
+    (src) =>
+      !needsSingleCall(src) &&
+      !glossaryMatch(src, directLang, baseLang) &&
+      !cachedSegmentLookup(cacheKeyFor(src, directLang, undefined, sourceLang, keyOf(src)))
   );
   if (pending.length < sender.minTexts) return;
 

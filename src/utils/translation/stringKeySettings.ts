@@ -1,23 +1,33 @@
 // "Send the string key" setting: the resource name (the `name` attribute) goes along with the source text as
 // context, so the model can tell what the string is for. Off by default. The saved choice is kept when the
-// provider changes; it only takes effect for a provider that accepts a prompt or instructions.
+// provider changes; it only takes effect for a provider that accepts context (see src/shared/stringKey.ts).
 import { useSyncExternalStore } from 'react';
+import {
+  cleanStringKey,
+  providerAcceptsStringKey,
+  stringKeyFitsText,
+  stringKeyRidesInBatch,
+} from '../../shared/stringKey';
 import { getActiveProvider } from './translatorCore';
+
+// The pure helpers are shared with the server; they are re-exported here for the browser code.
+export {
+  STRING_KEY_MAX_LABEL_COLUMNS,
+  STRING_KEY_MAX_LABEL_WORDS,
+  STRING_KEY_PROVIDER_TYPES,
+  cleanStringKey,
+  providerAcceptsStringKey,
+  displayColumns,
+  stringKeyFitsText,
+  stringKeyRidesInBatch,
+  stringKeyTransport,
+} from '../../shared/stringKey';
+export type { StringKeyTransport } from '../../shared/stringKey';
 
 /** How long the explanation under the switch stays visible after it is turned on (same as the batch switch). */
 export { PREFETCH_HINT_MS as STRING_KEY_HINT_MS } from './prefetchSettings';
 
 const ENABLED_KEY = 'app_send_string_key_v1';
-
-/**
- * Providers that can take the key as context: Gemini only (written into the prompt, single and batch).
- * DeepL's `context` field is meant for surrounding text, not labels, and its batch call cannot carry it either;
- * Lara's batch request has no instructions; the free engines and LibreTranslate take no context at all.
- * None of those send the key.
- */
-export const STRING_KEY_PROVIDER_TYPES: readonly string[] = ['gemini'];
-export const providerAcceptsStringKey = (type: string | undefined): boolean =>
-  !!type && STRING_KEY_PROVIDER_TYPES.includes(type);
 
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((cb) => cb());
@@ -52,21 +62,17 @@ export function setStringKeyEnabled(on: boolean): void {
 
 export const useStringKeyEnabled = () => useSyncExternalStore(subscribe, getStringKeyEnabled);
 
-const KEY_MAX = 120;
-
-/** A resource name safe to put in a prompt: identifier characters only (Android names are), capped. */
-export function cleanStringKey(name: string | undefined): string | undefined {
-  const k = (name || '').trim();
-  if (!k || k.length > KEY_MAX || !/^[A-Za-z0-9_.\-[\]]+$/.test(k)) return undefined;
-  return k;
-}
-
 /**
  * The key to send with a request: set only when the option is on, the active provider accepts it and the name
  * is a normal resource name. Everything downstream (cache key, prompt) uses this one answer.
  */
-export function effectiveStringKey(name: string | undefined): string | undefined {
+export function effectiveStringKey(name: string | undefined, text: string): string | undefined {
   if (!name || !getStringKeyEnabled()) return undefined;
-  if (!providerAcceptsStringKey(getActiveProvider().type)) return undefined;
+  const type = getActiveProvider().type;
+  if (!providerAcceptsStringKey(type)) return undefined;
+  // Gemini carries a key per item of a batch, so every string can have one. DeepL and Lara carry it per request, so
+  // it only pays off on the short labels where the text alone is ambiguous. `text` is required: a caller that
+  // forgets it would silently skip the length rule and cache under a different key than the other call sites.
+  if (!stringKeyRidesInBatch(type) && !stringKeyFitsText(text)) return undefined;
   return cleanStringKey(name);
 }

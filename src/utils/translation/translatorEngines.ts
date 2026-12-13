@@ -199,7 +199,7 @@ export async function translateSingleSegment(
   // Nothing a translator could change (digits, symbols, a lone placeholder, an email or URL):
   // return it as is, before the cache and before any request.
   if (noTranslationNeeded(segment)) return { text: segment, source: 'glossary' };
-  const stringKey = effectiveStringKey(stringName);
+  const stringKey = effectiveStringKey(stringName, segment);
   const key = cacheKeyFor(segment, directLang, pluralQuantity, undefined, stringKey);
   const cached = cachedSegmentLookup(key);
   if (cached) return cached;
@@ -286,6 +286,10 @@ async function translateIcuPerClause(
         continue;
       }
       if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
+      // Measured per part, not per string: a text run next to a placeholder is its own segment, so a short run of a
+      // long string can carry the key on its own. That is intended — the run is what the translator reads, and a run
+      // that short is exactly the case where the name helps. The cache follows the same split (key from the run), so
+      // this path and the single-string path never collide on a different key for the same text.
       const res = await translateSingleSegment(part.text, baseLang, directLang, targetLocaleName, pluralQuantity, signal, stringName);
       const translated = res.source !== 'heuristic' && Boolean(res.text.trim()) && res.text !== part.text;
       if (translated) {
@@ -343,7 +347,7 @@ async function translateSingleSegmentUncached(
   signal?: AbortSignal,
   stringName?: string
 ): Promise<SuggestionResult> {
-  const stringKey = effectiveStringKey(stringName);
+  const stringKey = effectiveStringKey(stringName, segment);
   // The outer whitespace is captured and put back by wrapResult, so a translation keeps
   // the segment's exact surroundings. It must include line breaks, not just spaces and
   // tabs: trim() strips them, and a multiline segment (a pretty-printed ICU block) would
@@ -543,6 +547,8 @@ async function translateSingleSegmentUncached(
                 laraStyle: activeProvider.type === 'lara' ? activeProvider.laraStyle : undefined,
                 deeplOptions: activeProvider.type === 'deepl' ? sanitizeDeeplOptions(activeProvider.deeplOptions) : undefined,
                 sourceLang: activeSourceLang,
+                // Only providers whose API can carry it get the key, and only on this single-string path.
+                stringKey,
               }),
             },
             activeProvider.type === 'lara' && activeProvider.laraMode === 'think' ? 70000 : 25000,
@@ -590,7 +596,8 @@ async function translateSingleSegmentUncached(
           activeProvider.folderId,
           laraExtrasFor(activeProvider),
           activeSourceLang,
-          activeProvider.type === 'deepl' ? sanitizeDeeplOptions(activeProvider.deeplOptions) : undefined
+          activeProvider.type === 'deepl' ? sanitizeDeeplOptions(activeProvider.deeplOptions) : undefined,
+          stringKey
         )
       );
       if (directResult && directResult.translatedText) {
