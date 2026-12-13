@@ -13,7 +13,7 @@ import { abortable, nativeFetch } from './nativeHttp';
 import { geminiTranslateDirect } from './geminiDirect';
 import { classifyLaraError, ProviderKeyError, type LaraKeyProblem } from '../../shared/providerErrors';
 import { normalizeSourceLang, deeplSourceCode, laraSourceCode } from '../../shared/sourceLang';
-import { appendStringKey, laraInstructionsWithKey } from './stringKeySettings';
+import { deeplContextField, laraExtrasWithKey } from '../../shared/stringKey';
 import {
   DEFAULT_LIBRE_INSTANCE,
   libreHttpError,
@@ -200,9 +200,9 @@ export async function directCallProviderWithKey(
           source_lang: deeplSourceCode(src),
           target_lang: deeplTarget,
           ...deeplRequestFields(deeplOptions),
-          // DeepL's context is per request, which is why the key only rides on single-string calls. The user's own
-          // context text always comes first and is never replaced.
-          ...(stringKey ? { context: appendStringKey(deeplOptions?.context, stringKey) } : {}),
+          // DeepL's context is per request, which is why the key only rides on single-string calls. It is added
+          // to the user's own context, never replacing it.
+          ...deeplContextField(deeplOptions, stringKey),
         },
       }
     );
@@ -215,9 +215,7 @@ export async function directCallProviderWithKey(
   const tryLara = async (): Promise<string> => {
     const { AccessKey, AuthToken, Translator: LaraTranslator } = await loadLara();
     // Instructions are per request, so the key rides on single-string calls only, after the user's own instructions.
-    const laraExtras = stringKey
-      ? { ...laraOptions, instructions: laraInstructionsWithKey(laraOptions?.instructions, stringKey) }
-      : laraOptions;
+    const laraExtras = laraExtrasWithKey(laraOptions, stringKey);
     const laraTarget = laraTargetFor(targetLang);
     const creds = parseLaraCredentials(trimmedKey);
 
@@ -225,7 +223,7 @@ export async function directCallProviderWithKey(
     if (creds.id && creds.secret) {
       try {
         const lara = new LaraTranslator(new AccessKey(creds.id, creds.secret), {
-          connectionTimeoutMs: laraTimeoutMs(laraExtras),
+          connectionTimeoutMs: laraTimeoutMs(laraOptions),
         });
         const result = await lara.translate(sourceText, laraSourceCode(src), laraTarget, laraTranslateOptions(laraExtras));
         if (result && typeof result.translation === 'string' && result.translation.trim()) {
@@ -238,7 +236,7 @@ export async function directCallProviderWithKey(
         if (laraTarget !== baseLang) {
           try {
             const lara = new LaraTranslator(new AccessKey(creds.id, creds.secret), {
-              connectionTimeoutMs: laraTimeoutMs(laraExtras),
+              connectionTimeoutMs: laraTimeoutMs(laraOptions),
             });
             const fallback = await lara.translate(sourceText, laraSourceCode(src), baseLang, laraTranslateOptions(laraExtras));
             if (fallback && typeof fallback.translation === 'string' && fallback.translation.trim()) {
@@ -256,7 +254,7 @@ export async function directCallProviderWithKey(
     if (creds.singleToken) {
       try {
         const tokenClient = new LaraTranslator(new AuthToken(creds.singleToken, ''), {
-          connectionTimeoutMs: laraTimeoutMs(laraExtras),
+          connectionTimeoutMs: laraTimeoutMs(laraOptions),
         });
         const result = await tokenClient.translate(sourceText, laraSourceCode(src), laraTarget, laraTranslateOptions(laraExtras));
         if (result && typeof result.translation === 'string' && result.translation.trim()) {
