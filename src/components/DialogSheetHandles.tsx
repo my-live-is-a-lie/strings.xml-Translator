@@ -2,8 +2,10 @@ import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { SheetHandle } from './SheetHandle';
 import { closeDialog, isClosableDialog } from '../utils/editor/useDialog';
+import { sheetTarget } from '../utils/ui/sheetTarget';
 
-const DIALOG = '[role="dialog"]';
+// Alert dialogs are dialogs too, and the delete-provider confirm is one of them.
+const DIALOG = '[role="dialog"], [role="alertdialog"]';
 
 /**
  * One sheet handle for the whole app: it watches for dialogs opening and closing and portals a single handle
@@ -19,7 +21,9 @@ export function DialogSheetHandles() {
   useEffect(() => {
     const sync = () => {
       const open = Array.from(document.querySelectorAll<HTMLElement>(DIALOG)).filter(isClosableDialog);
-      setTarget(open.length ? open[open.length - 1] : null);
+      const top = open.length ? open[open.length - 1] : null;
+      // The handle goes inside the card, which for a full-screen wrapper dialog is its single child.
+      setTarget(top ? (sheetTarget(top)?.card ?? top) : null);
     };
     sync();
     const observer = new MutationObserver((records) => {

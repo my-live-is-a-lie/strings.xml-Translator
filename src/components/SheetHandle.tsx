@@ -1,5 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { closeThreshold, rubberBand, shouldClose } from '../utils/ui/sheetGesture';
+import { useEffect, useRef, useState } from 'react';
+import { useT } from '../i18n/i18n';
+import { TAP_SLOP, closeThreshold, isTap, rubberBand, shouldClose } from '../utils/ui/sheetGesture';
+import { sheetTarget } from '../utils/ui/sheetTarget';
 
 const EXIT_MS = 70;
 const SPRING_MS = 280;
@@ -13,29 +15,47 @@ interface SheetHandleProps {
 
 /**
  * The pill at the bottom of a dialog, behaving like the Android navigation-bar gesture.
- *  - Pressing it widens the pill from both ends; letting go shrinks it back.
+ *  - A single press closes the dialog with the same short shrink-and-fly-up the drag uses.
  *  - Dragging UP: the dialog follows the finger and shrinks into a small card (no fading). Letting go far
- *    enough, or with a quick flick, closes it with a very short shrink-and-fly-up, otherwise it springs back.
+ *    enough, or with a quick flick, closes it the same way, otherwise it springs back.
  *  - Dragging DOWN: rubber-band resistance. The dialog moves down a little while it grows, and the pill sinks;
  *    letting go springs both back.
  *
  * The dialog is the closest `[role="dialog"]` ancestor and its parent is treated as the dimmed backdrop.
  *
- * Deliberately decorative, not a control: it is hidden from assistive tech and kept out of the tab order,
- * because a drag has no keyboard equivalent and a focusable stop that does nothing would be worse than no
- * stop at all. Every dialog it appears in already has an accessible exit (its own close button, and Escape
- * through useDialog), so nothing is lost.
+ * It is a real button now, not decoration: focusable, labelled, and it answers Enter and Space, because a press
+ * closes the dialog. A cancelled pointer or a lost capture still never closes anything.
  *
- * Every style it writes is restored on unmount, so a dialog that goes away mid-drag cannot leave the next
- * one shrunk or its backdrop transparent.
+ * The strip deliberately does NOT use `touch-action: none`. On Chrome a large drag on a touch-action:none region
+ * makes the browser swallow the click of the next tap for about a second - a plain inert div with that style and
+ * no listeners reproduces it - which showed up as "the first tap after closing with the handle does nothing".
+ * Instead a non-passive touchmove listener stops the dialog from scrolling itself while a drag is running, which
+ * leaves the browser's tap handling alone.
+ *
+ * Every style it writes is restored on unmount, so a dialog that goes away mid-drag cannot leave the next one
+ * shrunk or its backdrop transparent.
  */
 export function SheetHandle({ onClose }: SheetHandleProps) {
-  const handle = useRef<HTMLDivElement>(null);
+  const { t } = useT();
+  const button = useRef<HTMLButtonElement>(null);
   const pill = useRef<HTMLSpanElement>(null);
-  const drag = useRef<{ id: number; startY: number; lastY: number; lastT: number; velocity: number; dy: number; threshold: number } | null>(null);
+  const drag = useRef<{
+    id: number;
+    startX: number;
+    startY: number;
+    lastY: number;
+    lastT: number;
+    velocity: number;
+    dy: number;
+    maxDist: number;
+    threshold: number;
+    startedAt: number;
+  } | null>(null);
   const touched = useRef<{ card: HTMLElement; backdrop: HTMLElement | null } | null>(null);
   const detach = useRef<(() => void) | null>(null);
   const timer = useRef<number | null>(null);
+  const closing = useRef(false);
+  const dragged = useRef(false);
   const onCloseRef = useRef(onClose);
   const [pressed, setPressed] = useState(false);
 
@@ -43,16 +63,16 @@ export function SheetHandle({ onClose }: SheetHandleProps) {
     onCloseRef.current = onClose;
   });
 
-  const restore = useCallback(() => {
-    const t = touched.current;
-    if (t) {
-      t.card.style.transition = '';
-      t.card.style.transform = '';
-      t.card.style.transformOrigin = '';
-      if (t.backdrop) {
-        t.backdrop.style.transition = '';
-        t.backdrop.style.backgroundColor = '';
-        t.backdrop.style.backdropFilter = '';
+  const restore = () => {
+    const t2 = touched.current;
+    if (t2) {
+      t2.card.style.transition = '';
+      t2.card.style.transform = '';
+      t2.card.style.transformOrigin = '';
+      if (t2.backdrop) {
+        t2.backdrop.style.transition = '';
+        t2.backdrop.style.backgroundColor = '';
+        t2.backdrop.style.backdropFilter = '';
       }
       touched.current = null;
     }
@@ -60,6 +80,40 @@ export function SheetHandle({ onClose }: SheetHandleProps) {
       pill.current.style.transition = PILL_TRANSITION;
       pill.current.style.transform = '';
     }
+  };
+
+  useEffect(() => {
+    const el = button.current;
+    if (!el) return;
+    // The drag has to stop the dialog from scrolling under it. Done with a non-passive listener rather than
+    // touch-action: none, which is what used to swallow the next tap (see the note above).
+    const onTouchMove = (e: TouchEvent) => {
+      if (drag.current) e.preventDefault();
+    };
+    el.addEventListener('touchmove', onTouchMove, { passive: false });
+    return () => el.removeEventListener('touchmove', onTouchMove);
+  }, []);
+
+  // The handle has to sit on the card's own bottom edge, not inside its padding: these dialogs carry their own
+  // p-4/p-5, and a strip placed inside that padding reads as a grey bar pasted in the middle of the card with a
+  // white gap under it. So the touch area is widened past the horizontal padding and the card's bottom padding is
+  // dropped while the handle is mounted, which puts it flush with the edge and lets the card's rounded corner
+  // clip it. Nothing per dialog: it measures whatever padding it finds.
+  useEffect(() => {
+    const el = button.current;
+    const card = el ? sheetTarget(el)?.card : null;
+    if (!el || !card) return;
+    const cs = window.getComputedStyle(card);
+    const left = parseFloat(cs.paddingLeft) || 0;
+    const right = parseFloat(cs.paddingRight) || 0;
+    const bottom = parseFloat(cs.paddingBottom) || 0;
+    const previousBottom = card.style.paddingBottom;
+    el.style.marginInlineStart = left ? `-${left}px` : '';
+    el.style.marginInlineEnd = right ? `-${right}px` : '';
+    if (bottom > 0) card.style.paddingBottom = '0px';
+    return () => {
+      card.style.paddingBottom = previousBottom;
+    };
   }, []);
 
   useEffect(
@@ -68,13 +122,10 @@ export function SheetHandle({ onClose }: SheetHandleProps) {
       detach.current?.();
       restore();
     },
-    [restore],
+    [],
   );
 
-  const parts = (el: HTMLElement) => {
-    const card = el.closest<HTMLElement>('[role="dialog"]');
-    return card ? { card, backdrop: card.parentElement } : null;
-  };
+  const parts = (el: HTMLElement) => sheetTarget(el);
 
   // Only the dimmed background fades (never the dialog itself, which is a child of it, so no `opacity` here)
   const dim = (backdrop: HTMLElement | null, factor: number, transition: string) => {
@@ -138,23 +189,13 @@ export function SheetHandle({ onClose }: SheetHandleProps) {
     dim(p.backdrop, 0, `background-color ${EXIT_MS}ms ease-out`);
   };
 
-  // Not memoised on purpose: it reads the live refs and the paint helpers defined in this render, and the
-  // window listeners reach it through finishRef below.
-  const finish = (cancelled: boolean) => {
-    const d = drag.current;
-    if (!d) return;
-    drag.current = null;
-    detach.current?.();
-    detach.current = null;
-    setPressed(false);
-    const el = handle.current;
-    if (!el) return;
-    if (!shouldClose({ dy: d.dy, velocity: d.velocity, threshold: d.threshold, cancelled })) {
-      springBack(el);
-      return;
-    }
-    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    if (reduce) {
+  /** The one way out of here: the same animation for a press, a drag and the keyboard. Runs once. */
+  const close = () => {
+    if (closing.current) return;
+    closing.current = true;
+    const el = button.current;
+    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches ?? false;
+    if (!el || reduce) {
       restore();
       onCloseRef.current();
       return;
@@ -164,21 +205,58 @@ export function SheetHandle({ onClose }: SheetHandleProps) {
     timer.current = window.setTimeout(() => onCloseRef.current(), EXIT_MS);
   };
 
+  // Not memoised on purpose: it reads the live refs and the paint helpers of this render, and the window
+  // listeners reach it through finishRef below.
+  const finish = (cancelled: boolean) => {
+    const d = drag.current;
+    if (!d) return;
+    drag.current = null;
+    detach.current?.();
+    detach.current = null;
+    setPressed(false);
+    dragged.current = d.maxDist >= TAP_SLOP;
+    const el = button.current;
+    if (!el) return;
+    if (cancelled) {
+      springBack(el);
+      return;
+    }
+    if (isTap({ maxDist: d.maxDist, elapsedMs: Date.now() - d.startedAt })) {
+      close();
+      return;
+    }
+    if (!shouldClose({ dy: d.dy, velocity: d.velocity, threshold: d.threshold, cancelled })) {
+      springBack(el);
+      return;
+    }
+    close();
+  };
+
   const finishRef = useRef(finish);
   useEffect(() => {
     finishRef.current = finish;
   });
 
-  const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+  const onPointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
-    // Touch pointers get implicit capture, so they keep reporting moves while the finger slides off the
-    // strip; an explicit capture is only needed for a mouse (and on Android WebView it can swallow the next
-    // touch). Either way the end of the gesture is also watched on the window below, so a dropped capture
-    // can never leave the dialog half-shrunk.
+    // Touch pointers get implicit capture, so they keep reporting moves while the finger slides off the strip;
+    // an explicit capture is only needed for a mouse. Either way the end of the gesture is also watched on the
+    // window, so a dropped capture can never leave the dialog half-shrunk.
     if (e.pointerType === 'mouse') e.currentTarget.setPointerCapture?.(e.pointerId);
     const id = e.pointerId;
     const threshold = closeThreshold(parts(e.currentTarget)?.card.getBoundingClientRect().height ?? 0);
-    drag.current = { id, startY: e.clientY, lastY: e.clientY, lastT: e.timeStamp, velocity: 0, dy: 0, threshold };
+    drag.current = {
+      id,
+      startX: e.clientX,
+      startY: e.clientY,
+      lastY: e.clientY,
+      lastT: e.timeStamp,
+      velocity: 0,
+      dy: 0,
+      maxDist: 0,
+      threshold,
+      startedAt: Date.now(),
+    };
     setPressed(true);
     const onWindowEnd = (ev: PointerEvent) => {
       if (ev.pointerId === id) finishRef.current(ev.type === 'pointercancel');
@@ -191,7 +269,7 @@ export function SheetHandle({ onClose }: SheetHandleProps) {
     };
   };
 
-  const onPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+  const onPointerMove = (e: React.PointerEvent<HTMLButtonElement>) => {
     const d = drag.current;
     if (!d || d.id !== e.pointerId) return;
     const dt = Math.max(1, e.timeStamp - d.lastT);
@@ -199,29 +277,44 @@ export function SheetHandle({ onClose }: SheetHandleProps) {
     d.lastY = e.clientY;
     d.lastT = e.timeStamp;
     const moved = d.startY - e.clientY; // positive = upwards
-    d.dy = Math.max(0, moved);
+    d.dy = Math.max(d.dy, moved);
+    d.maxDist = Math.max(d.maxDist, Math.abs(moved), Math.abs(e.clientX - d.startX));
     if (moved > 0) paintUp(e.currentTarget, moved);
     else paintDown(e.currentTarget, -moved);
   };
 
   return (
-    <div
-      ref={handle}
-      aria-hidden="true"
-      role="presentation"
+    <button
+      ref={button}
+      type="button"
+      aria-label={t('close_dialog')}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={() => finish(false)}
       onPointerCancel={() => finish(true)}
       onLostPointerCapture={() => finish(true)}
-      style={{ touchAction: 'none' }}
-      className="sheet-handle-strip flex items-center justify-center h-9 cursor-grab active:cursor-grabbing select-none shrink-0"
+      onClick={() => {
+        // A drag that ended on the strip still produces a click; only a press that never moved is a press.
+        if (dragged.current) {
+          dragged.current = false;
+          return;
+        }
+        close();
+      }}
+      onKeyDown={(e) => {
+        // Space and Enter already produce a click on a button; stop the page from scrolling on Space.
+        if (e.key === ' ' || e.key === 'Enter') e.preventDefault();
+      }}
+      onKeyUp={(e) => {
+        if (e.key === ' ' || e.key === 'Enter') close();
+      }}
+      className="sheet-handle-strip flex w-full items-center justify-center h-9 bg-transparent cursor-grab active:cursor-grabbing select-none shrink-0 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--accent-fg)]"
     >
       {/* Centered in a flex row, so changing the width grows and shrinks it from both ends */}
       <span
         ref={pill}
         className={`sheet-handle-pill block h-1.5 rounded-full transition-[width] duration-150 ease-out ${pressed ? 'w-[3.625rem]' : 'w-12'}`}
       />
-    </div>
+    </button>
   );
 }

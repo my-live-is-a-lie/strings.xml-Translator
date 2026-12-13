@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { closeThreshold, rubberBand, shouldClose } from './sheetGesture';
+import { TAP_MAX_MS, TAP_SLOP, closeThreshold, isTap, rubberBand, shouldClose } from './sheetGesture';
 
 describe('rubberBand', () => {
   it('starts at nothing and never passes the limit', () => {
@@ -42,5 +42,15 @@ describe('shouldClose', () => {
 
   it('never closes a cancelled drag, however far it went', () => {
     expect(shouldClose({ ...base, dy: 400, velocity: 3, cancelled: true })).toBe(false);
+  });
+});
+
+describe('isTap', () => {
+  it('is a tap only while the press stays inside the slop and short', () => {
+    expect(isTap({ maxDist: 0, elapsedMs: 80 })).toBe(true);
+    expect(isTap({ maxDist: TAP_SLOP - 1, elapsedMs: TAP_MAX_MS })).toBe(true);
+    expect(isTap({ maxDist: TAP_SLOP, elapsedMs: 80 })).toBe(false);
+    expect(isTap({ maxDist: 60, elapsedMs: 80 })).toBe(false);
+    expect(isTap({ maxDist: 2, elapsedMs: TAP_MAX_MS + 1 })).toBe(false);
   });
 });

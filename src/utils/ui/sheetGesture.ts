@@ -37,3 +37,12 @@ export const shouldClose = ({ dy, velocity, threshold, cancelled }: SheetRelease
   if (dy >= threshold) return true;
   return velocity > 0.5 && dy > 30;
 };
+
+/** A press that never really moved: the finger may drift a few pixels and still be a tap. */
+export const TAP_SLOP = 8;
+/** And it has to be short: a long hold that ends in place is not a tap either. */
+export const TAP_MAX_MS = 500;
+
+/** True when the press stayed within the slop for a short time, i.e. a tap rather than a drag. */
+export const isTap = ({ maxDist, elapsedMs }: { maxDist: number; elapsedMs: number }): boolean =>
+  Number.isFinite(maxDist) && maxDist < TAP_SLOP && elapsedMs <= TAP_MAX_MS;
