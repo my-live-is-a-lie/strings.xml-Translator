@@ -136,7 +136,7 @@ describe('SheetHandle', () => {
     expect(move.defaultPrevented).toBe(true);
   });
 
-  it('sits on the card’s own bottom edge, outside its padding', () => {
+  it('sits on the card’s own bottom edge without adding to its height', () => {
     act(() => root.unmount());
     dialog.style.padding = '20px';
     root = createRoot(dialog);
@@ -144,81 +144,38 @@ describe('SheetHandle', () => {
       root.render(<SheetHandle onClose={onClose} />);
     });
     const el = strip();
-    expect(dialog.style.paddingBottom).toBe('0px');
-    expect(el.style.marginInlineStart).toBe('-20px');
-    expect(el.style.marginInlineEnd).toBe('-20px');
+    // out of the flow, so it cannot grow the card past its max-height, and pinned to the card's own edges
+    const classes = el.className.split(/\s+/);
+    expect(classes).toContain('absolute');
+    expect(classes).toContain('inset-x-0');
+    expect(classes).toContain('bottom-0');
+    expect(classes).not.toContain('sticky');
+    // the card has to be the strip's containing block, and the band the strip sits in goes to the content
+    expect(dialog.style.position).toBe('relative');
+    expect(dialog.style.paddingBottom).toBe('36px');
     act(() => root.unmount());
-    // the card gets its own bottom padding back, whatever it was
+    // the card gets its own position and bottom padding back, whatever they were
     expect(dialog.style.paddingBottom).toBe('20px');
+    expect(dialog.style.position).toBe('');
     root = createRoot(dialog);
   });
 
-  it('re-reads the card padding when the card’s box changes, and stops watching when it goes', () => {
+  it('keeps the pill 16px above the card’s edge: the 1px border, then half of the 36px strip', () => {
     act(() => root.unmount());
-    dialog.style.padding = '20px';
-    const callbacks: ResizeObserverCallback[] = [];
-    const observed: Element[] = [];
-    let disconnected = 0;
-    (globalThis as Record<string, unknown>).ResizeObserver = class {
-      constructor(callback: ResizeObserverCallback) {
-        callbacks.push(callback);
-      }
-      observe(el: Element) {
-        observed.push(el);
-      }
-      disconnect() {
-        disconnected += 1;
-      }
-    };
-    try {
-      root = createRoot(dialog);
-      act(() => {
-        root.render(<SheetHandle onClose={onClose} />);
-      });
-      const el = strip();
-      expect(observed).toContain(dialog);
-      expect(el.style.width).toBe('calc(100% + 40px)');
-
-      // what a breakpoint change does under an open dialog: the padding moves, the box does not
-      dialog.style.padding = '0 24px';
-      act(() => {
-        for (const cb of callbacks) cb([{ target: dialog } as unknown as ResizeObserverEntry], {} as ResizeObserver);
-      });
-      expect(el.style.marginInlineStart).toBe('-24px');
-      expect(el.style.marginInlineEnd).toBe('-24px');
-      expect(el.style.width).toBe('calc(100% + 48px)');
-
-      act(() => root.unmount());
-      expect(disconnected).toBe(1);
-    } finally {
-      Reflect.deleteProperty(globalThis, 'ResizeObserver');
-      root = createRoot(dialog);
-    }
-  });
-
-  it('puts each margin on the side it belongs to, in either writing direction', () => {
-    act(() => root.unmount());
-    // lopsided padding: 24px on the left, 8px on the right
-    dialog.style.padding = '0 8px 0 24px';
+    dialog.style.padding = '24px'; // what every dialog carries, and what must end up out of the way
     root = createRoot(dialog);
     act(() => {
       root.render(<SheetHandle onClose={onClose} />);
     });
-    // left to right: the inline start is the left edge, so the 24px side leads
-    expect(strip().style.marginInlineStart).toBe('-24px');
-    expect(strip().style.marginInlineEnd).toBe('-8px');
-    expect(strip().style.width).toBe('calc(100% + 32px)');
-
-    act(() => root.unmount());
-    dialog.style.direction = 'rtl';
-    root = createRoot(dialog);
-    act(() => {
-      root.render(<SheetHandle onClose={onClose} />);
-    });
-    // right to left: the inline start is the right edge, so the 8px side leads
-    expect(strip().style.marginInlineStart).toBe('-8px');
-    expect(strip().style.marginInlineEnd).toBe('-24px');
-    expect(strip().style.width).toBe('calc(100% + 32px)');
+    const el = strip();
+    const pill = el.querySelector('.sheet-handle-pill') as HTMLElement;
+    const stripClasses = el.className.split(/\s+/);
+    expect(stripClasses).toContain('h-9'); // 36px of touch area
+    expect(stripClasses).toContain('items-center'); // the pill is centred in it
+    expect(pill.className.split(/\s+/)).toContain('h-1.5'); // a 6px pill
+    expect(dialog.style.paddingBottom).toBe('36px'); // the band the strip sits in, kept clear of the content
+    // 36px strip with a 6px pill centred in it leaves 15px below the pill, plus the card's 1px border.
+    // jsdom has no layout, so the pixel distance itself is measured in a real browser.
   });
 
   it('restores the dialog and the backdrop when it goes away mid-drag', () => {
@@ -281,9 +238,9 @@ describe('SheetHandle', () => {
   });
 
   describe('inside a dialog that scrolls', () => {
-    it('sticks to the bottom edge of the visible card', () => {
+    it('stays pinned to the card’s bottom edge', () => {
       const cls = strip().className.split(/\s+/);
-      expect(cls).toContain('sticky');
+      expect(cls).toContain('absolute');
       expect(cls).toContain('bottom-0');
     });
 

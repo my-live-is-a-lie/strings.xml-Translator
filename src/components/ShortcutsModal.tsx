@@ -38,7 +38,7 @@ export const ShortcutsModal: React.FC<ShortcutsModalProps> = ({ isOpen, onClose,
         aria-labelledby="shortcuts-title"
         tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-md rounded-3xl bg-white dark:bg-[#1E1F20] border border-slate-200/80 dark:border-slate-800/80 m3-elevation-3 p-6 outline-none"
+        className="w-full max-w-md max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-3xl bg-white dark:bg-[#1E1F20] border border-slate-200/80 dark:border-slate-800/80 m3-elevation-3 p-6 outline-none"
       >
         <div className="flex items-center justify-between gap-3 pb-3">
           <div className="flex items-center gap-2.5">

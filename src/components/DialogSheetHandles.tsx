@@ -1,66 +1,59 @@
-import { useEffect, useState } from 'react';
+import { useMemo, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { SheetHandle } from './SheetHandle';
-import { closeDialog, isClosableDialog } from '../utils/editor/useDialog';
+import { getOpenDialogs, subscribeDialogs } from '../utils/editor/useDialog';
 import { sheetTarget } from '../utils/ui/sheetTarget';
 
-// Alert dialogs are dialogs too, and the delete-provider confirm is one of them.
-const DIALOG = '[role="dialog"], [role="alertdialog"]';
+/**
+ * How high a dialog sits, as the browser will paint it.
+ *
+ * Only the body's own children are compared in the root stacking context, so the answer is the outermost
+ * z-index on the way up to the body, not the highest one: a `z-[999]` card inside a `z-50` wrapper is still
+ * painted below a dialog whose wrapper sits at `z-[120]`. The card itself is usually not positioned, and the
+ * `z-50`/`z-[120]` that decides the order sits on the full-screen wrapper above it. A dialog with no numeric
+ * z-index anywhere answers 0, and then the one that opened last wins, which is the order a modal stack is
+ * expected to have.
+ */
+const stackingZ = (el: HTMLElement): number => {
+  let outermost = 0;
+  for (let node: HTMLElement | null = el; node && node !== document.body; node = node.parentElement) {
+    const value = Number.parseInt(window.getComputedStyle(node).zIndex, 10);
+    if (!Number.isNaN(value)) outermost = value;
+  }
+  return outermost;
+};
 
 /**
- * One sheet handle for the whole app: it watches for dialogs opening and closing and portals a single handle
- * into the top-most one, instead of every dialog carrying its own copy of the gesture and drifting apart.
+ * One sheet handle for the whole app: it reads the registry `useDialog` publishes and portals a single handle
+ * into the dialog that is on top, instead of every dialog carrying its own copy of the gesture and drifting
+ * apart.
  *
- * Only dialogs that registered a close callback through useDialog get a handle, so the handle can never
- * appear on something it cannot close. The observer only re-scans when a dialog element itself was added or
- * removed, so typing in the editor does not cost a query per mutation.
+ * Only dialogs that registered through `useDialog` are in that registry, so the handle can never appear on
+ * something it cannot close, and a dialog that mounts before this component starts listening is already in it.
  */
 export function DialogSheetHandles() {
-  const [target, setTarget] = useState<HTMLElement | null>(null);
+  const dialogs = useSyncExternalStore(subscribeDialogs, getOpenDialogs, getOpenDialogs);
 
-  useEffect(() => {
-    let retries = 0;
-    let frame: number | null = null;
-    let cancelled = false;
-    const sync = () => {
-      frame = null;
-      if (cancelled) return;
-      const dialogs = Array.from(document.querySelectorAll<HTMLElement>(DIALOG));
-      const open = dialogs.filter(isClosableDialog);
-      // A dialog element can land a frame before useDialog has registered its close callback (a dialog that is
-      // already open when the page loads does exactly that), and then no further mutation would ever re-scan for
-      // it. Look again next frame, a bounded number of times.
-      if (!open.length && dialogs.length && retries < 10) {
-        retries += 1;
-        frame = window.requestAnimationFrame(sync);
-        return;
+  const top = useMemo(() => {
+    let best: (typeof dialogs)[number] | null = null;
+    let bestZ = -Infinity;
+    // The registry is in the order the dialogs opened, so a tie on z-index goes to the one that opened last.
+    for (const dialog of dialogs) {
+      const z = stackingZ(dialog.el);
+      if (z >= bestZ) {
+        best = dialog;
+        bestZ = z;
       }
-      retries = 0;
-      const top = open.length ? open[open.length - 1] : null;
-      // The handle goes inside the card, which for a full-screen wrapper dialog is its single child.
-      setTarget(top ? (sheetTarget(top)?.card ?? top) : null);
-    };
-    sync();
-    const observer = new MutationObserver((records) => {
-      const relevant = records.some(
-        (r) =>
-          r.type === 'childList' &&
-          [...Array.from(r.addedNodes), ...Array.from(r.removedNodes)].some(
-            (n) => n instanceof Element && (n.matches(DIALOG) || !!n.querySelector(DIALOG)),
-          ),
-      );
-      if (relevant) sync();
-    });
-    observer.observe(document.body, { childList: true, subtree: true });
-    return () => {
-      // A frame that is still queued when this unmounts would scan the document and set state on a component
-      // that is gone.
-      cancelled = true;
-      if (frame !== null) window.cancelAnimationFrame(frame);
-      observer.disconnect();
-    };
-  }, []);
+    }
+    return best;
+  }, [dialogs]);
 
-  if (!target) return null;
-  return createPortal(<SheetHandle onClose={() => closeDialog(target)} />, target);
+  // Where the handle goes is a question about layout, so it is answered when the top dialog changes rather than
+  // on every render: the app re-renders on every keystroke behind an open dialog. Keyed on the element, because
+  // every publish hands out a new entry object for the same dialog.
+  const topEl = top?.el ?? null;
+  const card = useMemo(() => (topEl ? (sheetTarget(topEl)?.card ?? topEl) : null), [topEl]);
+
+  if (!top || !card) return null;
+  return createPortal(<SheetHandle onClose={top.close} />, card);
 }

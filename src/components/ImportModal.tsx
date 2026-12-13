@@ -421,9 +421,9 @@ export const ImportModal: React.FC<ImportModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4 overflow-y-auto">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4 overflow-hidden">
       {/* Material 3 Dialog Container */}
-      <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="ImportModal-title" tabIndex={-1} className="outline-none w-full max-w-xl bg-white dark:bg-[#1E1F20] rounded-3xl m3-elevation-3 border border-slate-200/80 dark:border-slate-800/80 overflow-hidden flex flex-col my-6 animate-in fade-in zoom-in-95 duration-150">
+      <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="ImportModal-title" tabIndex={-1} className="outline-none w-full max-w-xl max-h-[calc(100dvh-2rem)] bg-white dark:bg-[#1E1F20] rounded-3xl m3-elevation-3 border border-slate-200/80 dark:border-slate-800/80 overflow-hidden flex flex-col animate-in fade-in zoom-in-95 duration-150">
         {/* Modal Header */}
         <div className="p-6 pb-4 flex items-center justify-between">
           <div className="flex items-center gap-3">
@@ -446,8 +446,9 @@ export const ImportModal: React.FC<ImportModalProps> = ({
           </button>
         </div>
 
-        {/* Modal Body */}
-        <div className="px-6 py-2 space-y-4 flex-1 overflow-y-auto">
+        {/* Modal Body - the scroller fills the card, so its scrollbar lands on the card's own edge.
+            The bar is hidden and the content still scrolls by touch, wheel and keyboard. */}
+        <div className="px-6 py-2 space-y-4 flex-1 overflow-y-auto no-scrollbar">
           {pendingReport ? (
             <ImportReportView
               report={pendingReport.result}
@@ -506,13 +507,9 @@ export const ImportModal: React.FC<ImportModalProps> = ({
                     : 'border-slate-200 dark:border-slate-700 focus:border-[#0B57D0] focus:ring-2 focus:ring-[#0B57D0]/20'
                 }`}
               />
-              {showNameMissing ? (
+              {showNameMissing && (
                 <p role="alert" className="mt-1 text-[11px] text-rose-600 dark:text-rose-400">
                   {t('project_name_required')}
-                </p>
-              ) : (
-                <p className="mt-1 text-[11px] text-slate-400 dark:text-slate-500">
-                  {t('project_name_export_hint')}
                 </p>
               )}
             </div>
@@ -631,7 +628,7 @@ export const ImportModal: React.FC<ImportModalProps> = ({
         </div>
 
         {/* Modal Footer */}
-        <div className="p-6 pt-4 flex items-center gap-5">
+        <div className="p-6 pt-4 flex items-center gap-3 sm:gap-5">
           {pendingReport ? (
             <>
               <button onClick={() => setPendingReport(null)} className={FOOTER_SECONDARY_BTN}>
@@ -651,9 +648,9 @@ export const ImportModal: React.FC<ImportModalProps> = ({
                   onLoadSample();
                   onClose();
                 }}
-                className="py-2 text-xs text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white font-medium cursor-pointer"
+                className="py-2 text-xs text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white font-medium cursor-pointer whitespace-nowrap ms-2 min-[400px]:ms-6"
               >
-                <span data-i18n>{t('load_sample_app')}</span>
+                <span data-i18n>{t('load_sample')}</span>
               </button>
               <button ref={startButtonRef} onClick={handleProcessImport} className={`ms-auto ${FOOTER_PRIMARY_BTN}`}>
                 {tb('start_translating')}

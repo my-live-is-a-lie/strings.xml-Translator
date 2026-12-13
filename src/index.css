@@ -1167,6 +1167,19 @@ html:not(.dark) .dark\:border-\[\#2E384D\] {
   display: none;
 }
 
+/* The dialog card itself hides its scrollbar: it sits on the card's rounded edge, right where the sheet handle
+   is, and on a phone it is drawn as a classic 6px bar rather than the fading overlay. Only the card is covered -
+   a list or a panel inside a dialog keeps the app's own scrollbar. Scrolling is untouched: wheel, touch,
+   keyboard and focus all still reach the content, and the rule is unconditional so nothing shifts. */
+[role="dialog"],
+[role="alertdialog"] {
+  scrollbar-width: none;
+}
+[role="dialog"]::-webkit-scrollbar,
+[role="alertdialog"]::-webkit-scrollbar {
+  display: none;
+}
+
 /* Strings table page: one flat background in dark mode, whatever the theme */
 html .tv-bg { background-color: #fff; }
 html.dark .tv-bg { background-color: #121318 !important; }

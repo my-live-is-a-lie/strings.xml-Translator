@@ -134,7 +134,7 @@ export const MultiLanguageModal: React.FC<MultiLanguageModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4 overflow-y-auto" onClick={close}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4 overflow-hidden" onClick={close}>
       <div
         ref={dialogRef}
         role="dialog"
@@ -142,7 +142,7 @@ export const MultiLanguageModal: React.FC<MultiLanguageModalProps> = ({
         aria-labelledby="multilang-title"
         tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-xl bg-white dark:bg-[#1E1F20] rounded-3xl m3-elevation-3 border border-slate-200/80 dark:border-slate-800/80 p-6 flex flex-col gap-4 my-6 max-h-[90vh] outline-none"
+        className="w-full max-w-xl bg-white dark:bg-[#1E1F20] rounded-3xl m3-elevation-3 border border-slate-200/80 dark:border-slate-800/80 p-6 flex flex-col gap-4 max-h-[90vh] outline-none"
       >
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-3">
