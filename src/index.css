@@ -266,6 +266,23 @@
   transform: scale(0.985);
 }
 
+/* A filter chip that is switched on changes shape: the frame eases from the pill the row is built on to a soft
+   near-square, and eases back when it is switched off. The corner and the fill share one short ease-out so they
+   settle together instead of the colour arriving first. The radius does not change the element's box, so nothing
+   around a chip moves while it animates. The Filters button keeps its pill shape and is deliberately not in this
+   rule; it keeps the timing it had. */
+[data-quick-filters-bar] [data-filter] {
+  transition-property: border-radius, background-color, border-color, color;
+  transition-duration: 140ms;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-quick-filters-bar] [data-filter] {
+    transition: none;
+  }
+}
+
 /* Custom subtle scrollbar */
 ::-webkit-scrollbar {
   width: 6px;

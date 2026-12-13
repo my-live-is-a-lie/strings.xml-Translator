@@ -92,10 +92,10 @@ export const QuickFilterBar: React.FC<BarProps> = ({ appLang, items, className =
             data-filter={id}
             aria-pressed={on}
             onClick={() => toggleQuickFilter(id, items)}
-            className={`px-3 py-1 rounded-full border text-xs font-medium transition cursor-pointer ${
+            className={`px-3 py-1 border text-xs font-medium transition cursor-pointer ${
               on
-                ? 'bg-[#0B57D0] dark:bg-[#A8C7FA] border-transparent text-white dark:text-slate-900'
-                : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300'
+                ? 'rounded-[6px] bg-[#0B57D0] dark:bg-[#A8C7FA] border-transparent text-white dark:text-slate-900'
+                : 'rounded-full bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300'
             }`}
           >
             {isAr ? LABELS[id].ar : LABELS[id].en}
