@@ -446,8 +446,9 @@ export const ImportModal: React.FC<ImportModalProps> = ({
           </button>
         </div>
 
-        {/* Modal Body */}
-        <div className="px-6 py-2 space-y-4 flex-1 overflow-y-auto">
+        {/* Modal Body - the scroller fills the card, so its scrollbar lands on the card's own edge.
+            The bar is hidden and the content still scrolls by touch, wheel and keyboard. */}
+        <div className="px-6 py-2 space-y-4 flex-1 overflow-y-auto no-scrollbar">
           {pendingReport ? (
             <ImportReportView
               report={pendingReport.result}
