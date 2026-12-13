@@ -730,52 +730,60 @@ const TableViewBase: React.FC<TableViewProps> = ({
           {onBulkUpdateTranslations && (
             <div className="flex w-full md:w-auto items-center gap-1.5 text-xs">
               {!isAr && sortButton}
-              <button
-                id="table-select-untranslated-btn"
-                type="button"
-                onClick={handleToggleSelectUntranslated}
-                disabled={filteredUntranslated.length === 0 || isBulkTranslating}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-slate-200/80 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-medium transition cursor-pointer disabled:opacity-40 disabled:pointer-events-none"
-                title={t('select_all_untranslated_strings_in')}
+              {/* One slot at the row's end holds both actions, so the button that was just pressed never moves:
+                  "select untranslated" always sits at the physical right edge and "bulk translate" appears to
+                  its left. The DOM order is bulk first, then select, and the wrapper reverses it in the RTL UI,
+                  which is what keeps select on the right in both languages - the same physical anchoring the
+                  sort button already uses on the other end of the row. */}
+              <div
+                className="flex items-center gap-1.5"
+                style={{ flexDirection: isAr ? 'row-reverse' : 'row' }}
               >
-                {allFilteredUntranslatedSelected ? (
-                  <CheckSquare className="w-3.5 h-3.5 text-[#0B57D0] dark:text-[#A8C7FA]" />
-                ) : (
-                  <Square className="w-3.5 h-3.5 text-slate-400" />
+                {checkedIds.size > 0 && (
+                  <button
+                    id="table-bulk-translate-btn"
+                    type="button"
+                    onClick={handleBulkTranslate}
+                    disabled={isBulkTranslating}
+                    className="inline-flex items-center gap-1 whitespace-nowrap h-7 px-2 text-[11px] sm:gap-1.5 sm:px-3.5 sm:text-xs rounded-full bg-[#1EB996] hover:bg-[#19A585] text-white font-semibold shadow-xs transition cursor-pointer disabled:opacity-60"
+                  >
+                    {isBulkTranslating ? (
+                      <>
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        <span>
+                          {bulkProgress
+                            ? t('translating_2', bulkProgress.completed, bulkProgress.total)
+                            : t('translating')}
+                        </span>
+                      </>
+                    ) : (
+                      <>
+                        <Sparkles className="w-3.5 h-3.5" />
+                        <span data-i18n>
+                          {t('bulk_translate', checkedIds.size)}
+                        </span>
+                      </>
+                    )}
+                  </button>
                 )}
-                <span data-i18n>
-                  {t('select_untranslated', filteredUntranslated.length)}
-                </span>
-              </button>
-
-
-              {checkedIds.size > 0 && (
                 <button
-                  id="table-bulk-translate-btn"
+                  id="table-select-untranslated-btn"
                   type="button"
-                  onClick={handleBulkTranslate}
-                  disabled={isBulkTranslating}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#1EB996] hover:bg-[#19A585] text-white font-semibold shadow-xs transition cursor-pointer disabled:opacity-60"
+                  onClick={handleToggleSelectUntranslated}
+                  disabled={filteredUntranslated.length === 0 || isBulkTranslating}
+                  className="inline-flex items-center gap-1 whitespace-nowrap h-7 px-2 text-[11px] sm:gap-1.5 sm:px-3 sm:text-xs rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-slate-200/80 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-medium transition cursor-pointer disabled:opacity-40 disabled:pointer-events-none"
+                  title={t('select_all_untranslated_strings_in')}
                 >
-                  {isBulkTranslating ? (
-                    <>
-                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                      <span>
-                        {bulkProgress
-                          ? t('translating_2', bulkProgress.completed, bulkProgress.total)
-                          : t('translating')}
-                      </span>
-                    </>
+                  {allFilteredUntranslatedSelected ? (
+                    <CheckSquare className="w-3.5 h-3.5 text-[#0B57D0] dark:text-[#A8C7FA]" />
                   ) : (
-                    <>
-                      <Sparkles className="w-3.5 h-3.5" />
-                      <span data-i18n>
-                        {t('bulk_translate', checkedIds.size)}
-                      </span>
-                    </>
+                    <Square className="w-3.5 h-3.5 text-slate-400" />
                   )}
+                  <span data-i18n>
+                    {t('select_untranslated', filteredUntranslated.length)}
+                  </span>
                 </button>
-              )}
+              </div>
               {isAr && sortButton}
               
             </div>
