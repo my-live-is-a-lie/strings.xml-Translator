@@ -10,6 +10,7 @@ import { useSuggest } from './useSuggest';
 vi.mock('../utils/translation/suggestPrefetch', () => ({ prefetchUpcoming: vi.fn(async () => {}) }));
 const mockPrefetch = vi.mocked(prefetchUpcoming);
 let upcoming: (() => string[]) | undefined;
+const asUpcoming = (f: (() => string[]) | undefined) => (f ? () => ({ sources: f(), names: f().map((_, i) => `k${i}`) }) : undefined);
 
 vi.mock('../utils/translation/translator', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../utils/translation/translator')>();
@@ -80,7 +81,7 @@ function Harness({ item, draft, autoTranslate = false, plurals = [] }: Props) {
     normalizedPluralItems: plurals,
     autoTranslate,
     updateDraftItem,
-    getUpcomingSources: upcoming,
+    getUpcoming: asUpcoming(upcoming),
   });
   useEffect(() => {
     api = result;
@@ -478,7 +479,7 @@ describe('useSuggest: prefetch of the next strings', () => {
     await render({ item: str('s1') });
     await act(async () => api.handleSuggest());
     expect(mockPrefetch).toHaveBeenCalledTimes(1);
-    expect(mockPrefetch).toHaveBeenCalledWith(['Next one', 'Next two'], 'ar', 'Arabic');
+    expect(mockPrefetch).toHaveBeenCalledWith(['Next one', 'Next two'], 'ar', 'Arabic', ['k0', 'k1']);
   });
   it('no prefetch after a failed or rejected press', async () => {
     upcoming = () => ['Next one', 'Next two'];

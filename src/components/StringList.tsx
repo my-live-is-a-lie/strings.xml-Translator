@@ -460,56 +460,53 @@ const StringListBase: React.FC<StringListProps> = ({
           id="sidebar-translation-stats-summary"
           className="rounded-xl bg-slate-50/90 dark:bg-[#191C24] border border-slate-200/80 dark:border-slate-800/90"
         >
-          {/* The header row itself is not interactive: the title is a real toggle button, so no
-              button is ever nested inside another interactive element (axe nested-interactive). */}
-          <div className="flex items-center justify-between gap-2 px-2.5 py-2 text-[11px] select-none">
+          {/* The whole header row is one tap target, open or closed: the title, the badges and the chevron
+              all live inside the same button, so tapping anywhere on the row toggles it. "Show all" stays a
+              separate button beside it so it keeps its own action and no button is nested in another. */}
+          <div className="flex items-center gap-1.5 px-2.5 py-2 text-[11px] select-none">
             <button
               type="button"
               onClick={toggleSummary}
               aria-expanded={!summaryCollapsed}
               title={summaryCollapsed ? t('show_content') : t('hide_content')}
-              className="flex items-center gap-1.5 font-semibold text-slate-700 dark:text-slate-200 min-w-0 cursor-pointer"
+              className="flex-1 min-w-0 flex items-center justify-between gap-2 text-start font-semibold text-slate-700 dark:text-slate-200 cursor-pointer"
             >
-              <BarChart3 className="w-3.5 h-3.5 text-[#1EB996] shrink-0" />
-              <span className="truncate">
-                {summaryCollapsed
-                  ? t('content_hidden')
-                  : t('translation_source_summary')}
+              <span className="flex items-center gap-1.5 min-w-0">
+                <BarChart3 className="w-3.5 h-3.5 text-[#1EB996] shrink-0" />
+                <span className="truncate">
+                  {summaryCollapsed
+                    ? t('content_hidden')
+                    : t('translation_source_summary')}
+                </span>
+              </span>
+              <span className="flex items-center gap-1.5 shrink-0">
+                {summaryCollapsed && qaSummary.totalAffectedItemsCount > 0 && (
+                  <span className="px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-rose-500/15 text-rose-700 dark:text-rose-300 whitespace-nowrap">
+                    {isAr
+                      ? `${qaSummary.totalAffectedItemsCount} تنبيه`
+                      : `${qaSummary.totalAffectedItemsCount} issue${qaSummary.totalAffectedItemsCount > 1 ? 's' : ''}`}
+                  </span>
+                )}
+                <span className="w-6 h-6 inline-flex items-center justify-center rounded-lg text-slate-500 dark:text-slate-400">
+                  <ChevronDown
+                    className="w-4 h-4"
+                    style={{
+                      transform: summaryCollapsed ? 'rotate(0deg)' : 'rotate(180deg)',
+                      transition: 'transform 380ms cubic-bezier(0.34, 1.4, 0.64, 1)',
+                    }}
+                  />
+                </span>
               </span>
             </button>
-            <div className="flex items-center gap-1.5 shrink-0">
-              {sourceFilter !== 'all' && !summaryCollapsed && (
-                <button
-                  type="button"
-                  onClick={() => handleSetSourceFilter('all')}
-                  className="text-[10px] font-medium text-[#0B57D0] dark:text-[#A8C7FA] hover:underline cursor-pointer"
-                >
-                  {tb('show_all')}
-                </button>
-              )}
-              {summaryCollapsed && qaSummary.totalAffectedItemsCount > 0 && (
-                <span className="px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-rose-500/15 text-rose-700 dark:text-rose-300 whitespace-nowrap">
-                  {isAr
-                    ? `${qaSummary.totalAffectedItemsCount} تنبيه`
-                    : `${qaSummary.totalAffectedItemsCount} issue${qaSummary.totalAffectedItemsCount > 1 ? 's' : ''}`}
-                </span>
-              )}
+            {sourceFilter !== 'all' && !summaryCollapsed && (
               <button
                 type="button"
-                onClick={toggleSummary}
-                aria-expanded={!summaryCollapsed}
-                className="w-6 h-6 inline-flex items-center justify-center rounded-lg text-slate-500 dark:text-slate-400 hover:bg-slate-200/60 dark:hover:bg-slate-700/50 transition-colors cursor-pointer"
-                title={summaryCollapsed ? (t('show_content')) : (t('hide_content'))}
+                onClick={() => handleSetSourceFilter('all')}
+                className="text-[10px] font-medium text-[#0B57D0] dark:text-[#A8C7FA] hover:underline cursor-pointer shrink-0"
               >
-                <ChevronDown
-                  className="w-4 h-4"
-                  style={{
-                    transform: summaryCollapsed ? 'rotate(0deg)' : 'rotate(180deg)',
-                    transition: 'transform 380ms cubic-bezier(0.34, 1.4, 0.64, 1)',
-                  }}
-                />
+                {tb('show_all')}
               </button>
-            </div>
+            )}
           </div>
 
           <div

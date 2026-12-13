@@ -83,14 +83,15 @@ function hashString(value: string): string {
   return (h >>> 0).toString(36);
 }
 
-export function cacheKeyFor(segment: string, directLang: string, pluralQuantity: string | undefined, sourceLang: string = activeSourceLang): string {
+export function cacheKeyFor(segment: string, directLang: string, pluralQuantity: string | undefined, sourceLang: string = activeSourceLang, stringKey?: string): string {
   const provider = getActiveProvider();
   const deeplOpts = provider.type === 'deepl' ? sanitizeDeeplOptions(provider.deeplOptions) : undefined;
   // DeepL options and a non-English source language only join the signature when set, so every other key stays as it was
   const providerSignature =
     `${provider.id}:${provider.type}:${hashString(provider.apiKey || '')}:${provider.folderId || ''}` +
     (deeplOpts ? `:${JSON.stringify(deeplOpts)}` : '') +
-    (sourceLang !== 'en' ? `:src=${sourceLang}` : '');
+    (sourceLang !== 'en' ? `:src=${sourceLang}` : '') +
+    (stringKey ? `:key=${stringKey}` : '');
   return [providerSignature, directLang, pluralQuantity || '', segment].join('\u0001');
 }
 

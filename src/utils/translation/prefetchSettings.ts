@@ -1,4 +1,4 @@
-// The two saved settings of "Suggest also translates the next strings": on or off (on by default) and how
+// The two saved settings of "Suggest also translates the next strings": on or off (off by default) and how
 // many strings go in the one extra request (5 to 25, 10 by default).
 import { useSyncExternalStore } from 'react';
 
@@ -32,9 +32,9 @@ export function clampPrefetchCount(n: unknown): number {
 
 export function getPrefetchEnabled(): boolean {
   try {
-    return localStorage.getItem(ENABLED_KEY) !== '0';
+    return localStorage.getItem(ENABLED_KEY) === '1';
   } catch {
-    return true;
+    return false;
   }
 }
 

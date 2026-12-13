@@ -33,7 +33,7 @@ export function useSuggest({
   normalizedPluralItems,
   autoTranslate,
   updateDraftItem,
-  getUpcomingSources,
+  getUpcoming,
 }: {
   item: ResourceItem;
   draftItem: ResourceItem;
@@ -43,7 +43,7 @@ export function useSuggest({
   autoTranslate: boolean;
   updateDraftItem: UpdateDraftItem;
   /** The sources of the next strings that still need a translation (see suggestPrefetch). */
-  getUpcomingSources?: () => string[];
+  getUpcoming?: () => { sources: string[]; names: string[] };
 }) {
   // Suggestion loading state
   const [isSuggesting, setIsSuggesting] = useState(false);
@@ -87,7 +87,7 @@ export function useSuggest({
         const icuAsk = makeIcuAsk(targetLang, targetLocaleName);
         // The added categories only depend on the source: ask for them while the main request runs
         void prefetchAddedIcuClauses(draftItem.source, targetLang, icuAsk.body, icuAsk.message);
-        const res = await suggestTranslation(draftItem.source, targetLang, targetLocaleName, undefined, suggestAbort.signal);
+        const res = await suggestTranslation(draftItem.source, targetLang, targetLocaleName, undefined, suggestAbort.signal, draftItem.name);
         if (suggestAbort.signal.aborted) return;
         const rejected = suggestionRejectedForIcu(res);
         setIcuRejected(rejected);
@@ -96,7 +96,10 @@ export function useSuggest({
         // show English as "translated", so leave the box and the status untouched.
         if (isFillableSuggestion(res)) {
           // The press worked: translate the next plain strings in one extra request, so the next presses are free.
-          if (getUpcomingSources) void prefetchUpcoming(getUpcomingSources(), targetLang, targetLocaleName).catch(() => {});
+          if (getUpcoming) {
+            const up = getUpcoming();
+            void prefetchUpcoming(up.sources, targetLang, targetLocaleName, up.names).catch(() => {});
+          }
           // The suggestion only has the source's clauses: also fill the plural categories the target language adds
           const filledText = await fillAddedIcuClauses(
             draftItem.source,
@@ -121,7 +124,7 @@ export function useSuggest({
         const results = await Promise.all(
           normalizedPluralItems.map(async (pi) => ({
             pi,
-            res: await suggestTranslation(pi.source, targetLang, targetLocaleName, pi.quantity, suggestAbort.signal),
+            res: await suggestTranslation(pi.source, targetLang, targetLocaleName, pi.quantity, suggestAbort.signal, draftItem.name),
           }))
         );
         if (suggestAbort.signal.aborted) return;
@@ -148,7 +151,7 @@ export function useSuggest({
         const results = await Promise.all(
           draftItem.items.map(async (ai) => ({
             ai,
-            res: await suggestTranslation(ai.source, targetLang, targetLocaleName, undefined, suggestAbort.signal),
+            res: await suggestTranslation(ai.source, targetLang, targetLocaleName, undefined, suggestAbort.signal, `${draftItem.name}[${ai.index}]`),
           }))
         );
         if (suggestAbort.signal.aborted) return;
@@ -213,7 +216,7 @@ export function useSuggest({
         if (item.type === 'string') {
           const icuAsk = makeIcuAsk(targetLang, targetLocaleName);
           void prefetchAddedIcuClauses(item.source, targetLang, icuAsk.body, icuAsk.message);
-          const res = await suggestTranslation(item.source, targetLang, targetLocaleName, undefined, autoAbort.signal);
+          const res = await suggestTranslation(item.source, targetLang, targetLocaleName, undefined, autoAbort.signal, item.name);
           if (cancelled) return;
           // A `heuristic` result means no engine produced anything usable and the source came
           // back untouched: filling the box and marking it translated would hide the string
@@ -253,7 +256,8 @@ export function useSuggest({
                 targetLang,
                 targetLocaleName,
                 pi.quantity,
-                autoAbort.signal
+                autoAbort.signal,
+                item.name
               ),
             }))
           );
@@ -281,7 +285,7 @@ export function useSuggest({
           const results = await Promise.all(
             item.items.map(async (ai) => ({
               ai,
-              res: await suggestTranslation(ai.source, targetLang, targetLocaleName, undefined, autoAbort.signal),
+              res: await suggestTranslation(ai.source, targetLang, targetLocaleName, undefined, autoAbort.signal, `${item.name}[${ai.index}]`),
             }))
           );
           if (cancelled) return;

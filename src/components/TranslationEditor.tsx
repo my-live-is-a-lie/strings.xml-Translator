@@ -1,6 +1,6 @@
 import { breakAfterUnderscores } from './keyBreaks';
 import { SourceChangeBadge, SourceChangeDiff, EditorReviewRow } from './SourceChangeDiff';
-import React, { useRef, useState, useEffect, useMemo } from 'react';
+import React, { useRef, useState, useEffect, useLayoutEffect, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { Copy, Check, Sparkles, RotateCcw, Undo2, Redo2, Clipboard, AlertCircle } from 'lucide-react';
 import { ResourceItem, SingleStringItem, PluralStringItem, ArrayStringItem } from '../types';
@@ -210,7 +210,7 @@ interface TranslationEditorProps {
   onResetItemHistory?: (id: string) => void;
   sourceLang?: string;
   onSourceLangChange?: (code: string) => void;
-  getUpcomingSources?: () => string[];
+  getUpcoming?: () => { sources: string[]; names: string[] };
 }
 
 export const TranslationEditor: React.FC<TranslationEditorProps> = ({
@@ -238,7 +238,7 @@ export const TranslationEditor: React.FC<TranslationEditorProps> = ({
   onResetItemHistory,
   sourceLang,
   onSourceLangChange,
-  getUpcomingSources,
+  getUpcoming,
 }) => {
   const { t, tb } = useT();
   const isAr = appLang === 'ar';
@@ -629,8 +629,13 @@ export const TranslationEditor: React.FC<TranslationEditorProps> = ({
     });
   };
 
+  // Weblate's character buttons are outline buttons: pressing one fills it with the primary colour and turns its
+  // label white. The label stays that way until the field is used again, so any edit clears it.
+  const [pressedCharLabel, setPressedCharLabel] = useState<string | null>(null);
+
   // Handle single string text change (updates local draft only; saved on Save & Continue / Save & Stay)
   const handleSingleTextChange = (val: string) => {
+    if (pressedCharLabel) setPressedCharLabel(null);
     if (draftItem.type !== 'string') return;
     const isNowEmpty = !val.trim();
     const updated: SingleStringItem = {
@@ -780,6 +785,7 @@ export const TranslationEditor: React.FC<TranslationEditorProps> = ({
 
   // Plural change (updates local draft only)
   const handlePluralQuantityChange = (quantity: string, val: string) => {
+    if (pressedCharLabel) setPressedCharLabel(null);
     if (draftItem.type !== 'plural') return;
     const baseItems = normalizedPluralItems;
     const newItems = baseItems.map((pi) => (pi.quantity === quantity ? { ...pi, target: val } : pi));
@@ -795,6 +801,7 @@ export const TranslationEditor: React.FC<TranslationEditorProps> = ({
 
   // Array item change (updates local draft only)
   const handleArrayItemChange = (index: number, val: string) => {
+    if (pressedCharLabel) setPressedCharLabel(null);
     if (draftItem.type !== 'array') return;
     const newItems = draftItem.items.map((ai) => (ai.index === index ? { ...ai, target: val } : ai));
     const anyFilled = newItems.some((ai) => ai.target.trim().length > 0);
@@ -1087,6 +1094,43 @@ export const TranslationEditor: React.FC<TranslationEditorProps> = ({
       .map((b, i) => ({ b, i }))
       .sort((x, y) => (shortcutUsage[y.b.label] ?? 0) - (shortcutUsage[x.b.label] ?? 0) || x.i - y.i)
       .map((x) => x.b);
+
+  // Insert character, symbol, or Android syntax token at cursor (line indicator) position in the active textarea
+  // Switching the writing direction must not close the keyboard or drop the caret: the buttons below never take
+  // focus, and the field that had focus gets it back with the same selection once React has re-rendered.
+  // The direction change re-renders the field, which drops focus and the selection. Remember the caret before the
+  // change and put it back once, in the layout effect below, so nothing can fight a keystroke typed afterwards.
+  const pendingCaretRef = useRef<{ el: HTMLTextAreaElement | HTMLInputElement; start: number; end: number } | null>(
+    null
+  );
+  useLayoutEffect(() => {
+    const pending = pendingCaretRef.current;
+    if (!pending) return;
+    pendingCaretRef.current = null;
+    pending.el.focus({ preventScroll: true });
+    try {
+      pending.el.setSelectionRange(pending.start, pending.end);
+    } catch {
+      // input types without selection support: focus alone is enough
+    }
+  }, [direction]);
+
+  const changeDirection = (next: 'ltr' | 'rtl') => {
+    if (next === direction) return;
+    const active = document.activeElement;
+    const field =
+      active instanceof HTMLTextAreaElement || active instanceof HTMLInputElement
+        ? active
+        : textareaRef.current;
+    if (field) {
+      pendingCaretRef.current = {
+        el: field,
+        start: field.selectionStart ?? 0,
+        end: field.selectionEnd ?? 0,
+      };
+    }
+    setDirection(next);
+  };
 
   // Insert character, symbol, or Android syntax token at cursor (line indicator) position in the active textarea
   const insertAtCursor = (
@@ -1743,7 +1787,7 @@ export const TranslationEditor: React.FC<TranslationEditorProps> = ({
     normalizedPluralItems,
     autoTranslate,
     updateDraftItem,
-    getUpcomingSources,
+    getUpcoming,
   });
 
   const liveSaveGuard = saveGuard?.hard ? (liveBreakIssues.length > 0 ? { ...saveGuard, remaining: liveBreakIssues } : null) : saveGuard;
@@ -2042,18 +2086,24 @@ export const TranslationEditor: React.FC<TranslationEditorProps> = ({
                   { label: '...', value: '…', title: t('horizontal_ellipsis') },
                   { label: 'NBS', value: '\u00A0', title: t('non_breaking_space_u_00a0') },
                   { label: '↵', value: '\\n', title: t('newline_n') },
-                  { label: '⇄', value: '\\t', title: t('tabulation_t') },
+                  { label: '⇄', value: '\t', title: t('tabulation_t') },
                 ]).map((btn) => (
                   <button
                     key={btn.label}
                     type="button"
                     onMouseDown={(e) => e.preventDefault()}
+                    onPointerDown={(e) => e.preventDefault()}
                     onClick={() => {
                       insertAtCursor(btn.value);
                       bumpShortcut(btn.label);
+                      setPressedCharLabel(btn.label);
                     }}
                     title={btn.title}
-                    className="flex-1 min-w-[30px] sm:min-w-[38px] h-7 sm:h-7.5 whitespace-nowrap px-1 flex items-center justify-center text-xs font-mono font-medium text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200 dark:hover:bg-[#232C3A] active:bg-slate-300 dark:active:bg-[#2C3748] transition cursor-pointer"
+                    className={`flex-1 min-w-[30px] sm:min-w-[38px] h-7 sm:h-7.5 whitespace-nowrap px-1 flex items-center justify-center text-xs font-mono font-medium transition cursor-pointer ${
+                      pressedCharLabel === btn.label
+                        ? 'bg-[var(--accent-primary)] text-white'
+                        : 'text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200 dark:hover:bg-[#232C3A] active:bg-slate-300 dark:active:bg-[#2C3748]'
+                    }`}
                   >
                     {btn.label}
                   </button>
@@ -2075,12 +2125,18 @@ export const TranslationEditor: React.FC<TranslationEditorProps> = ({
                     key={btn.label}
                     type="button"
                     onMouseDown={(e) => e.preventDefault()}
+                    onPointerDown={(e) => e.preventDefault()}
                     onClick={() => {
                       insertAtCursor(btn.value);
                       bumpShortcut(btn.label);
+                      setPressedCharLabel(btn.label);
                     }}
                     title={btn.title}
-                    className="flex-1 min-w-[40px] sm:min-w-[48px] h-7 sm:h-7.5 flex items-center justify-center text-[10px] sm:text-[11px] font-mono font-semibold text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200 dark:hover:bg-[#232C3A] active:bg-slate-300 dark:active:bg-[#2C3748] transition cursor-pointer tracking-wider"
+                    className={`flex-1 min-w-[40px] sm:min-w-[48px] h-7 sm:h-7.5 flex items-center justify-center text-[10px] sm:text-[11px] font-mono font-semibold transition cursor-pointer tracking-wider ${
+                      pressedCharLabel === btn.label
+                        ? 'bg-[var(--accent-primary)] text-white'
+                        : 'text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200 dark:hover:bg-[#232C3A] active:bg-slate-300 dark:active:bg-[#2C3748]'
+                    }`}
                   >
                     {btn.label}
                   </button>
@@ -2099,7 +2155,10 @@ export const TranslationEditor: React.FC<TranslationEditorProps> = ({
     );
 
   return (
-    <div data-editor-scroll className="flex flex-col h-full bg-[#F8F9FA] dark:bg-[#0E1015] text-slate-800 dark:text-slate-100 overflow-y-auto no-scrollbar p-2 sm:p-3">
+    <div
+      data-editor-scroll
+      className="flex flex-col h-full bg-[#F8F9FA] dark:bg-[#0E1015] text-slate-800 dark:text-slate-100 overflow-y-auto no-scrollbar p-2 sm:p-3"
+    >
       <div className="max-w-2xl w-full mx-auto flex flex-col gap-2">
         {/* Weblate / M3 Main Card Frame */}
         <div className="bg-white dark:bg-[#151922] rounded-2xl border border-slate-200/80 dark:border-transparent shadow-sm dark:shadow-lg overflow-hidden">
@@ -2496,7 +2555,7 @@ export const TranslationEditor: React.FC<TranslationEditorProps> = ({
                   adjustTextareaHeight(e.currentTarget);
                   applyAutoClose(e.currentTarget, draftItem.target, 'string', handleSingleTextChange);
                 }}
-                placeholder={t('type_translation_here')}
+                aria-label={t('translation_box_label')}
                 rows={1}
                 containerClassName="rounded-xl bg-slate-100/90 dark:bg-[#0E121A] border border-slate-200/90 dark:border-transparent"
                 backdropClassName="border-0 border-b-2 border-transparent px-3.5 pt-2 pb-3.5 sm:pt-2.5 sm:pb-4 text-xs sm:text-sm leading-relaxed"
@@ -2699,7 +2758,9 @@ export const TranslationEditor: React.FC<TranslationEditorProps> = ({
                   {/* LTR Button */}
                   <button
                     type="button"
-                    onClick={() => setDirection('ltr')}
+                    onMouseDown={(e) => e.preventDefault()}
+                    onPointerDown={(e) => e.preventDefault()}
+                    onClick={() => changeDirection('ltr')}
                     className={`flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold cursor-pointer transition ${
                       direction === 'ltr'
                         ? 'bg-white dark:bg-[#1C2534] text-slate-900 dark:text-white shadow-xs'
@@ -2721,7 +2782,9 @@ export const TranslationEditor: React.FC<TranslationEditorProps> = ({
                   {/* RTL Button */}
                   <button
                     type="button"
-                    onClick={() => setDirection('rtl')}
+                    onMouseDown={(e) => e.preventDefault()}
+                    onPointerDown={(e) => e.preventDefault()}
+                    onClick={() => changeDirection('rtl')}
                     className={`flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold cursor-pointer transition ${
                       direction === 'rtl'
                         ? 'bg-white dark:bg-[#1C2534] text-slate-900 dark:text-white shadow-xs'

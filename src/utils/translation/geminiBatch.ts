@@ -57,6 +57,8 @@ export interface GeminiBatchOptions {
   /** Pinned model from the provider's settings; tried first. */
   model?: string;
   thinkingLevel?: string;
+  /** One resource name per text (undefined for none), sent as context only; set when the user turned that option on. */
+  keys?: ReadonlyArray<string | undefined>;
   /** Short list tried after the pinned model. Defaults to GEMINI_BATCH_DEFAULT_MODELS. */
   candidateModels?: string[];
   onUsage?: (u: { model: string; inputTokens?: number; outputTokens?: number; thinkingTokens?: number }) => void;
@@ -121,7 +123,7 @@ async function callModel(model: string, opts: GeminiBatchOptions): Promise<Array
   };
   const thinking = geminiThinkingConfig(opts.thinkingLevel);
   if (thinking) generationConfig.thinkingConfig = thinking;
-  const prompt = buildBatchPrompt(opts.texts, opts.targetLang, opts.targetLocaleName, opts.sourceLang);
+  const prompt = buildBatchPrompt(opts.texts, opts.targetLang, opts.targetLocaleName, opts.sourceLang, undefined, opts.keys);
   const send = () =>
     fetchWithTimeout(
       `${API_ROOT}/models/${model}:generateContent`,
