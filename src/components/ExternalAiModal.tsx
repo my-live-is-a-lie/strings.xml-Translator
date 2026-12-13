@@ -327,7 +327,9 @@ export const ExternalAiModal: React.FC<Props> = ({ items: selectedItems, reviewP
 
         <div className="flex flex-wrap items-center gap-2 pt-1">
           <span className="order-last basis-full text-xs text-emerald-600 dark:text-emerald-400 empty:hidden" aria-live="polite">{notice}</span>
-          <div className="flex gap-2">
+          {/* Cancel and Apply sit at the row's end side: right in the English UI and, by the same logical margin,
+              left in the Arabic UI, where the whole row runs the other way. */}
+          <div className="flex gap-2 ms-auto">
             <button type="button" onClick={onClose} className="btn-ext">{tb('cancel')}</button>
             <button
               type="button"
