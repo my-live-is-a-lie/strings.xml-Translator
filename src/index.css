@@ -1384,8 +1384,10 @@ html.dark .tv-bg { box-shadow: none; }
 .hover\:border-t-\[\#0B57D0\]\/60:hover { border-top-color: color-mix(in srgb, var(--accent-primary) 60%, transparent) !important; }
 
 /* The panel surface must survive the light-mode blanket overrides above (they force every aside and every
-   dark:bg-[#131314] element to plain white). Same specificity, later in the file, so it wins; the drawer's
-   title row keeps its own white because it carries its own background. */
+   dark:bg-[#131314] element to plain white). Same specificity, later in the file, so it wins. This one rule
+   carries both side panels: the strings list drawer and the desktop sidebar. Their header rows keep their own
+   white because they carry their own background, so anything added at the bottom of the override block above
+   has to leave .panel-surface alone. */
 html:not(.dark) .panel-surface,
 html[data-theme="day"] .panel-surface {
   background-color: var(--panel-bg) !important;

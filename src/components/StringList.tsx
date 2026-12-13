@@ -43,8 +43,10 @@ interface StringListProps {
   onResetItemHistory?: (id: string) => void;
   /** The host (mobile drawer) provides its own search field in its header. */
   hideSearch?: boolean;
-  /** Paints the list on the side-panel surface instead of the plain card white (used by the drawer). */
+  /** Paints the list on the side-panel surface instead of the plain card white (drawer and sidebar). */
   panelSurface?: boolean;
+  /** Keeps the search/filters block on plain white above that surface (the desktop sidebar's header row). */
+  panelHeaderWhite?: boolean;
 }
 
 // Wrapped with React.memo below: re-renders only when its props change
@@ -67,6 +69,7 @@ const StringListBase: React.FC<StringListProps> = ({
   onResetItemHistory,
   hideSearch = false,
   panelSurface = false,
+  panelHeaderWhite = false,
 }) => {
   const { t, tb } = useT();
   const isAr = appLang === 'ar';
@@ -371,7 +374,7 @@ const StringListBase: React.FC<StringListProps> = ({
       {/* Search & Filter Header */}
       <div
         ref={headerRef}
-        className={`sticky top-0 z-30 p-3.5 border-b border-slate-100 dark:border-slate-800/80 ${panelSurface ? 'panel-surface' : 'bg-white'} dark:bg-[#131314]`}
+        className={`sticky top-0 z-30 p-3.5 border-b border-slate-100 dark:border-slate-800/80 ${panelSurface && !panelHeaderWhite ? 'panel-surface' : 'bg-white'} dark:bg-[#131314]`}
       >
         <div ref={collapseInnerRef}>
         {!hideSearch && (

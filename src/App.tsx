@@ -1112,6 +1112,8 @@ currentItem ? (
             {isMdScreen && (
             <div className="hidden md:block w-76 lg:w-84 xl:w-92 shrink-0 h-full">
               <StringList
+                panelSurface
+                panelHeaderWhite
                 items={orderedItems}
                 selectedId={selectedId}
                 onSelect={selectItem}
