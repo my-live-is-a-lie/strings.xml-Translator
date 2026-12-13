@@ -3,7 +3,7 @@
 // still finds a dialog that was already in the DOM before useDialog got round to registering its close callback.
 import { act, useLayoutEffect } from 'react';
 import { createRoot, Root } from 'react-dom/client';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DialogSheetHandles } from './DialogSheetHandles';
 import { useDialog } from '../utils/editor/useDialog';
 
@@ -143,6 +143,27 @@ describe('DialogSheetHandles', () => {
     await frame();
     expect(handleIn(early)).toBe(true);
     act(() => late.unmount());
+  });
+
+  it('drops the frame it was going to look again on when it unmounts', async () => {
+    const stranger = document.createElement('div');
+    stranger.setAttribute('role', 'dialog');
+    document.body.appendChild(stranger);
+    const cancel = vi.spyOn(globalThis, 'cancelAnimationFrame');
+    try {
+      mount(<DialogSheetHandles />);
+      await frame(); // the unregistered dialog made it ask for another look
+      expect(cancel).not.toHaveBeenCalled();
+
+      act(() => root.unmount());
+      expect(cancel).toHaveBeenCalled();
+      await frame();
+      await frame();
+      expect(handles()).toHaveLength(0);
+    } finally {
+      cancel.mockRestore();
+      root = createRoot(host); // keep afterEach happy
+    }
   });
 
   it('closes the dialog it is sitting in, through that dialog’s own close path', async () => {

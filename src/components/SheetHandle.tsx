@@ -126,8 +126,12 @@ export function SheetHandle({ onClose }: SheetHandleProps) {
       const cs = window.getComputedStyle(card);
       const left = parseFloat(cs.paddingLeft) || 0;
       const right = parseFloat(cs.paddingRight) || 0;
-      el.style.marginInlineStart = left ? `-${left}px` : '';
-      el.style.marginInlineEnd = right ? `-${right}px` : '';
+      // Inline margins follow the writing direction; padding does not. In RTL the inline start is the right edge,
+      // so a card with lopsided padding would get the two values the wrong way round and the strip would sit off
+      // its edge. The width is the sum either way.
+      const [start, end] = cs.direction === 'rtl' ? [right, left] : [left, right];
+      el.style.marginInlineStart = start ? `-${start}px` : '';
+      el.style.marginInlineEnd = end ? `-${end}px` : '';
       el.style.width = left || right ? `calc(100% + ${left + right}px)` : '';
     };
     fitToPadding();

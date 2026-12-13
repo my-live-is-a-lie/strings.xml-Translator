@@ -20,7 +20,11 @@ export function DialogSheetHandles() {
 
   useEffect(() => {
     let retries = 0;
+    let frame: number | null = null;
+    let cancelled = false;
     const sync = () => {
+      frame = null;
+      if (cancelled) return;
       const dialogs = Array.from(document.querySelectorAll<HTMLElement>(DIALOG));
       const open = dialogs.filter(isClosableDialog);
       // A dialog element can land a frame before useDialog has registered its close callback (a dialog that is
@@ -28,7 +32,7 @@ export function DialogSheetHandles() {
       // it. Look again next frame, a bounded number of times.
       if (!open.length && dialogs.length && retries < 10) {
         retries += 1;
-        window.requestAnimationFrame(sync);
+        frame = window.requestAnimationFrame(sync);
         return;
       }
       retries = 0;
@@ -48,7 +52,13 @@ export function DialogSheetHandles() {
       if (relevant) sync();
     });
     observer.observe(document.body, { childList: true, subtree: true });
-    return () => observer.disconnect();
+    return () => {
+      // A frame that is still queued when this unmounts would scan the document and set state on a component
+      // that is gone.
+      cancelled = true;
+      if (frame !== null) window.cancelAnimationFrame(frame);
+      observer.disconnect();
+    };
   }, []);
 
   if (!target) return null;

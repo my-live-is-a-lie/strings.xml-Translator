@@ -196,6 +196,31 @@ describe('SheetHandle', () => {
     }
   });
 
+  it('puts each margin on the side it belongs to, in either writing direction', () => {
+    act(() => root.unmount());
+    // lopsided padding: 24px on the left, 8px on the right
+    dialog.style.padding = '0 8px 0 24px';
+    root = createRoot(dialog);
+    act(() => {
+      root.render(<SheetHandle onClose={onClose} />);
+    });
+    // left to right: the inline start is the left edge, so the 24px side leads
+    expect(strip().style.marginInlineStart).toBe('-24px');
+    expect(strip().style.marginInlineEnd).toBe('-8px');
+    expect(strip().style.width).toBe('calc(100% + 32px)');
+
+    act(() => root.unmount());
+    dialog.style.direction = 'rtl';
+    root = createRoot(dialog);
+    act(() => {
+      root.render(<SheetHandle onClose={onClose} />);
+    });
+    // right to left: the inline start is the right edge, so the 8px side leads
+    expect(strip().style.marginInlineStart).toBe('-8px');
+    expect(strip().style.marginInlineEnd).toBe('-24px');
+    expect(strip().style.width).toBe('calc(100% + 32px)');
+  });
+
   it('restores the dialog and the backdrop when it goes away mid-drag', () => {
     const el = strip();
     fire(el, 'pointerdown', { clientY: 500 });
