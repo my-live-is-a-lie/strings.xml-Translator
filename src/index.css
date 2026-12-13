@@ -1167,20 +1167,16 @@ html:not(.dark) .dark\:border-\[\#2E384D\] {
   display: none;
 }
 
-/* A dialog's own scroll areas hide their bar too, whether the scroller is the card itself or a list inside it.
-   The bar sits on the card's rounded edge and next to the sheet handle, and on a phone it is drawn as a classic
-   6px bar rather than the fading overlay. Scrolling is untouched: wheel, touch, keyboard and focus all still
-   reach the content, and because the rule is unconditional the content never shifts when a bar would appear. */
+/* The dialog card itself hides its scrollbar: it sits on the card's rounded edge, right where the sheet handle
+   is, and on a phone it is drawn as a classic 6px bar rather than the fading overlay. Only the card is covered -
+   a list or a panel inside a dialog keeps the app's own scrollbar. Scrolling is untouched: wheel, touch,
+   keyboard and focus all still reach the content, and the rule is unconditional so nothing shifts. */
 [role="dialog"],
-[role="alertdialog"],
-[role="dialog"] *,
-[role="alertdialog"] * {
+[role="alertdialog"] {
   scrollbar-width: none;
 }
 [role="dialog"]::-webkit-scrollbar,
-[role="alertdialog"]::-webkit-scrollbar,
-[role="dialog"] *::-webkit-scrollbar,
-[role="alertdialog"] *::-webkit-scrollbar {
+[role="alertdialog"]::-webkit-scrollbar {
   display: none;
 }
 
