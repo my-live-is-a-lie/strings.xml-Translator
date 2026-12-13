@@ -58,8 +58,9 @@
 
     /* Surface of a side panel's body (the strings list drawer): a step below the white cards so the
        white chips, the selected row and the text separate from it, while it stays lighter than the
-       page behind it, so the panel still reads as raised. */
-    --panel-bg: #f6f8fa;
+       page behind it, so the panel still reads as raised. Kept deliberately off pure white: one small
+       step up from the earlier #f6f8fa, which read as a grey slab beside the white cards. */
+    --panel-bg: #fafbfc;
     /* A card that sits on that surface (translation source summary, QA checks, the bulk-select chip):
        lighter than the panel so it reads as raised out of it, with its inner wells a step back down. */
     --panel-raised: #ffffff;
