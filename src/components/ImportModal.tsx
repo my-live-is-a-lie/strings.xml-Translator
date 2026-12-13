@@ -648,7 +648,7 @@ export const ImportModal: React.FC<ImportModalProps> = ({
                   onLoadSample();
                   onClose();
                 }}
-                className="py-2 text-xs text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white font-medium cursor-pointer whitespace-nowrap"
+                className="py-2 text-xs text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white font-medium cursor-pointer whitespace-nowrap ms-2 min-[400px]:ms-6"
               >
                 <span data-i18n>{t('load_sample')}</span>
               </button>
