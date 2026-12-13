@@ -12,6 +12,7 @@ import {
 import { classifyLaraError, ProviderKeyError, type LaraKeyProblem } from '../src/shared/providerErrors';
 import { logProviderError, toUserMessage } from './errorText';
 import { deeplRequestFields, type DeeplOptions } from '../src/shared/deeplOptions';
+import { appendStringKey, laraInstructionsWithKey } from '../src/utils/translation/stringKeySettings';
 import { normalizeSourceLang, deeplSourceCode, laraSourceCode } from '../src/shared/sourceLang';
 import {
   DEFAULT_LIBRE_INSTANCE,
@@ -139,7 +140,9 @@ export async function callProviderWithKey(
   folderId?: string,
   laraOptions?: LaraTranslateExtras,
   sourceLang = 'en',
-  deeplOptions?: DeeplOptions
+  deeplOptions?: DeeplOptions,
+  /** The string's resource name, sent as untranslated context when the user turned that option on. */
+  stringKey?: string
 ): Promise<ProviderResult> {
   const src = normalizeSourceLang(sourceLang);
   const baseLang = targetLang.split('-')[0].toLowerCase();
@@ -153,7 +156,14 @@ export async function callProviderWithKey(
     const res = await fetchWithTimeout(`https://${host}/v2/translate`, {
       method: 'POST',
       headers: { Authorization: `DeepL-Auth-Key ${trimmedKey}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text: [sourceText], source_lang: deeplSourceCode(src), target_lang: deeplTarget, ...deeplRequestFields(deeplOptions) }),
+      body: JSON.stringify({
+        text: [sourceText],
+        source_lang: deeplSourceCode(src),
+        target_lang: deeplTarget,
+        ...deeplRequestFields(deeplOptions),
+        // DeepL's context is per request: the user's own text first, the key appended, never replaced.
+        ...(stringKey ? { context: appendStringKey(deeplOptions?.context, stringKey) } : {}),
+      }),
     });
     if (!res.ok) throw providerHttpError('DeepL', res.status);
     const data = (await res.json()) as { translations?: Array<{ text?: string }> };
@@ -165,6 +175,10 @@ export async function callProviderWithKey(
   const tryLara = async (): Promise<string> => {
     const laraTarget = laraTargetFor(targetLang);
     const creds = parseLaraCredentials(trimmedKey);
+    // Instructions are per request: the user's own instructions first, the key appended, single-string calls only.
+    const laraExtras = stringKey
+      ? { ...laraOptions, instructions: laraInstructionsWithKey(laraOptions?.instructions, stringKey) }
+      : laraOptions;
 
     // 1. Official Lara SDK with AccessKey (ID + Secret)
     if (creds.id && creds.secret) {
@@ -172,7 +186,7 @@ export async function callProviderWithKey(
         connectionTimeoutMs: laraTimeoutMs(laraOptions),
       });
       try {
-        const result = await lara.translate(sourceText, laraSourceCode(src), laraTarget, laraTranslateOptions(laraOptions));
+        const result = await lara.translate(sourceText, laraSourceCode(src), laraTarget, laraTranslateOptions(laraExtras));
         if (result && typeof result.translation === 'string' && result.translation.trim()) {
           return stripMetadataWrappers(result.translation, sourceText);
         }
@@ -181,7 +195,7 @@ export async function callProviderWithKey(
         const problem = classifyLaraError(err);
         if (problem) throw new ProviderKeyError(problem);
         if (laraTarget !== baseLang) {
-          const fallback = await lara.translate(sourceText, laraSourceCode(src), baseLang, laraTranslateOptions(laraOptions));
+          const fallback = await lara.translate(sourceText, laraSourceCode(src), baseLang, laraTranslateOptions(laraExtras));
           if (fallback && typeof fallback.translation === 'string' && fallback.translation.trim()) {
             return stripMetadataWrappers(fallback.translation, sourceText);
           }
@@ -197,7 +211,7 @@ export async function callProviderWithKey(
         const tokenClient = new LaraTranslator(new AuthToken(creds.singleToken, ''), {
           connectionTimeoutMs: laraTimeoutMs(laraOptions),
         });
-        const result = await tokenClient.translate(sourceText, laraSourceCode(src), laraTarget, laraTranslateOptions(laraOptions));
+        const result = await tokenClient.translate(sourceText, laraSourceCode(src), laraTarget, laraTranslateOptions(laraExtras));
         if (result && typeof result.translation === 'string' && result.translation.trim()) {
           return stripMetadataWrappers(result.translation, sourceText);
         }

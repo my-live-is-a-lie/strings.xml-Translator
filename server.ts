@@ -18,6 +18,7 @@ import { ProviderKeyError } from './src/shared/providerErrors';
 import { createRateLimiter } from './server/rateLimit';
 import { log, metrics, metricsSnapshot, requestLogger } from './server/observability';
 import { logProviderError, toUserMessage } from './server/errorText';
+import { cleanStringKey } from './src/utils/translation/stringKeySettings';
 
 dotenv.config();
 
@@ -281,7 +282,8 @@ async function startServer() {
         f.folderId,
         buildLaraExtras(f),
         f.sourceLang,
-        validated.deeplOptions
+        validated.deeplOptions,
+        typeof body.stringKey === 'string' ? cleanStringKey(body.stringKey) : undefined
       );
       return res.json({ translatedText });
     } catch (error) {

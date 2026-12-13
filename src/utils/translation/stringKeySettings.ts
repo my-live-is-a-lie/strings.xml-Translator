@@ -10,14 +10,46 @@ export { PREFETCH_HINT_MS as STRING_KEY_HINT_MS } from './prefetchSettings';
 const ENABLED_KEY = 'app_send_string_key_v1';
 
 /**
- * Providers that can take the key as context: Gemini only (written into the prompt, single and batch).
- * DeepL's `context` field is meant for surrounding text, not labels, and its batch call cannot carry it either;
- * Lara's batch request has no instructions; the free engines and LibreTranslate take no context at all.
- * None of those send the key.
+ * Providers that can take the key as context, and how each one carries it:
+ * - gemini: written into the prompt, per string, in single calls and in batch items.
+ * - deepl:  appended to the request's `context` field, which DeepL documents as context that is not translated and
+ *           is not billed. `context` is per request, so it only goes on single-string calls; a batch would apply one
+ *           key to every string in it.
+ * - lara:   appended as one more `instructions` entry, which is also per request, so single-string calls only.
+ * The free engines (Google, MyMemory) and LibreTranslate have no context field at all and never receive the key.
  */
-export const STRING_KEY_PROVIDER_TYPES: readonly string[] = ['gemini'];
+export const STRING_KEY_PROVIDER_TYPES: readonly string[] = ['gemini', 'deepl', 'lara'];
 export const providerAcceptsStringKey = (type: string | undefined): boolean =>
   !!type && STRING_KEY_PROVIDER_TYPES.includes(type);
+
+/** Where a provider takes the key, or null when it cannot take one. */
+export type StringKeyTransport = 'prompt' | 'deepl-context' | 'lara-instructions';
+export function stringKeyTransport(type: string | undefined): StringKeyTransport | null {
+  if (!providerAcceptsStringKey(type)) return null;
+  if (type === 'deepl') return 'deepl-context';
+  if (type === 'lara') return 'lara-instructions';
+  return 'prompt';
+}
+
+/**
+ * The key appended to the user's own DeepL context. The user's text always stays first and is never replaced; an
+ * empty context becomes the key on its own.
+ */
+export function appendStringKey(context: string | undefined, key: string | undefined): string | undefined {
+  const own = (context || '').trim();
+  if (!key) return own || undefined;
+  return own ? `${own} ${key}` : key;
+}
+
+/** The key as one more Lara instruction, after the user's own instructions. */
+export function laraInstructionsWithKey(
+  instructions: readonly string[] | undefined,
+  key: string | undefined
+): string[] | undefined {
+  const own = (instructions || []).map((i) => i.trim()).filter(Boolean);
+  if (!key) return own.length ? own : undefined;
+  return [...own, `The source string's resource name is "${key}". Use it as context only and do not translate it.`];
+}
 
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((cb) => cb());

@@ -543,6 +543,8 @@ async function translateSingleSegmentUncached(
                 laraStyle: activeProvider.type === 'lara' ? activeProvider.laraStyle : undefined,
                 deeplOptions: activeProvider.type === 'deepl' ? sanitizeDeeplOptions(activeProvider.deeplOptions) : undefined,
                 sourceLang: activeSourceLang,
+                // Only providers whose API can carry it get the key, and only on this single-string path.
+                stringKey,
               }),
             },
             activeProvider.type === 'lara' && activeProvider.laraMode === 'think' ? 70000 : 25000,
@@ -590,7 +592,8 @@ async function translateSingleSegmentUncached(
           activeProvider.folderId,
           laraExtrasFor(activeProvider),
           activeSourceLang,
-          activeProvider.type === 'deepl' ? sanitizeDeeplOptions(activeProvider.deeplOptions) : undefined
+          activeProvider.type === 'deepl' ? sanitizeDeeplOptions(activeProvider.deeplOptions) : undefined,
+          stringKey
         )
       );
       if (directResult && directResult.translatedText) {

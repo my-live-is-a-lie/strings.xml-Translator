@@ -11,9 +11,16 @@ import {
   suggestTranslation,
 } from './translator';
 import { cacheKeyFor } from './translatorCache';
-import { cleanStringKey, effectiveStringKey, getStringKeyEnabled, setStringKeyEnabled } from './stringKeySettings';
+import {
+  appendStringKey,
+  cleanStringKey,
+  effectiveStringKey,
+  getStringKeyEnabled,
+  laraInstructionsWithKey,
+  setStringKeyEnabled,
+  stringKeyTransport,
+} from './stringKeySettings';
 import { buildBatchPrompt } from './batchCore';
-import { laraExtrasFor, getActiveProvider } from './translatorCore';
 
 const prompts: string[] = [];
 function stubGemini() {
@@ -105,13 +112,44 @@ describe('Gemini batch', () => {
   });
 });
 
-describe('providers without support', () => {
-  it('Lara and DeepL never get the key, and their batch still runs as before', async () => {
+describe('per-provider transports', () => {
+  it('says how each provider takes the key', () => {
+    expect(stringKeyTransport('gemini')).toBe('prompt');
+    expect(stringKeyTransport('deepl')).toBe('deepl-context');
+    expect(stringKeyTransport('lara')).toBe('lara-instructions');
+    expect(stringKeyTransport('libretranslate')).toBeNull();
+    expect(stringKeyTransport('mymemory')).toBeNull();
+    expect(stringKeyTransport(undefined)).toBeNull();
+  });
+
+  it("appends the key to the user's own DeepL context and never replaces it", () => {
+    expect(appendStringKey('Our app is a task manager.', 'delete_account_button')).toBe(
+      'Our app is a task manager. delete_account_button'
+    );
+    // An empty context becomes the key on its own, and no key leaves the user's text exactly as it was.
+    expect(appendStringKey('', 'delete_account_button')).toBe('delete_account_button');
+    expect(appendStringKey(undefined, 'delete_account_button')).toBe('delete_account_button');
+    expect(appendStringKey('Keep this.', undefined)).toBe('Keep this.');
+    expect(appendStringKey(undefined, undefined)).toBeUndefined();
+  });
+
+  it("appends the key after the user's own Lara instructions", () => {
+    expect(laraInstructionsWithKey(['Formal tone'], 'delete_account_button')).toEqual([
+      'Formal tone',
+      expect.stringContaining('delete_account_button'),
+    ]);
+    expect(laraInstructionsWithKey([], 'delete_account_button')).toHaveLength(1);
+    expect(laraInstructionsWithKey(['Formal tone'], undefined)).toEqual(['Formal tone']);
+    expect(laraInstructionsWithKey(undefined, undefined)).toBeUndefined();
+  });
+
+  it('DeepL and Lara now accept the key, and the rest still do not', () => {
     setStringKeyEnabled(true);
-    addCustomProvider({ name: 'Lara', type: 'lara', apiKey: 'id:secret' });
-    expect(effectiveStringKey('menu_title')).toBeUndefined();
-    expect(laraExtrasFor(getActiveProvider())).toBeUndefined();
     addCustomProvider({ name: 'DeepL', type: 'deepl', apiKey: 'k' });
+    expect(effectiveStringKey('menu_title')).toBe('menu_title');
+    addCustomProvider({ name: 'Lara', type: 'lara', apiKey: 'id:secret' });
+    expect(effectiveStringKey('menu_title')).toBe('menu_title');
+    addCustomProvider({ name: 'LT', type: 'libretranslate', apiKey: 'k' });
     expect(effectiveStringKey('menu_title')).toBeUndefined();
   });
 });
