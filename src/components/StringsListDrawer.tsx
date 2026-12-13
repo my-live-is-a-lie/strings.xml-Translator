@@ -220,10 +220,11 @@ const StringsListDrawerBase: React.FC<StringsListDrawerProps> = ({
           currentDeltaXRef.current = 0;
           gestureRef.current = null;
         }}
-        className={`relative w-72 sm:w-80 max-w-[85vw] h-dvh max-h-dvh overflow-hidden bg-white dark:bg-[#161922] ${inlineSign() === -1 ? 'border-r slide-in-from-left' : 'border-l slide-in-from-right'} border-slate-200 dark:border-[#252C3A] shadow-2xl z-10 flex flex-col animate-in duration-200 touch-pan-y will-change-transform`}
+        className={`relative w-72 sm:w-80 max-w-[85vw] h-dvh max-h-dvh overflow-hidden panel-surface ${inlineSign() === -1 ? 'border-r slide-in-from-left' : 'border-l slide-in-from-right'} border-slate-200 dark:border-[#252C3A] shadow-2xl z-10 flex flex-col animate-in duration-200 touch-pan-y will-change-transform`}
       >
         {/* Drawer Header */}
-        <div className="relative flex items-center justify-between gap-2 px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] border-b border-slate-200/80 dark:border-[#252C3A]">
+        {/* The title row keeps its own white surface: only the list body below it takes the panel step. */}
+        <div className="relative flex items-center justify-between gap-2 px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] border-b border-slate-200/80 dark:border-[#252C3A] bg-white dark:bg-[#161922]">
           <span data-i18n
             className="text-xs font-bold text-slate-800 dark:text-slate-100 transition-opacity duration-200"
             style={{ opacity: searchOpen ? 0 : 1 }}
@@ -308,6 +309,7 @@ const StringsListDrawerBase: React.FC<StringsListDrawerProps> = ({
             onBulkUpdateTranslations={onBulkUpdateTranslations}
             onResetItemHistory={onResetItemHistory}
             hideSearch
+            panelSurface
           />
         </div>
       </aside>

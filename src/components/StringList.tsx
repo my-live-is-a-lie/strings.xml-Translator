@@ -43,6 +43,8 @@ interface StringListProps {
   onResetItemHistory?: (id: string) => void;
   /** The host (mobile drawer) provides its own search field in its header. */
   hideSearch?: boolean;
+  /** Paints the list on the side-panel surface instead of the plain card white (used by the drawer). */
+  panelSurface?: boolean;
 }
 
 // Wrapped with React.memo below: re-renders only when its props change
@@ -64,6 +66,7 @@ const StringListBase: React.FC<StringListProps> = ({
   onBulkUpdateTranslations,
   onResetItemHistory,
   hideSearch = false,
+  panelSurface = false,
 }) => {
   const { t, tb } = useT();
   const isAr = appLang === 'ar';
@@ -340,7 +343,7 @@ const StringListBase: React.FC<StringListProps> = ({
   };
 
   return (
-    <div className="relative flex flex-col h-full overflow-hidden bg-white dark:bg-[#131314] border-e border-slate-200/80 dark:border-slate-800/80 select-none">
+    <div className={`relative flex flex-col h-full overflow-hidden ${panelSurface ? 'panel-surface' : 'bg-white'} dark:bg-[#131314] border-e border-slate-200/80 dark:border-slate-800/80 select-none`}>
       {externalAiOpen && (
         <ExternalAiModal
           items={items.filter((i) => checkedIds.has(i.id))}
@@ -368,7 +371,7 @@ const StringListBase: React.FC<StringListProps> = ({
       {/* Search & Filter Header */}
       <div
         ref={headerRef}
-        className="sticky top-0 z-30 p-3.5 border-b border-slate-100 dark:border-slate-800/80 bg-white dark:bg-[#131314]"
+        className={`sticky top-0 z-30 p-3.5 border-b border-slate-100 dark:border-slate-800/80 ${panelSurface ? 'panel-surface' : 'bg-white'} dark:bg-[#131314]`}
       >
         <div ref={collapseInnerRef}>
         {!hideSearch && (
