@@ -123,7 +123,7 @@ export default function AddFontModal({ target, onClose }: Props) {
                                   fontFamily: fam.css,
                                   fontWeight: v.weight,
                                   fontStyle: v.italic ? 'italic' : 'normal',
-                                  color: selected ? 'var(--accent-primary)' : undefined,
+                                  color: selected ? 'var(--accent-fg)' : undefined,
                                 }}
                               >
                                 {fam.name} · {v.label}

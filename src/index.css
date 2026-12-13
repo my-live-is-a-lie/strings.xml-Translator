@@ -42,6 +42,10 @@
 
     /* Dynamic App Accent Color Tokens (Default: Teal) */
     --accent-primary: #1eb996;
+    /* Foreground variants of the same teal, so accent text and icons are readable before the picked
+       swatch lands on the root and in every theme. */
+    --accent-fg-on-light: #006647;
+    --accent-fg-on-dark: #00deaf;
     --accent-on-primary: #10151c;
     --accent-hover: #19a585;
     --accent-active: #158c71;
@@ -115,7 +119,7 @@
   html[data-accent="teal"] {
     --accent-primary: #00a884;
     --accent-fg-on-dark: #00deaf;
-    --accent-fg-on-light: #008165;
+    --accent-fg-on-light: #006647;
     --accent-fill: #00a884;
     --accent-fill-2: #008769;
     --accent-on-primary: #1e232f;
@@ -132,7 +136,7 @@
   html[data-accent="blue"] {
     --accent-primary: #3b82f6;
     --accent-fg-on-dark: #a2c6ff;
-    --accent-fg-on-light: #266de0;
+    --accent-fg-on-light: #0352c2;
     --accent-fill: #3b82f6;
     --accent-fill-2: #1c64d6;
     --accent-on-primary: #10151c;
@@ -149,7 +153,7 @@
   html[data-accent="violet"] {
     --accent-primary: #8b5cf6;
     --accent-fg-on-dark: #c8bcff;
-    --accent-fg-on-light: #8252ec;
+    --accent-fg-on-light: #6b34ce;
     --accent-fill: #8b5cf6;
     --accent-fill-2: #723dd6;
     --accent-on-primary: #10151c;
@@ -166,7 +170,7 @@
   html[data-accent="rose"] {
     --accent-primary: #f43f5e;
     --accent-fg-on-dark: #ffafb3;
-    --accent-fg-on-light: #dc224b;
+    --accent-fg-on-light: #b5002d;
     --accent-fill: #f43f5e;
     --accent-fill-2: #d10b42;
     --accent-on-primary: #10151c;
@@ -183,7 +187,7 @@
   html[data-accent="amber"] {
     --accent-primary: #f59e0b;
     --accent-fg-on-dark: #ffb659;
-    --accent-fg-on-light: #a06500;
+    --accent-fg-on-light: #924200;
     --accent-fill: #d08400;
     --accent-fill-2: #a76900;
     --accent-on-primary: #10151c;
@@ -200,7 +204,7 @@
   html[data-accent="cyan"] {
     --accent-primary: #06b6d4;
     --accent-fg-on-dark: #00d7fa;
-    --accent-fg-on-light: #007d93;
+    --accent-fg-on-light: #00617d;
     --accent-fill: #00a3bf;
     --accent-fill-2: #008299;
     --accent-on-primary: #10151c;
@@ -626,12 +630,18 @@ html[data-theme="black-hole"] .xml-preview {
 }
 
 /* Accent used as a foreground colour: lightened on dark surfaces, darkened on light ones, so accent text and
-   icons stay readable whichever swatch is picked. Fills, buttons, borders and backgrounds keep --accent-primary. */
+   icons stay readable whichever swatch is picked. Fills, buttons, borders and backgrounds keep --accent-primary.
+   Every light value clears 7:1 against white (small text's AAA level), not just the 4.5:1 floor, because an
+   Arabic translation line at 11px reads lighter than its own colour: the thin strokes are mostly antialiased
+   edge, so a colour at 4.5:1 looks washed out on a phone. */
 :root {
   --accent-fg: var(--accent-fg-on-dark, var(--accent-primary));
+  /* Translated / success text: emerald on dark, darkened on light for the same reason as the accent. */
+  --ok-fg: #6ee7b7;
 }
 html:not(.dark) {
   --accent-fg: var(--accent-fg-on-light, var(--accent-primary));
+  --ok-fg: #065f46;
 }
 
 /* Bind App Accent Classes to Dynamic Theme Tokens */
@@ -681,14 +691,26 @@ html:not(.dark) {
   color: var(--accent-fg) !important;
 }
 
-/* Accent-colored TEXT on light backgrounds: darken the accent so it keeps at least 4.5:1 contrast */
-html:not(.dark) .text-\[\#1EB996\],
-html:not(.dark) .text-\[\#0B57D0\] {
-  color: color-mix(in srgb, var(--accent-primary) 62%, black) !important;
+/* Translated text and success marks: emerald-700 on white is 5.6:1, which reads thin at 11px, so on light
+   surfaces every emerald step used as text moves one measured step darker. The order between the steps is kept
+   (500 lighter than 600/700) and dark mode is untouched. */
+html:not(.dark) .text-emerald-500 {
+  color: #047857 !important;
+}
+html:not(.dark) .text-emerald-600,
+html:not(.dark) .text-emerald-700 {
+  color: var(--ok-fg) !important;
+}
+
+/* The AI marker (sparkles) and warning text: amber-400/500 on white are 1.4:1 and 2.1:1, so on light
+   surfaces they move to a measured amber that clears 3:1 for the icon and 4.5:1 for the label. */
+html:not(.dark) .text-amber-400,
+html:not(.dark) .text-amber-500 {
+  color: #b45309 !important;
 }
 
 .fill-\[\#1EB996\] {
-  fill: var(--accent-primary) !important;
+  fill: var(--accent-fg) !important;
 }
 
 .border-\[\#16695E\] {
