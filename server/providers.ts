@@ -12,7 +12,7 @@ import {
 import { classifyLaraError, ProviderKeyError, type LaraKeyProblem } from '../src/shared/providerErrors';
 import { logProviderError, toUserMessage } from './errorText';
 import { deeplRequestFields, type DeeplOptions } from '../src/shared/deeplOptions';
-import { appendStringKey, laraInstructionsWithKey } from '../src/utils/translation/stringKeySettings';
+import { deeplContextField, laraExtrasWithKey } from '../src/shared/stringKey';
 import { normalizeSourceLang, deeplSourceCode, laraSourceCode } from '../src/shared/sourceLang';
 import {
   DEFAULT_LIBRE_INSTANCE,
@@ -161,8 +161,9 @@ export async function callProviderWithKey(
         source_lang: deeplSourceCode(src),
         target_lang: deeplTarget,
         ...deeplRequestFields(deeplOptions),
-        // DeepL's context is per request: the user's own text first, the key appended, never replaced.
-        ...(stringKey ? { context: appendStringKey(deeplOptions?.context, stringKey) } : {}),
+        // DeepL's context is per request, so the key only rides on single-string calls. It is added to the user's
+        // own context, never replacing it.
+        ...deeplContextField(deeplOptions, stringKey),
       }),
     });
     if (!res.ok) throw providerHttpError('DeepL', res.status);
@@ -176,9 +177,7 @@ export async function callProviderWithKey(
     const laraTarget = laraTargetFor(targetLang);
     const creds = parseLaraCredentials(trimmedKey);
     // Instructions are per request: the user's own instructions first, the key appended, single-string calls only.
-    const laraExtras = stringKey
-      ? { ...laraOptions, instructions: laraInstructionsWithKey(laraOptions?.instructions, stringKey) }
-      : laraOptions;
+    const laraExtras = laraExtrasWithKey(laraOptions, stringKey);
 
     // 1. Official Lara SDK with AccessKey (ID + Secret)
     if (creds.id && creds.secret) {
