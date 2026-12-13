@@ -234,7 +234,9 @@ describe('DialogSheetHandles', () => {
 
   it('stops the page scrolling behind a dialog, and gives it back afterwards', () => {
     const root = document.documentElement;
+    const body = document.body;
     expect(root.style.overflow).toBe('');
+    expect(body.style.overflow).toBe('');
 
     mount(
       <>
@@ -243,6 +245,8 @@ describe('DialogSheetHandles', () => {
       </>,
     );
     expect(root.style.overflow).toBe('hidden');
+    // the body is locked too: on a phone the app is one viewport tall and the body takes over the scrolling
+    expect(body.style.overflow).toBe('hidden');
 
     // a second dialog does not lock twice, and closing one of them does not unlock the page
     mount(
@@ -263,6 +267,7 @@ describe('DialogSheetHandles', () => {
 
     mount(<DialogSheetHandles />);
     expect(root.style.overflow).toBe('');
+    expect(body.style.overflow).toBe('');
   });
 
   it('gives the page back the width the scrollbar took, so nothing shifts', () => {

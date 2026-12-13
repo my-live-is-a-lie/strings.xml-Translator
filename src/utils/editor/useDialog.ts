@@ -45,22 +45,31 @@ export const getOpenDialogs = (): OpenDialog[] => snapshot;
  * back the scrollbar's width as padding keeps the content exactly where it was, while the fixed overlay, which
  * ignores the root's padding, now centres on the whole screen.
  */
-let unlocked: { overflow: string; paddingRight: string } | null = null;
+type Locked = { root: [string, string, string]; body: [string, string] };
+let unlocked: Locked | null = null;
 
 const lockPageScroll = () => {
   if (unlocked) return;
   const root = document.documentElement;
+  const body = document.body;
   const gap = window.innerWidth - root.clientWidth;
-  unlocked = { overflow: root.style.overflow, paddingRight: root.style.paddingRight };
+  unlocked = { root: [root.style.overflow, root.style.paddingRight, root.style.overscrollBehavior], body: [body.style.overflow, body.style.paddingRight] };
+  // Both elements: the app is exactly one viewport tall (h-screen), so on a phone it is the document scroller
+  // that draws the bar at the edge of the screen, and Chrome hands the scrolling to the body as soon as the root
+  // stops scrolling. Padding goes on the root only - it is the box the body is laid out in, so the content stays
+  // exactly where it was while the bar is gone, and comes back when the lock is released.
   root.style.overflow = 'hidden';
+  body.style.overflow = 'hidden';
+  root.style.overscrollBehavior = 'none';
   if (gap > 0) root.style.paddingRight = `${gap}px`;
 };
 
 const unlockPageScroll = () => {
   if (!unlocked) return;
   const root = document.documentElement;
-  root.style.overflow = unlocked.overflow;
-  root.style.paddingRight = unlocked.paddingRight;
+  const body = document.body;
+  [root.style.overflow, root.style.paddingRight, root.style.overscrollBehavior] = unlocked.root;
+  [body.style.overflow, body.style.paddingRight] = unlocked.body;
   unlocked = null;
 };
 
