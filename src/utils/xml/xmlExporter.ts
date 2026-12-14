@@ -382,6 +382,23 @@ export function encodeAndroidXmlString(
 /**
  * Generates an Android strings.xml content string as a 1-to-1 replica of the original English XML
  */
+/**
+ * True when the active filter leaves nothing but untranslated strings. That export has to carry the
+ * source text: skipping every item would write an empty file.
+ */
+export function isFallbackForcedByFilter(items: ResourceItem[], options: ExportOptions): boolean {
+  return (
+    Boolean(options.onlyMatchingFilter) &&
+    items.length > 0 &&
+    items.every((i) => i.status === 'untranslated')
+  );
+}
+
+/** The fallback that actually runs: the option itself, or the filter forcing it on. */
+export function resolveEffectiveFallback(items: ResourceItem[], options: ExportOptions): boolean {
+  return options.fallbackToSource || isFallbackForcedByFilter(items, options);
+}
+
 export function generateAndroidXml(
   items: ResourceItem[],
   options: ExportOptions = defaultExportOptions,
@@ -575,11 +592,7 @@ export function generateAndroidXml(
       }
     }
 
-  const allExportedAreUntranslated =
-    Boolean(options.onlyMatchingFilter) &&
-    items.length > 0 &&
-    items.every((i) => i.status === 'untranslated');
-  const effectiveFallbackToSource = options.fallbackToSource || allExportedAreUntranslated;
+  const effectiveFallbackToSource = resolveEffectiveFallback(items, options);
 
   if (item.type === 'string') {
       const single = item as SingleStringItem;
