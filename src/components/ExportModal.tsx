@@ -10,6 +10,7 @@ import { analyzeProjectQa } from '../utils/qa/placeholderCheck';
 import {
   generateAndroidXml,
   isFallbackForcedByFilter,
+  resolveEffectiveFallback,
   ExportOptions,
   defaultExportOptions,
   filterProjectItems,
@@ -439,7 +440,10 @@ export const ExportModal: React.FC<ExportModalProps> = ({
     () => isFallbackForcedByFilter(itemsToExport, options),
     [itemsToExport, options]
   );
-  const effectiveFallbackToSource = options.fallbackToSource || fallbackForcedByFilter;
+  const effectiveFallbackToSource = useMemo(
+    () => resolveEffectiveFallback(itemsToExport, options),
+    [itemsToExport, options]
+  );
 
   // The line under the fallback option explains what happens to a string-array's untranslated items, so
   // it is only worth showing when the project actually has an array. Worked out once per project, not

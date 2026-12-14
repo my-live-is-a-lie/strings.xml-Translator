@@ -380,9 +380,6 @@ export function encodeAndroidXmlString(
 }
 
 /**
- * Generates an Android strings.xml content string as a 1-to-1 replica of the original English XML
- */
-/**
  * True when the active filter leaves nothing but untranslated strings. That export has to carry the
  * source text: skipping every item would write an empty file.
  */
@@ -399,6 +396,9 @@ export function resolveEffectiveFallback(items: ResourceItem[], options: ExportO
   return options.fallbackToSource || isFallbackForcedByFilter(items, options);
 }
 
+/**
+ * Generates an Android strings.xml content string as a 1-to-1 replica of the original English XML
+ */
 export function generateAndroidXml(
   items: ResourceItem[],
   options: ExportOptions = defaultExportOptions,

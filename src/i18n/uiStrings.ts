@@ -35,7 +35,7 @@ export const UI_STRINGS: Record<string, { en: string; ar: string }> = {
   "export_options": { en: "Export Options", ar: "خيارات التصدير" },
   "fallback_to_english_for_untranslated": { en: "Fallback to %1$s for untranslated", ar: "استخدام النص المصدر (%1$s) للنصوص غير المترجمة" },
   "array_keeps_items_without_fallback": { en: "Even with this off, a string-array keeps every item: untranslated items take the source text.", ar: "حتى مع إيقاف هذا الخيار، تحتفظ ⁦string-array⁩ بكل عناصرها: غير المترجم منها يأخذ النص المصدر." },
-  "fallback_forced_by_untranslated_filter": { en: "Untranslated-only export has to carry the source text, so this stays on.", ar: "تصدير غير المترجم لازم يحمل نص المصدر، فيبقى هذا الخيار مفعّلًا." },
+  "fallback_forced_by_untranslated_filter": { en: "Untranslated-only export has to carry the source text, so this stays on.", ar: "تصدير غير المترجم يحتاج إلى النص المصدر، لذا يبقى هذا الخيار مفعّلًا." },
   "auto_escape_apostrophes_for_aapt2": { en: "Auto-escape apostrophes (\\') for AAPT2", ar: "تهريب الفواصل العلوية تلقائياً ⁦(\\')⁩" },
   "include_comments": { en: "Include comments", ar: "تضمين التعليقات" },
   "export_only_strings_matching_active": { en: "Export only strings matching active filter", ar: "تصدير النصوص المطابقة للتصفية النشطة فقط" },
