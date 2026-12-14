@@ -5,6 +5,10 @@ import { Header } from './components/Header';
 import { applyAppTheme, getInitialAppTheme, AppTheme } from './utils/ui/theme';
 import { applyAppDirection } from './utils/editor/direction';
 import { StringList } from './components/StringList';
+import { StorageWarning } from './components/StorageWarning';
+import { generateAndroidXml } from './utils/xml/xmlExporter';
+import { saveToDevice } from './utils/storage/saveFile';
+import { exportXmlName } from './utils/language/multiLang';
 import { DialogSheetHandles } from './components/DialogSheetHandles';
 import { StringsListDrawer } from './components/StringsListDrawer';
 import { TranslationEditor } from './components/TranslationEditor';
@@ -1048,6 +1052,14 @@ currentItem ? (
   const isRtlUi = appLang === 'ar';
   const infoOnLeft = isRtlUi ? split.swapped : !split.swapped;
 
+  // The banner's own save: the same generator and the same file save the export path uses, without its dialog,
+  // so a copy can leave the app while saving is broken.
+  const handleSaveCopy = () => {
+    const xml = generateAndroidXml(project.items, undefined, project);
+    // The same save the Files export uses: Documents on Android, a download in the browser.
+    return saveToDevice(new Blob([xml], { type: 'application/xml;charset=utf-8;' }), exportXmlName(project)).then(() => undefined);
+  };
+
   return (
     <div
       className={`${landscape && typing ? 'kb-open ' : ''}flex flex-col h-screen w-screen overflow-hidden bg-app text-app font-sans antialiased`}
@@ -1061,6 +1073,8 @@ currentItem ? (
     >
       {/* One sheet handle for whichever dialog is open; it portals itself into the top-most dialog */}
       <DialogSheetHandles />
+
+      <StorageWarning onSaveCopy={handleSaveCopy} />
 
       {!splitActive && (activeView === 'editor' ? slideAway(headerNode) : headerNode)}
 

@@ -7,9 +7,7 @@ import { debugIgnored } from '../debug';
 // API keys go through a separate vault: they are encrypted with AES-GCM using a non-extractable key
 // kept in IndexedDB, so they are not readable as plain text in storage.
 import { TranslationProject } from '../../types';
-
-const STORAGE_KEY = 'android_strings_translator_project_v1';
-const RECENT_PROJECTS_KEY = 'android_strings_translator_recents_v1';
+import { PROJECT_STORAGE_KEY as STORAGE_KEY, RECENT_PROJECTS_STORAGE_KEY as RECENT_PROJECTS_KEY, isWorkKey } from './storageKeys';
 
 const DB_NAME = 'strings_translator_db';
 const DB_VERSION = 1;
@@ -154,23 +152,105 @@ export function isStorageInitialized(): boolean {
   return storageInitDone;
 }
 
+// ---------- Save health ----------
+
+/** Whether project data is reaching storage, which the interface shows instead of losing it silently. */
+export type SaveHealth = 'ok' | 'failed';
+
+/**
+ * Keys whose last write failed everywhere. IndexedDB can refuse a write (quota, private mode, a blocked
+ * origin) and so can localStorage; the value then lives only in `memoryStore` and a reload loses it.
+ */
+const failedKeys = new Set<string>();
+const healthListeners = new Set<() => void>();
+let saveHealth: SaveHealth = 'ok';
+
+export function getSaveHealth(): SaveHealth {
+  return saveHealth;
+}
+
+export function subscribeSaveHealth(listener: () => void): () => void {
+  healthListeners.add(listener);
+  return () => {
+    healthListeners.delete(listener);
+  };
+}
+
+/**
+ * One notification per outage: a warning per keystroke would be noise. The state is read from the set of keys
+ * that are still failing, so a small write that goes through cannot clear a warning that is still true.
+ */
+function updateSaveHealth(): void {
+  const next: SaveHealth = failedKeys.size > 0 ? 'failed' : 'ok';
+  if (next === saveHealth) return;
+  saveHealth = next;
+  // One listener that throws must not keep the others from hearing the change.
+  for (const listener of [...healthListeners]) {
+    try {
+      listener();
+    } catch (err) {
+      debugIgnored('storage-health', err);
+    }
+  }
+}
+
 // ---------- Key/value storage ----------
 
+/** The newest write attempt per key, so an older one cannot report over a newer one. */
+const writeAttempts = new Map<string, number>();
+
+/** Writes one value to IndexedDB, or to localStorage when IndexedDB is unavailable or refuses it. */
 async function persistKv(key: string, value: string): Promise<void> {
+  const isWork = isWorkKey(key);
+  // A slow write that fails after a newer write of the same key succeeded must not put the warning back.
+  const attempt = (writeAttempts.get(key) ?? 0) + 1;
+  writeAttempts.set(key, attempt);
+  const settle = (failed: boolean): void => {
+    if (!isWork || writeAttempts.get(key) !== attempt) return;
+    if (failed) failedKeys.add(key);
+    else failedKeys.delete(key);
+    updateSaveHealth();
+  };
+
   try {
     if (dbRef) {
       await idbPut(KV_STORE, key, value);
-      // The value now lives in IndexedDB; drop the localStorage copy to free quota
-      if (!key.startsWith(APP_PREFIX)) window.localStorage?.removeItem(key);
+      // The value now lives in IndexedDB; drop the localStorage copy to free quota. Failing to remove it must
+      // not count as a failed save: a blocked localStorage says nothing about the copy that was just written.
+      if (!key.startsWith(APP_PREFIX)) {
+        try {
+          window.localStorage?.removeItem(key);
+        } catch (err) {
+          debugIgnored('storage', err);
+        }
+      }
+      settle(false);
       return;
     }
   } catch (err) {
     console.error(`Failed to persist "${key}" to IndexedDB:`, err);
   }
+  // An older attempt must not write over a newer one that has already landed.
+  if (writeAttempts.get(key) !== attempt) return;
   try {
     window.localStorage?.setItem(key, value);
+    settle(false);
   } catch (err) {
     debugIgnored('storage', err);
+    settle(true);
+  }
+}
+
+/** Re-sends the values whose last write failed, from the copy still in memory. */
+function retryFailedWrites(): void {
+  for (const key of [...failedKeys]) {
+    const value = memoryStore.get(key);
+    if (value === undefined) {
+      failedKeys.delete(key);
+      updateSaveHealth();
+      continue;
+    }
+    void persistKv(key, value);
   }
 }
 
@@ -188,9 +268,13 @@ function flushKey(key: string): void {
   }
 }
 
-/** Writes all pending debounced values now. Called on page hide so nothing is lost when the tab closes. */
+/**
+ * Writes all pending debounced values now, and retries the ones that failed before. Called on page hide so
+ * nothing is lost when the tab closes, and again when the tab goes to the background in case storage has room now.
+ */
 export function flushStoredWrites(): void {
   for (const key of [...pendingWrites.keys()]) flushKey(key);
+  retryFailedWrites();
 }
 
 /**
@@ -208,6 +292,12 @@ if (typeof window !== 'undefined') {
   window.addEventListener('pagehide', flushStoredWrites);
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') flushStoredWrites();
+  });
+  // A reload throws away whatever never reached storage, so the browser is asked to confirm first.
+  window.addEventListener('beforeunload', (event) => {
+    if (saveHealth !== 'failed') return;
+    event.preventDefault();
+    event.returnValue = '';
   });
 }
 
@@ -257,6 +347,9 @@ export function setStoredItem(key: string, value: string): void {
 export function removeStoredItem(key: string): void {
   pendingWrites.delete(key);
   memoryStore.delete(key);
+  // A write still in flight for this key is now older than the deletion and must not report.
+  writeAttempts.set(key, (writeAttempts.get(key) ?? 0) + 1);
+  if (failedKeys.delete(key)) updateSaveHealth();
   try {
     getSafeLocalStorage()?.removeItem(key);
   } catch (err) {
