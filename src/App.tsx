@@ -11,7 +11,8 @@ import { isLockedItem } from './utils/items/translatable';
 import { saveToDevice } from './utils/storage/saveFile';
 import { exportXmlName } from './utils/language/multiLang';
 import { DialogSheetHandles } from './components/DialogSheetHandles';
-import { Deferred } from './components/Deferred';
+import { Deferred, withRetry } from './components/Deferred';
+import { useEverOpened } from './hooks/useEverOpened';
 import { StringsListDrawer } from './components/StringsListDrawer';
 import { useGlobalShortcuts } from './hooks/useGlobalShortcuts';
 import { UsagePanel } from './components/UsagePanel';
@@ -61,17 +62,19 @@ import { useT } from './i18n/i18n';
 
 // Screens that are not needed for the first paint: the editor draws a string only once a project is open,
 // the table view only when it is picked, and the dialogs only after a click. Each one loads on demand
-// instead of sitting in the startup bundle, and keeps its own Suspense boundary so a chunk that is still
-// loading never replaces the rest of the screen (the app shell, the strings list, the header).
-const TranslationEditor = lazy(() => import('./components/TranslationEditor').then((m) => ({ default: m.TranslationEditor })));
-const TableView = lazy(() => import('./components/TableView').then((m) => ({ default: m.TableView })));
-const ImportModal = lazy(() => import('./components/ImportModal').then((m) => ({ default: m.ImportModal })));
-const FilesModal = lazy(() => import('./components/FilesModal').then((m) => ({ default: m.FilesModal })));
-const ExportModal = lazy(() => import('./components/ExportModal').then((m) => ({ default: m.ExportModal })));
-const MultiLanguageModal = lazy(() => import('./components/MultiLanguageModal').then((m) => ({ default: m.MultiLanguageModal })));
-const UpdateSourceModal = lazy(() => import('./components/UpdateSourceModal').then((m) => ({ default: m.UpdateSourceModal })));
-const ShortcutsModal = lazy(() => import('./components/ShortcutsModal').then((m) => ({ default: m.ShortcutsModal })));
-const LanguageSelectorModal = lazy(() => import('./components/LanguageSelectorModal').then((m) => ({ default: m.LanguageSelectorModal })));
+// instead of sitting in the startup bundle, and keeps its own boundary so a chunk that is still loading
+// never replaces the rest of the screen (the app shell, the strings list, the header). The dialogs are
+// also kept out of the tree until they are first opened (useEverOpened), because a lazy component starts
+// its import as soon as it renders, even while it renders nothing.
+const TranslationEditor = lazy(withRetry(() => import('./components/TranslationEditor').then((m) => ({ default: m.TranslationEditor }))));
+const TableView = lazy(withRetry(() => import('./components/TableView').then((m) => ({ default: m.TableView }))));
+const ImportModal = lazy(withRetry(() => import('./components/ImportModal').then((m) => ({ default: m.ImportModal }))));
+const FilesModal = lazy(withRetry(() => import('./components/FilesModal').then((m) => ({ default: m.FilesModal }))));
+const ExportModal = lazy(withRetry(() => import('./components/ExportModal').then((m) => ({ default: m.ExportModal }))));
+const MultiLanguageModal = lazy(withRetry(() => import('./components/MultiLanguageModal').then((m) => ({ default: m.MultiLanguageModal }))));
+const UpdateSourceModal = lazy(withRetry(() => import('./components/UpdateSourceModal').then((m) => ({ default: m.UpdateSourceModal }))));
+const ShortcutsModal = lazy(withRetry(() => import('./components/ShortcutsModal').then((m) => ({ default: m.ShortcutsModal }))));
+const LanguageSelectorModal = lazy(withRetry(() => import('./components/LanguageSelectorModal').then((m) => ({ default: m.LanguageSelectorModal }))));
 
 const TYPING_COALESCE_MS = 700;
 
@@ -903,6 +906,16 @@ export default function App() {
   const canUndo = past.length > 0;
   const canRedo = future.length > 0;
 
+  // A dialog mounts the first time it opens and stays mounted after that: its chunk is then not part of the
+  // startup bundle, and its state and closing animation behave exactly as they did when it mounted with the app.
+  const showExportModal = useEverOpened(isExportOpen);
+  const showImportModal = useEverOpened(isImportOpen);
+  const showFilesModal = useEverOpened(isFilesModalOpen);
+  const showMultiLangModal = useEverOpened(isMultiLangOpen);
+  const showUpdateSourceModal = useEverOpened(isUpdateSourceOpen);
+  const showShortcutsModal = useEverOpened(isShortcutsOpen);
+  const showLanguageModal = useEverOpened(isLanguageModalOpen);
+
   // Stable callbacks: child components can skip re-rendering when unrelated state changes
   const openImport = useCallback(() => setIsImportOpen(true), []);
   const openExport = useCallback(() => setIsExportOpen(true), []);
@@ -1222,96 +1235,110 @@ export default function App() {
       )}
 
       {/* Import Modal */}
-      <Deferred>
-        <MultiLanguageModal
-          isOpen={isMultiLangOpen}
-          onClose={closeMultiLang}
-          project={project}
-          onSaveLanguages={handleSaveLanguages}
-          appLang={appLang}
-        />
-      </Deferred>
-      <Deferred>
-        <UpdateSourceModal
-          isOpen={isUpdateSourceOpen}
-          onClose={closeUpdateSource}
-          project={project}
-          onApply={handleApplySourceUpdate}
-          appLang={appLang}
-        />
-      </Deferred>
+      {showMultiLangModal && (
+        <Deferred>
+          <MultiLanguageModal
+            isOpen={isMultiLangOpen}
+            onClose={closeMultiLang}
+            project={project}
+            onSaveLanguages={handleSaveLanguages}
+            appLang={appLang}
+          />
+        </Deferred>
+      )}
+      {showUpdateSourceModal && (
+        <Deferred>
+          <UpdateSourceModal
+            isOpen={isUpdateSourceOpen}
+            onClose={closeUpdateSource}
+            project={project}
+            onApply={handleApplySourceUpdate}
+            appLang={appLang}
+          />
+        </Deferred>
+      )}
       <UsagePanel />
-      <Deferred>
-        <ShortcutsModal isOpen={isShortcutsOpen} onClose={closeShortcuts} appLang={appLang} />
-      </Deferred>
-      <Deferred>
-        <ImportModal
-          isOpen={isImportOpen}
-          onClose={() => setIsImportOpen(false)}
-          onImportComplete={(newProject) => {
-            lastEditRef.current = { itemId: '', timestamp: 0 };
-            originalFileStateRef.current = {
-              fileId: newProject.id,
-              rawXml: newProject.rawSourceXml,
-              items: structuredClone(newProject.items),
-            };
-            setActiveFileId(newProject.id);
-            setEditorState({
-              project: newProject,
-              selectedId: newProject.items[0]?.id || '',
-              past: [],
-              future: [],
-            });
-            setFilterStatus('all');
-            setSourceFilter('all');
-            setSearchQuery('');
-          }}
-          onLoadSample={handleLoadSample}
-          appLang={appLang}
-        />
-      </Deferred>
+      {showShortcutsModal && (
+        <Deferred>
+          <ShortcutsModal isOpen={isShortcutsOpen} onClose={closeShortcuts} appLang={appLang} />
+        </Deferred>
+      )}
+      {showImportModal && (
+        <Deferred>
+          <ImportModal
+            isOpen={isImportOpen}
+            onClose={() => setIsImportOpen(false)}
+            onImportComplete={(newProject) => {
+              lastEditRef.current = { itemId: '', timestamp: 0 };
+              originalFileStateRef.current = {
+                fileId: newProject.id,
+                rawXml: newProject.rawSourceXml,
+                items: structuredClone(newProject.items),
+              };
+              setActiveFileId(newProject.id);
+              setEditorState({
+                project: newProject,
+                selectedId: newProject.items[0]?.id || '',
+                past: [],
+                future: [],
+              });
+              setFilterStatus('all');
+              setSourceFilter('all');
+              setSearchQuery('');
+            }}
+            onLoadSample={handleLoadSample}
+            appLang={appLang}
+          />
+        </Deferred>
+      )}
 
       {/* Stored XML Files Modal */}
-      <Deferred>
-        <FilesModal
-          isOpen={isFilesModalOpen}
-          onClose={() => setIsFilesModalOpen(false)}
-          storedFiles={storedFiles}
-          activeFileId={project.id}
-          currentProject={project}
-          onSelectFile={handleSelectFile}
-          onRenameFile={handleRenameFile}
-          onDeleteFile={handleDeleteFile}
-          onResetFile={handleResetFile}
-          onOpenImport={openImport}
-          appLang={appLang}
-        />
-      </Deferred>
+      {showFilesModal && (
+        <Deferred>
+          <FilesModal
+            isOpen={isFilesModalOpen}
+            onClose={() => setIsFilesModalOpen(false)}
+            storedFiles={storedFiles}
+            activeFileId={project.id}
+            currentProject={project}
+            onSelectFile={handleSelectFile}
+            onRenameFile={handleRenameFile}
+            onDeleteFile={handleDeleteFile}
+            onResetFile={handleResetFile}
+            onOpenImport={openImport}
+            appLang={appLang}
+          />
+        </Deferred>
+      )}
 
       {/* Export Modal */}
       {/* filterStatus/sourceFilter are intentionally not passed here: they are dead placeholders in this file
           (real filtering lives in the quickFilters store used by TableView), so passing them would make the
           modal's own filter pills a no-op. Leaving them out lets ExportModal manage its filter pills itself. */}
-      <Deferred>
-        <ExportModal
-          isOpen={isExportOpen}
-          onClose={() => setIsExportOpen(false)}
-          project={project}
-          searchQuery={searchQuery}
-          appLang={appLang}
-        />
-      </Deferred>
+      {showExportModal && (
+        <Deferred>
+          <ExportModal
+            isOpen={isExportOpen}
+            onClose={() => setIsExportOpen(false)}
+            project={project}
+            searchQuery={searchQuery}
+            appLang={appLang}
+          />
+        </Deferred>
+      )}
 
       {/* Global Target Language Switcher Dialog */}
-      <Deferred>
-        <LanguageSelectorModal
-          isOpen={isLanguageModalOpen}
-          onClose={() => setIsLanguageModalOpen(false)}
-          currentLang={project.targetLang}
-          onSelectLanguage={(lang) => handleLanguageChange(lang.code)}
-          appLang={appLang}
-        />
-      </Deferred>
+      {showLanguageModal && (
+        <Deferred>
+          <LanguageSelectorModal
+            isOpen={isLanguageModalOpen}
+            onClose={() => setIsLanguageModalOpen(false)}
+            currentLang={project.targetLang}
+            onSelectLanguage={(lang) => handleLanguageChange(lang.code)}
+            appLang={appLang}
+          />
+        </Deferred>
+      )}
     </div>
   );
 }
