@@ -64,6 +64,27 @@ const project: TranslationProject = {
   ],
 };
 
+// The same project plus one string-array: the only thing the fallback line needs to show itself.
+const projectWithArray: TranslationProject = {
+  ...project,
+  id: 'proj_array',
+  name: 'Array',
+  items: [
+    ...project.items,
+    {
+      id: 'arr_planets',
+      name: 'planets',
+      type: 'array',
+      order: 2,
+      status: 'untranslated',
+      items: [
+        { index: 0, source: 'Mercury', target: '' },
+        { index: 1, source: 'Venus', target: '' },
+      ],
+    },
+  ],
+};
+
 const lang = () => (getActiveLanguage() === 'ar' ? 'ar' : 'en');
 
 let host: HTMLDivElement;
@@ -97,13 +118,16 @@ afterEach(() => {
   host.remove();
 });
 
-const renderOpen = () => {
+const renderProject = (p: TranslationProject) => {
   act(() => {
-    root.render(<ExportModal isOpen onClose={vi.fn()} project={project} />);
+    root.render(<ExportModal isOpen onClose={vi.fn()} project={p} />);
   });
 };
 
+const renderOpen = () => renderProject(project);
+
 const byId = (id: string) => document.getElementById(id) as HTMLButtonElement | null;
+const byIdInput = (id: string) => document.getElementById(id) as HTMLInputElement | null;
 const click = async (el: HTMLElement | null, name: string) => {
   expect(el, `${name} should be in the document`).not.toBeNull();
   await act(async () => {
@@ -170,6 +194,41 @@ describe('copying the export', () => {
     expect(copySpy).toHaveBeenCalledTimes(1);
     expect(copy?.textContent).toContain(UI_STRINGS.copy_xml[lang()]);
     expect(copy?.textContent).not.toContain(UI_STRINGS.copied_2[lang()]);
+  });
+});
+
+// The line under the fallback option says that an array keeps every item even with the fallback off, so it
+// earns its space only while that option is off and the project actually holds an array.
+describe('the line under the fallback option', () => {
+  const line = () => UI_STRINGS.array_keeps_items_without_fallback[lang()];
+  const showsLine = () => (document.body.textContent ?? '').includes(line());
+
+  it('shows the line when the fallback is off and the project has a string-array', async () => {
+    renderProject(projectWithArray);
+    const toggle = byIdInput('export-fallback-toggle');
+    expect(toggle, 'the fallback option should be in the dialog').not.toBeNull();
+    expect(toggle?.checked, 'the fallback is on by default').toBe(true);
+
+    await act(async () => {
+      toggle?.click();
+    });
+    expect(toggle?.checked).toBe(false);
+    expect(showsLine()).toBe(true);
+  });
+
+  it('hides the line while the fallback is on', () => {
+    renderProject(projectWithArray);
+    expect(showsLine()).toBe(false);
+  });
+
+  it('hides the line when the project has no string-array', async () => {
+    renderOpen();
+    const toggle = byIdInput('export-fallback-toggle');
+    await act(async () => {
+      toggle?.click();
+    });
+    expect(toggle?.checked).toBe(false);
+    expect(showsLine()).toBe(false);
   });
 });
 
