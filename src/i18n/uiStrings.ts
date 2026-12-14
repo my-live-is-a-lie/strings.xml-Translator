@@ -527,6 +527,16 @@ export const UI_STRINGS: Record<string, { en: string; ar: string }> = {
   },
   "repair_duplicate_name": {
     en: "\"%1$s\" is used by %2$s different entries — this can make the wrong one show up when the app looks it up.",
+    ar: "الاسم \"%1$s\" مستخدم في %2$s عنصرًا مختلفًا — قد يؤدي هذا إلى ظهور العنصر الخاطئ عند استخدامه في التطبيق.",
+  },
+  // Arabic counts its nouns by the number: two takes the dual, three to ten the plural, eleven and up the
+  // singular accusative. English has one sentence for every count.
+  "repair_duplicate_name_two": {
+    en: "\"%1$s\" is used by %2$s different entries — this can make the wrong one show up when the app looks it up.",
+    ar: "الاسم \"%1$s\" مستخدم في عنصرين مختلفين — قد يؤدي هذا إلى ظهور العنصر الخاطئ عند استخدامه في التطبيق.",
+  },
+  "repair_duplicate_name_few": {
+    en: "\"%1$s\" is used by %2$s different entries — this can make the wrong one show up when the app looks it up.",
     ar: "الاسم \"%1$s\" مستخدم في %2$s عناصر مختلفة — قد يؤدي هذا إلى ظهور العنصر الخاطئ عند استخدامه في التطبيق.",
   },
   "repair_undefined_entity": {

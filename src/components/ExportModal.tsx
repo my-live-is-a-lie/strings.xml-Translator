@@ -975,6 +975,14 @@ export const ExportModal: React.FC<ExportModalProps> = ({
     armCollapseFallback(OVERLAY_MS + 140);
   };
 
+  // The motion setting is read through a ref rather than a dependency: the open sequence copies the preview's
+  // scroll position and moves the focus, so re-running it because the setting changed mid-open would undo both.
+  // This layout effect is declared first, so the ref is fresh before the one below runs.
+  const reduceMotionRef = useRef(reduceMotion);
+  useLayoutEffect(() => {
+    reduceMotionRef.current = reduceMotion;
+  }, [reduceMotion]);
+
   // The layer mounts on the panel's own box, then grows into the body on the next frame; without
   // that frame the browser has no starting box to animate from.
   useLayoutEffect(() => {
@@ -992,7 +1000,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
     // its end value whatever the line count.
     if (gutterRef.current) setGutterW(gutterRef.current.getBoundingClientRect().width);
     measurePanels();
-    if (reduceMotion) {
+    if (reduceMotionRef.current) {
       setOverlayRect(m.expanded);
       setIconExpanded(true);
       setBackdropShown(true);

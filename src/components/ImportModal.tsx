@@ -36,7 +36,7 @@ const ICU_REVIEW_KEY_BY_KIND: Record<string, string> = {
   'duplicate-icu-category': 'repair_duplicate_icu_category',
 };
 
-function localizeRepairIssue(issue: RepairIssue, t: Translate): string {
+export function localizeRepairIssue(issue: RepairIssue, t: Translate): string {
   const count = issue.params?.count ?? '';
   const name = issue.stringName ?? issue.params?.name ?? '';
   const tagWord = (issue.resourceType && RESOURCE_TAG_BY_TYPE[issue.resourceType]) || 'string';
@@ -62,8 +62,14 @@ function localizeRepairIssue(issue: RepairIssue, t: Translate): string {
       }
       return base;
     }
-    case 'duplicate-name':
-      return t('repair_duplicate_name', name, count);
+    case 'duplicate-name': {
+      // The Arabic sentence follows the number: the dual for two, the plural for three to ten, the singular
+      // accusative for eleven and up. English has one sentence for every count.
+      const n = Number(issue.params?.count ?? 0);
+      const key =
+        n === 2 ? 'repair_duplicate_name_two' : n >= 3 && n <= 10 ? 'repair_duplicate_name_few' : 'repair_duplicate_name';
+      return t(key, name, count);
+    }
     case 'undefined-entity':
       return t('repair_undefined_entity', issue.params?.names ?? '');
     case 'no-strings':

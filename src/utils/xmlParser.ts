@@ -30,7 +30,9 @@ function extractRawStringMap(xmlContent: string): Map<string, string> {
   const withoutComments = xmlContent.replace(/<!--[\s\S]*?-->/g, '');
   let match: RegExpExecArray | null;
   while ((match = regex.exec(withoutComments)) !== null) {
-    map.set(match[1], match[2]);
+    // The first entry with a name wins, the same way the tree below keeps the first one: a second entry with
+    // the same name must not hand the kept item the other entry's text.
+    if (!map.has(match[1])) map.set(match[1], match[2]);
   }
   return map;
 }
@@ -100,6 +102,10 @@ function parseDomTree(xmlDoc: Document, rawXmlContent: string): { items: Resourc
   const rawStringMap = extractRawStringMap(rawXmlContent);
 
   let order = 0;
+  // The resource names already kept. A name is unique in one file: a second entry with the same name is a
+  // mistake, and keeping both would list the name twice and export one of the two values for it. The first
+  // entry wins; the import report names every duplicate (repairAndroidXml's duplicate-name issue).
+  const keptNames = new Set<string>();
   let lastComment = '';
   let lastRawComments: string[] = [];
 
@@ -128,6 +134,16 @@ function parseDomTree(xmlDoc: Document, rawXmlContent: string): { items: Resourc
     if (!name) {
       continue;
     }
+
+    const resourceKey = `${tagName}:${name}`;
+    if (keptNames.has(resourceKey)) {
+      // The comments collected so far belong to this dropped entry, not to the next one: leaving them
+      // pending would hand them to whatever comes after it.
+      lastComment = '';
+      lastRawComments = [];
+      continue;
+    }
+    keptNames.add(resourceKey);
 
     const translatableAttr = element.getAttribute('translatable');
     const translatable = translatableAttr !== 'false';
