@@ -150,8 +150,9 @@ const StringListBase: React.FC<StringListProps> = ({
     }
   };
 
-  // Counts (single-pass loop memoized for maximum performance with 1000+ keys). A locked item is not work:
-  // it counts nowhere, so a status button never shows a number the list cannot deliver.
+  // Counts (single-pass loop memoized for maximum performance with 1000+ keys). "All" counts every row in the
+  // list, a locked one included, because it is right there to be seen. Every other count is work, and a locked
+  // item is never work, so it counts in none of them.
   const counts = useMemo(() => {
     const countable = translatableItems(items);
     let untranslated = 0;
@@ -170,7 +171,7 @@ const StringListBase: React.FC<StringListProps> = ({
         else manual++;
       }
     }
-    return { all: countable.length, untranslated, translated, needs_review, ai, manual };
+    return { all: items.length, untranslated, translated, needs_review, ai, manual };
   }, [items]);
 
   const totalTranslatedCount = counts.ai + counts.manual;

@@ -158,6 +158,43 @@ describe('comments and the work copy', () => {
     expect(out).not.toContain('app_name');
   });
 
+  it('never drags the lines below a shared-line comment into the drop', () => {
+    // A comment that shares its line with something else used to make the comment pattern run past its own
+    // `-->` to the next one, taking every line in between with it: two translatable strings vanished.
+    const shared = `<resources>
+    <!-- note --> tail
+    <string name="keep1">One</string>
+    <!-- locked -->
+    <string name="app_name" translatable="false">Sample App</string>
+    <string name="keep2">Two</string>
+    <!-- locked2 --> tail2
+    <string name="keep3">Three</string>
+    <!-- locked3 -->
+    <string name="other_locked" translatable="false">Other</string>
+</resources>
+`;
+    const p3 = parseAndroidXml(shared);
+    const items3 = p3.items.map((item) =>
+      item.type === 'string' && item.translatable !== false
+        ? { ...item, target: `T:${item.source}`, status: 'translated' as const }
+        : item
+    );
+    const out = generateAndroidXml(items3, defaultExportOptions, {
+      rawSourceXml: shared,
+      resourcesAttributes: p3.resourcesAttributes,
+      indentStyle: p3.indentStyle,
+      itemIndentStyle: p3.itemIndentStyle,
+      items: items3,
+      sourceLang: 'en',
+      targetLang: 'ar',
+    });
+    for (const name of ['keep1', 'keep2', 'keep3']) {
+      expect(out, `${name} is translatable and must survive`).toContain(`name="${name}"`);
+    }
+    expect(out).not.toContain('app_name');
+    expect(out).not.toContain('other_locked');
+  });
+
   it('keeps the locked items in the work copy the banner saves', () => {
     const project = { ...projectBase, sourceLang: 'en', targetLang: 'ar' } as unknown as TranslationProject;
     const out = backupXml(project);

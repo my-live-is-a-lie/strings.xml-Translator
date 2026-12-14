@@ -476,10 +476,12 @@ export function generateAndroidXml(
     let output = project.rawSourceXml;
 
     // A comment that belongs to a locked item goes with it. The tag replacers below can only drop the tag
-    // line itself, which would leave the comment above it describing nothing.
+    // line itself, which would leave the comment above it describing nothing. The comment body is matched
+    // without ever crossing a `-->`, so a comment that shares its line with something else cannot drag the
+    // lines below it into the match: that would delete strings that are translatable.
     if (!options.keepLockedItems && targetIsOtherLanguage) {
       output = output.replace(
-        /((?:^[ \t]*<!--(?:[\s\S]*?)-->[ \t]*\r?\n)+)(^[ \t]*<(?:string|plurals|string-array)\s[^>]*?\bname\s*=\s*["']([^"']+)["'])/gm,
+        /((?:^[ \t]*<!--(?:(?!-->)[\s\S])*-->[ \t]*\r?\n)+)(^[ \t]*<(?:string|plurals|string-array)\s[^>]*?\bname\s*=\s*["']([^"']+)["'])/gm,
         (fullMatch, comments, tag, name) => {
           const item =
             itemMap.get(`string:${name}`) ?? itemMap.get(`plural:${name}`) ?? itemMap.get(`array:${name}`);
