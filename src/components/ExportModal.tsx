@@ -1574,7 +1574,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                       if (fallbackForcedByFilter && (e.key === ' ' || e.key === 'Enter')) e.preventDefault();
                     }}
                     className={`rounded border-slate-300 text-[#0B57D0] focus:ring-[#0B57D0] ${
-                      fallbackForcedByFilter ? 'cursor-not-allowed' : 'cursor-pointer'
+                      fallbackForcedByFilter ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'
                     }`}
                   />
                   <span data-i18n>
