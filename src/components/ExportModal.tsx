@@ -1011,7 +1011,9 @@ export const ExportModal: React.FC<ExportModalProps> = ({
       setOverlayRect(m.expanded);
     });
     return () => window.cancelAnimationFrame(frame);
-  }, [overlayOpen]);
+    // `reduceMotion` belongs here: the setting can change while the layer is open (the phone's accessibility
+    // switch), and without it the animation keeps running with the old answer.
+  }, [overlayOpen, reduceMotion]);
 
   // Put the list back where it was when the layer closes, whatever moved it in between.
   const overlayWasOpen = useRef(false);
