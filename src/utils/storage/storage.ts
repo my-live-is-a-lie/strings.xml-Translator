@@ -198,10 +198,43 @@ function updateSaveHealth(): void {
 
 // ---------- Key/value storage ----------
 
+/**
+ * The keys whose loss is lost work, and only those: the project on screen, the list of saved files, and the
+ * body of each saved file. Everything else this module stores can be rebuilt or chosen again - the recents
+ * list, which file was open, the translation cache, the word-predictor and auto-correct switches, the
+ * dismissed-banner flags, and every setting under `app_` - so none of it raises the warning.
+ */
+const WORK_KEY_NAMES = new Set<string>([
+  STORAGE_KEY,
+  // Mirrors SAVED_FILES_STORAGE_KEY in filesStorage.ts, which imports this module and so cannot be imported here.
+  'android_strings_saved_xml_files_v1',
+]);
+const WORK_KEY_PREFIXES = [
+  // Mirrors FILE_BODY_PREFIX in filesStorage.ts.
+  'android_strings_file_body_v1:',
+];
+
+/** Whether losing this key would lose work the user did, rather than a preference or a cache. */
+function isWorkKey(key: string): boolean {
+  return WORK_KEY_NAMES.has(key) || WORK_KEY_PREFIXES.some((prefix) => key.startsWith(prefix));
+}
+
+/** The newest write attempt per key, so an older one cannot report over a newer one. */
+const writeAttempts = new Map<string, number>();
+
 /** Writes one value to IndexedDB, or to localStorage when IndexedDB is unavailable or refuses it. */
-async function persistKv(key: string, value: string): Promise<boolean> {
-  // A setting read back by index.html before React starts is not saved work, so it never raises the warning.
-  const isWork = !key.startsWith(APP_PREFIX);
+async function persistKv(key: string, value: string): Promise<void> {
+  const isWork = isWorkKey(key);
+  // A slow write that fails after a newer write of the same key succeeded must not put the warning back.
+  const attempt = (writeAttempts.get(key) ?? 0) + 1;
+  writeAttempts.set(key, attempt);
+  const settle = (failed: boolean): void => {
+    if (!isWork || writeAttempts.get(key) !== attempt) return;
+    if (failed) failedKeys.add(key);
+    else failedKeys.delete(key);
+    updateSaveHealth();
+  };
+
   try {
     if (dbRef) {
       await idbPut(KV_STORE, key, value);
@@ -214,23 +247,18 @@ async function persistKv(key: string, value: string): Promise<boolean> {
           debugIgnored('storage', err);
         }
       }
-      if (isWork) failedKeys.delete(key);
-      updateSaveHealth();
-      return true;
+      settle(false);
+      return;
     }
   } catch (err) {
     console.error(`Failed to persist "${key}" to IndexedDB:`, err);
   }
   try {
     window.localStorage?.setItem(key, value);
-    if (isWork) failedKeys.delete(key);
-    updateSaveHealth();
-    return true;
+    settle(false);
   } catch (err) {
     debugIgnored('storage', err);
-    if (isWork) failedKeys.add(key);
-    updateSaveHealth();
-    return false;
+    settle(true);
   }
 }
 
@@ -340,6 +368,8 @@ export function setStoredItem(key: string, value: string): void {
 export function removeStoredItem(key: string): void {
   pendingWrites.delete(key);
   memoryStore.delete(key);
+  // A write still in flight for this key is now older than the deletion and must not report.
+  writeAttempts.set(key, (writeAttempts.get(key) ?? 0) + 1);
   if (failedKeys.delete(key)) updateSaveHealth();
   try {
     getSafeLocalStorage()?.removeItem(key);

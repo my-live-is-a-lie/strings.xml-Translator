@@ -76,6 +76,51 @@ function installIndexedDb(db: IDBDatabase | null): void {
   } as unknown as IDBFactory;
 }
 
+
+/** A database that behaves normally until the test asks it to hold writes, so one can stay in flight. */
+function holdingDb() {
+  let holding = false;
+  const held: Array<(ok: boolean) => void> = [];
+  const db = {
+    objectStoreNames: { contains: () => true },
+    transaction: () => {
+      const tx: {
+        error: Error | null;
+        oncomplete: null | (() => void);
+        onerror: null | (() => void);
+        onabort: null | (() => void);
+        objectStore: () => unknown;
+      } = { error: null, oncomplete: null, onerror: null, onabort: null, objectStore: () => undefined };
+      const finish = (ok: boolean): void => {
+        if (ok) tx.oncomplete?.();
+        else {
+          tx.error = new Error('QuotaExceededError');
+          tx.onerror?.();
+        }
+      };
+      tx.objectStore = () => ({
+        put: () => {
+          if (holding) held.push(finish);
+          else queueMicrotask(() => finish(true));
+        },
+        delete: () => queueMicrotask(() => finish(true)),
+        get: () => {
+          const request = { result: undefined, onsuccess: null as null | (() => void), onerror: null };
+          queueMicrotask(() => request.onsuccess?.());
+          return request;
+        },
+        openCursor: () => {
+          const request = { result: null, onsuccess: null as null | (() => void), onerror: null };
+          queueMicrotask(() => request.onsuccess?.());
+          return request;
+        },
+      });
+      return tx;
+    },
+  } as unknown as IDBDatabase;
+  return { db, held, hold: () => { holding = true; } };
+}
+
 /** Lets the fire-and-forget writes finish. */
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
@@ -90,9 +135,17 @@ async function freshStorage(db: IDBDatabase | null): Promise<StorageModule> {
   return await import('./storage');
 }
 
-/** localStorage refuses to grow: the key under test throws, everything else still fits. */
-function fullLocalStorage(blockedKey: string): void {
-  vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key: string, value: string) {
+/** localStorage refuses every key under this prefix. Returns the spy. */
+function blockLocalStoragePrefix(prefix: string) {
+  return vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key: string, value: string) {
+    if (key.startsWith(prefix)) throw new Error('QuotaExceededError');
+    realSetItem.call(this, key, value);
+  });
+}
+
+/** localStorage refuses to grow: the key under test throws, everything else still fits. Returns the spy. */
+function fullLocalStorage(blockedKey: string) {
+  return vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key: string, value: string) {
     if (key === blockedKey) throw new Error('QuotaExceededError');
     realSetItem.call(this, key, value);
   });
@@ -148,14 +201,7 @@ describe('save health', () => {
     const listener = vi.fn();
     storage.subscribeSaveHealth(listener);
     await storage.initStorage();
-    const blocked = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (
-      this: Storage,
-      key: string,
-      value: string
-    ) {
-      if (key === PROJECT_KEY) throw new Error('QuotaExceededError');
-      realSetItem.call(this, key, value);
-    });
+    const blocked = fullLocalStorage(PROJECT_KEY);
 
     storage.setStoredItem(PROJECT_KEY, '{"a":1}');
     await settle();
@@ -205,14 +251,7 @@ describe('save health', () => {
   it('saves the value on the next flush when storage has room again', async () => {
     const storage = await freshStorage(refusingDb());
     await storage.initStorage();
-    const blocked = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (
-      this: Storage,
-      key: string,
-      value: string
-    ) {
-      if (key === PROJECT_KEY) throw new Error('QuotaExceededError');
-      realSetItem.call(this, key, value);
-    });
+    const blocked = fullLocalStorage(PROJECT_KEY);
 
     storage.setStoredItem(PROJECT_KEY, '{"a":1}');
     await settle();
@@ -229,14 +268,7 @@ describe('save health', () => {
   it('forgets a failed key that is deleted instead of saving it again', async () => {
     const storage = await freshStorage(refusingDb());
     await storage.initStorage();
-    const blocked = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (
-      this: Storage,
-      key: string,
-      value: string
-    ) {
-      if (key === PROJECT_KEY) throw new Error('QuotaExceededError');
-      realSetItem.call(this, key, value);
-    });
+    const blocked = fullLocalStorage(PROJECT_KEY);
 
     storage.setStoredItem(PROJECT_KEY, '{"a":1}');
     await settle();
@@ -302,5 +334,78 @@ describe('save health', () => {
     const unsaved = new Event('beforeunload', { cancelable: true });
     window.dispatchEvent(unsaved);
     expect(unsaved.defaultPrevented).toBe(true);
+  });
+  it('does not warn for a key that is not work: a cache, a list, a setting', async () => {
+    const storage = await freshStorage(refusingDb());
+    const listener = vi.fn();
+    storage.subscribeSaveHealth(listener);
+    await storage.initStorage();
+    fullLocalStorage('translation_cache_v9');
+
+    storage.setStoredItem('translation_cache_v9', '[]');
+    storage.setStoredItem('android_strings_translator_recents_v1', '[]');
+    storage.setStoredItem('android_strings_active_file_id_v1', 'f1');
+    storage.setStoredItem('auto_correct_enabled_v1', 'true');
+    await settle();
+
+    expect(storage.getSaveHealth()).toBe('ok');
+    expect(listener).not.toHaveBeenCalled();
+  });
+
+  it('warns for the saved files and their bodies, which are work', async () => {
+    const storage = await freshStorage(refusingDb());
+    await storage.initStorage();
+    blockLocalStoragePrefix('android_strings_');
+
+    storage.setStoredItem('android_strings_saved_xml_files_v1', '[]');
+    await settle();
+    expect(storage.getSaveHealth()).toBe('failed');
+
+    storage.removeStoredItem('android_strings_saved_xml_files_v1');
+    expect(storage.getSaveHealth()).toBe('ok');
+
+    storage.setStoredItem('android_strings_file_body_v1:abc', '{}');
+    await settle();
+    expect(storage.getSaveHealth()).toBe('failed');
+  });
+
+  it('keeps the answer of the newest write when an older one fails afterwards', async () => {
+    const { db, held, hold } = holdingDb();
+    const storage = await freshStorage(db);
+    await storage.initStorage();
+    hold();
+    // localStorage refuses the project too, so the older attempt really fails everywhere.
+    fullLocalStorage(PROJECT_KEY);
+
+    storage.setStoredItem(PROJECT_KEY, '{"edit":1}');
+    storage.setStoredItem(PROJECT_KEY, '{"edit":2}');
+    expect(held).toHaveLength(2);
+
+    // The newest write lands first and succeeds.
+    held[1](true);
+    await settle();
+    expect(storage.getSaveHealth()).toBe('ok');
+
+    // The older attempt fails afterwards and must not put the warning back.
+    held[0](false);
+    await settle();
+    expect(storage.getSaveHealth()).toBe('ok');
+  });
+
+  it('still tells a healthy subscriber when another one throws', async () => {
+    const storage = await freshStorage(refusingDb());
+    await storage.initStorage();
+    const healthy = vi.fn();
+    storage.subscribeSaveHealth(() => {
+      throw new Error('boom');
+    });
+    storage.subscribeSaveHealth(healthy);
+    fullLocalStorage(PROJECT_KEY);
+
+    storage.setStoredItem(PROJECT_KEY, '{"a":1}');
+    await settle();
+
+    expect(storage.getSaveHealth()).toBe('failed');
+    expect(healthy).toHaveBeenCalledTimes(1);
   });
 });

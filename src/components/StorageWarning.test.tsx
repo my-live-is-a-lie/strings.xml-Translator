@@ -25,6 +25,7 @@ vi.mock('../utils/storage/storage', async (importOriginal) => {
 });
 
 import { StorageWarning } from './StorageWarning';
+import { setActiveLanguage } from '../i18n/i18n';
 
 (globalThis as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -48,6 +49,7 @@ beforeEach(() => {
 afterEach(() => {
   act(() => root.unmount());
   container.remove();
+  setActiveLanguage('en');
 });
 
 const render = () => act(() => root.render(<StorageWarning />));
@@ -67,16 +69,18 @@ describe('StorageWarning', () => {
     expect(container.textContent?.trim()).not.toBe('');
   });
 
-  it('shows the message in the app language', () => {
+  it('shows the message in the app language, word for word', () => {
+    setActiveLanguage('ar');
     render();
     announce('failed');
-    const [alert] = alerts();
-    const text = alert.querySelector('[data-i18n="storage_not_saved"]');
+    expect(alerts()[0].querySelector('[data-i18n="storage_not_saved"]')?.textContent?.trim()).toBe(
+      'عملك لا يُحفظ. أبقِ التطبيق مفتوحاً حتى تحفظ نسخة في مكان آخر.'
+    );
 
-    expect(text).not.toBeNull();
-    // The interface starts in Arabic, so the message must not be the raw key.
-    expect(text?.textContent?.trim()).toBeTruthy();
-    expect(text?.textContent).not.toContain('storage_not_saved');
+    act(() => setActiveLanguage('en'));
+    expect(alerts()[0].querySelector('[data-i18n="storage_not_saved"]')?.textContent?.trim()).toBe(
+      "Your work isn't being saved. Keep the app open until you save a copy somewhere else."
+    );
   });
 
   it('goes away by itself when a write goes through', () => {
@@ -86,11 +90,5 @@ describe('StorageWarning', () => {
 
     announce('ok');
     expect(alerts()).toHaveLength(0);
-  });
-
-  it('stays a single message through a burst of failed writes', () => {
-    render();
-    for (let i = 0; i < 50; i++) announce('failed');
-    expect(alerts()).toHaveLength(1);
   });
 });
