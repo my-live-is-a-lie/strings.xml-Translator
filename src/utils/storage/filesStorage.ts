@@ -1,6 +1,6 @@
 import { debugIgnored } from '../debug';
 import { StoredXmlFile, ResourceItem } from '../../types';
-import { getStoredItem, setStoredItem, removeStoredItem, scheduleStoredWrite, listStoredKeys, isStorageInitialized, getStorageInitState, onStorageReady } from './storage';
+import { getStoredItem, setStoredItem, removeStoredItem, scheduleStoredWrite, flushStoredWrites, listStoredKeys, isStorageInitialized, getStorageInitState, onStorageReady } from './storage';
 import { ACTIVE_FILE_STORAGE_KEY, FILE_BODY_PREFIX, SAVED_FILES_STORAGE_KEY } from './storageKeys';
 
 /**
@@ -187,7 +187,12 @@ function mergeWithStored(held: StoredXmlFile[]): StoredXmlFile[] {
 function applyPendingListWrite(): void {
   const held = pendingListWrite;
   pendingListWrite = null;
-  if (held) writeStoredFiles(mergeWithStored(held));
+  if (held) {
+    writeStoredFiles(mergeWithStored(held));
+    // The write is debounced: flush it now, so the list a listener reads below is the merged one and not
+    // the short list it saw before.
+    flushStoredWrites();
+  }
   // Whether or not a save was held, the list read before the store was ready can be short: say so, and let
   // the app read it again.
   for (const listener of [...reloadListeners]) {

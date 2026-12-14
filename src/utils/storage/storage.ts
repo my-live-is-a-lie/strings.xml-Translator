@@ -131,16 +131,15 @@ function idbGetAllEntries<T>(store: string): Promise<Array<{ key: string; value:
  */
 export function initStorage(): Promise<void> {
   if (!initPromise) {
-    initPromise = (async () => {
+    // One read of the store: opens it, loads what it holds into memory, moves legacy localStorage over and
+    // decrypts the API keys.
+    const readStore = async (): Promise<void> => {
       dbRef = await openDb();
-      if (!dbRef) {
-        // No IndexedDB at all: localStorage is the store, so there is nothing to read before writing.
-        initState = 'ready';
-        return;
-      }
+      if (!dbRef) return; // No IndexedDB at all: localStorage is the store, so there is nothing to read.
       await getMasterKey();
 
       for (const { key, value } of await idbGetAllEntries<string>(KV_STORE)) {
+        // A value written while the store was being read is newer than the stored one, and stays.
         if (!memoryStore.has(key)) memoryStore.set(key, value);
       }
 
@@ -165,17 +164,32 @@ export function initStorage(): Promise<void> {
         const plain = await decryptSecret(value).catch(() => null);
         if (plain !== null) secretCache.set(key, plain);
       }
-      initState = 'ready';
-    })()
-      .catch((err) => {
-        // The store could not be read, so what it holds is unknown: nothing is written over it.
-        initState = 'failed';
-        console.error('Storage initialization failed; nothing will be written over it:', err);
-        updateSaveHealth();
-      })
-      .finally(() => {
-        if (initState === 'ready') void flushDeferredWrites();
-      });
+    };
+
+    initPromise = (async () => {
+      try {
+        await readStore();
+        initState = 'ready';
+      } catch (firstError) {
+        // One more attempt before giving up: a database that is briefly blocked or slow often answers the
+        // second time, and the alternative is a session that saves nothing.
+        try {
+          await new Promise((resolve) => setTimeout(resolve, 250));
+          dbRef = null;
+          await readStore();
+          initState = 'ready';
+        } catch (secondError) {
+          // The store could not be read, so what it holds is unknown: nothing is written over it.
+          initState = 'failed';
+          console.error('Storage initialization failed; nothing will be written over it:', secondError, firstError);
+          updateSaveHealth();
+        }
+      }
+    })().then(async () => {
+      // The held writes are applied before this resolves, so anything the app does next (its own migrations,
+      // for one) cannot race a stale held value into the same key.
+      if (initState === 'ready') await flushDeferredWrites();
+    });
   }
   return initPromise;
 }
@@ -195,22 +209,32 @@ export function getStorageInitState(): StorageInitState {
  * written, with the value the key holds now.
  */
 async function flushDeferredWrites(): Promise<void> {
-  for (const [key, op] of [...deferredWrites]) {
-    deferredWrites.delete(key);
-    if (op.remove) await idbDelete(KV_STORE, key).catch(() => undefined);
-    else {
+  try {
+    for (const [key, op] of [...deferredWrites]) {
+      deferredWrites.delete(key);
+      if (op.remove) {
+        // A value written after the store became readable is newer than the removal that was held.
+        if (memoryStore.has(key)) continue;
+        await idbDelete(KV_STORE, key).catch(() => undefined);
+        continue;
+      }
+      // Memory holds what the key is now: the held snapshot is only the fallback for a key that never made
+      // it there (a removal, or a value the app replaced before the store was readable).
       const value = memoryStore.get(key) ?? op.value;
       if (value !== undefined) await persistKv(key, value);
     }
-  }
-  for (const listener of [...readyListeners]) {
-    try {
-      listener();
-    } catch (err) {
-      debugIgnored('storage-ready', err);
+  } finally {
+    // The listeners run even when a write threw: they are how the app learns the store is readable, and a
+    // held list must not stay held because one key could not be written.
+    for (const listener of [...readyListeners]) {
+      try {
+        listener();
+      } catch (err) {
+        debugIgnored('storage-ready', err);
+      }
     }
+    readyListeners.clear();
   }
-  readyListeners.clear();
 }
 
 // ---------- Save health ----------
@@ -268,6 +292,7 @@ async function persistKv(key: string, value: string): Promise<void> {
     return;
   }
   if (initState === 'failed') return; // never write over a store that could not be read
+  deferredWrites.delete(key); // this write is newer than anything still held for the key
   const isWork = isWorkKey(key);
   // A slow write that fails after a newer write of the same key succeeded must not put the warning back.
   const attempt = (writeAttempts.get(key) ?? 0) + 1;

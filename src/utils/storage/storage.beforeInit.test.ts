@@ -196,19 +196,94 @@ describe('saving before the store has been read', () => {
     expect(files.getStoredFiles().map((file) => file.id)).toEqual(['a']);
   });
 
-  it('tells the app once the held list has been applied', async () => {
+  it('tells the app once the held list has been applied, and the list it reads then is the merged one', async () => {
     const { db, kv } = memoryDb();
     kv().set(SAVED_FILES_STORAGE_KEY, JSON.stringify([metaOf(fileA)]));
     const { storage, files } = await freshModules(db);
-    const reloaded = vi.fn();
-    files.subscribeStoredFilesReloaded(reloaded);
+    // What a listener reads at the moment it is called is what the app will hold.
+    const seen: string[][] = [];
+    files.subscribeStoredFilesReloaded(() => seen.push(files.getStoredFiles().map((file) => file.id).sort()));
 
     files.saveStoredFiles([fileB]);
     await storage.initStorage();
     await new Promise((resolve) => setTimeout(resolve, 0));
 
-    expect(reloaded).toHaveBeenCalledTimes(1);
+    expect(seen).toEqual([['a', 'b']]);
     expect(files.getStoredFiles().map((file) => file.id).sort()).toEqual(['a', 'b']);
+  });
+});
+
+describe('a value written while the store was being read', () => {
+  it('is the one that survives, not the stored copy', async () => {
+    const { db, kv } = memoryDb();
+    kv().set('app_some_setting', 'stored');
+    kv().set('android_strings_translator_recents_v1', '["stored"]');
+    const { storage } = await freshModules(db);
+
+    storage.setStoredItem('android_strings_translator_recents_v1', '["typed while loading"]');
+    await storage.initStorage();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(kv().get('android_strings_translator_recents_v1')).toBe('["typed while loading"]');
+    expect(storage.getStoredItem('android_strings_translator_recents_v1')).toBe('["typed while loading"]');
+  });
+});
+
+describe('when init resolves', () => {
+  it('has already applied the held writes, so a write made right after it cannot be overtaken', async () => {
+    const { db, kv } = memoryDb();
+    kv().set('android_strings_translator_recents_v1', '["stored"]');
+    const { storage } = await freshModules(db);
+
+    storage.setStoredItem('android_strings_translator_recents_v1', '["held while loading"]');
+    await storage.initStorage();
+
+    // No timer, no extra tick: the held write is in the store the moment init resolves.
+    expect(kv().get('android_strings_translator_recents_v1')).toBe('["held while loading"]');
+  });
+});
+
+describe('when the first read fails', () => {
+  it('tries once more before giving up', async () => {
+    let reads = 0;
+    const { db, kv } = memoryDb();
+    kv().set(SAVED_FILES_STORAGE_KEY, JSON.stringify([metaOf(fileA)]));
+    // The first read of the store fails, the second answers normally.
+    const flaky = new Proxy(db, {
+      get(target, prop) {
+        if (prop !== 'transaction') return Reflect.get(target, prop);
+        return (name: string) => {
+          const tx = (target as unknown as { transaction: (n: string) => unknown }).transaction(name);
+          if (name !== 'kv') return tx;
+          const store = (tx as { objectStore: () => Record<string, unknown> }).objectStore;
+          return {
+            ...(tx as object),
+            objectStore: () => {
+              const real = store.call(tx) as Record<string, unknown>;
+              return {
+                ...real,
+                openCursor: () => {
+                  reads += 1;
+                  if (reads === 1) {
+                    const request = { result: null, onsuccess: null as null | (() => void), onerror: null as null | (() => void) };
+                    queueMicrotask(() => request.onerror?.());
+                    return request;
+                  }
+                  return (real.openCursor as () => unknown)();
+                },
+              };
+            },
+          };
+        };
+      },
+    });
+    const { storage, files } = await freshModules(flaky);
+
+    await storage.initStorage();
+
+    expect(storage.getStorageInitState()).toBe('ready');
+    expect(storage.getSaveHealth()).toBe('ok');
+    expect(files.getStoredFiles().map((file) => file.id)).toEqual(['a']);
   });
 });
 
