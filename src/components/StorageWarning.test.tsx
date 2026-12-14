@@ -105,6 +105,22 @@ describe('StorageWarning', () => {
     expect(container.textContent).toContain('The copy could not be saved');
   });
 
+  it('does not carry a saved copy into the next outage', async () => {
+    const onSaveCopy = vi.fn().mockResolvedValue(undefined);
+    act(() => root.render(<StorageWarning onSaveCopy={onSaveCopy} />));
+    announce('failed');
+    await act(async () => {
+      container.querySelector<HTMLButtonElement>('#storage-warning-save-copy')?.click();
+      await Promise.resolve();
+    });
+    expect(container.textContent).toContain('Copy saved');
+
+    announce('ok');
+    announce('failed');
+    expect(container.textContent).not.toContain('Copy saved');
+    expect(container.textContent).toContain("Your work isn't being saved");
+  });
+
   it('offers a save-a-copy button only while saving fails, and it is a real button', () => {
     const onSaveCopy = vi.fn();
     act(() => root.render(<StorageWarning onSaveCopy={onSaveCopy} />));

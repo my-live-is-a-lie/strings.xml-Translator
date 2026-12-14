@@ -19,6 +19,13 @@ export const StorageWarning: React.FC<Props> = ({ onSaveCopy }) => {
   const health = useSyncExternalStore(subscribeSaveHealth, getSaveHealth);
   const { t } = useT();
   const [copyState, setCopyState] = useState<'idle' | 'saving' | 'saved' | 'failed'>('idle');
+  // The component stays mounted while it renders nothing, so an old "saved" must not greet a new outage:
+  // both the end of one outage and the start of the next put the button back to its neutral state.
+  const [seenHealth, setSeenHealth] = useState(health);
+  if (seenHealth !== health) {
+    setSeenHealth(health);
+    setCopyState('idle');
+  }
   if (health !== 'failed') return null;
 
   const saveCopy = async () => {

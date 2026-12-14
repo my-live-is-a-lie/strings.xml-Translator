@@ -117,7 +117,13 @@ function holdingDb() {
       return tx;
     },
   } as unknown as IDBDatabase;
-  return { db, held, hold: () => { holding = true; } };
+  return {
+    db,
+    held,
+    hold: () => {
+      holding = true;
+    },
+  };
 }
 
 /** Lets the fire-and-forget writes finish. */
@@ -334,6 +340,28 @@ describe('save health', () => {
     window.dispatchEvent(unsaved);
     expect(unsaved.defaultPrevented).toBe(true);
   });
+
+  it('does not let an older write fall back to localStorage after a newer one landed', async () => {
+    const { db, held, hold } = holdingDb();
+    const storage = await freshStorage(db);
+    await storage.initStorage();
+    hold();
+
+    storage.setStoredItem(PROJECT_KEY, '{"edit":1}');
+    storage.setStoredItem(PROJECT_KEY, '{"edit":2}');
+    expect(held).toHaveLength(2);
+
+    // The newest write lands in IndexedDB first.
+    held[1](true);
+    await settle();
+    // The older attempt fails afterwards: it must not write its stale value anywhere.
+    held[0](false);
+    await settle();
+
+    expect(storage.getSaveHealth()).toBe('ok');
+    expect(localStorage.getItem(PROJECT_KEY)).toBeNull();
+  });
+
   it('treats every key that filesStorage writes as work', async () => {
     const keys = await import('./storageKeys');
     expect(keys.isWorkKey(keys.PROJECT_STORAGE_KEY)).toBe(true);
