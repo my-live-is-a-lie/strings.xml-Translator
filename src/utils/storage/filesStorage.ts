@@ -1,6 +1,6 @@
 import { debugIgnored } from '../debug';
 import { StoredXmlFile, ResourceItem } from '../../types';
-import { getStoredItem, setStoredItem, removeStoredItem, scheduleStoredWrite } from './storage';
+import { getStoredItem, setStoredItem, removeStoredItem, scheduleStoredWrite, listStoredKeys } from './storage';
 import { ACTIVE_FILE_STORAGE_KEY, FILE_BODY_PREFIX, SAVED_FILES_STORAGE_KEY } from './storageKeys';
 
 /**
@@ -138,12 +138,18 @@ export function saveStoredFiles(files: StoredXmlFile[]): void {
       scheduleStoredWrite(FILE_BODY_PREFIX + f.id, () => JSON.stringify(body));
     }
 
-    // Drop bodies of files that were removed
-    for (const id of [...lastSavedBodies.keys()]) {
+    // Drop the bodies of files that are gone. The list above only knows the files this session loaded,
+    // so the sweep reads the stored keys instead: a file deleted in an earlier session left its body
+    // behind, and those bodies are what fills the quota until saving starts to fail.
+    for (const key of listStoredKeys(FILE_BODY_PREFIX)) {
+      const id = key.slice(FILE_BODY_PREFIX.length);
       if (!currentIds.has(id)) {
         lastSavedBodies.delete(id);
-        removeStoredItem(FILE_BODY_PREFIX + id);
+        removeStoredItem(key);
       }
+    }
+    for (const id of [...lastSavedBodies.keys()]) {
+      if (!currentIds.has(id)) lastSavedBodies.delete(id);
     }
   } catch (err) {
     console.error('Failed to persist stored XML files:', err);

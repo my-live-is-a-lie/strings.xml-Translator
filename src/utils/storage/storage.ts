@@ -357,6 +357,28 @@ export function removeStoredItem(key: string): void {
   void idbDelete(KV_STORE, key).catch(() => undefined);
 }
 
+/**
+ * Every stored key that starts with the prefix: the ones in memory (filled from IndexedDB at startup)
+ * and any left in localStorage. Needed by anything that has to find entries no longer in its own list,
+ * such as the bodies of files that were deleted in an earlier session.
+ */
+export function listStoredKeys(prefix: string): string[] {
+  const keys = new Set<string>();
+  for (const key of memoryStore.keys()) if (key.startsWith(prefix)) keys.add(key);
+  try {
+    const ls = getSafeLocalStorage();
+    if (ls) {
+      for (let i = 0; i < ls.length; i++) {
+        const key = ls.key(i);
+        if (key && key.startsWith(prefix)) keys.add(key);
+      }
+    }
+  } catch (err) {
+    debugIgnored('storage', err);
+  }
+  return [...keys];
+}
+
 // ---------- API key vault (encrypted at rest) ----------
 
 function bytesToBase64(bytes: Uint8Array): string {
