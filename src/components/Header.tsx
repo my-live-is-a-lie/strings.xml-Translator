@@ -14,8 +14,6 @@ import { APP_LANGUAGES, THEME_OPTIONS } from './headerOptions';
 
 import { PWAInstallButton } from './PWAInstallButton';
 import { DemoBanner } from './DemoBanner';
-import { OfflineBadge } from './OfflineBadge';
-import { OfflineDot } from './OfflineDot';
 import { QuickFilterButton } from './QuickFilters';
 import { Menu as MenuIcon } from 'lucide-react';
 import { SidebarIcon } from './SidebarIcon';
@@ -500,7 +498,6 @@ const HeaderBase: React.FC<HeaderProps> = ({
             </button>
             </div>
             <div className="flex flex-row-reverse items-center gap-1.5 shrink-0">
-            <OfflineDot appLang={appLang} />
             <button
               type="button"
               onClick={() => onViewChange('table')}
@@ -615,8 +612,6 @@ const HeaderBase: React.FC<HeaderProps> = ({
 
           {/* Right Actions - Far Right List Icon Button */}
           <div className="flex flex-row-reverse items-center gap-2 shrink-0">
-            <OfflineBadge appLang={appLang} />
-
             <button
               id="header-load-sample-btn"
               onClick={onLoadSample}
@@ -626,11 +621,6 @@ const HeaderBase: React.FC<HeaderProps> = ({
               <Sparkles className="w-3.5 h-3.5 text-amber-500" />
               <span data-i18n>{t('sample')}</span>
             </button>
-
-            {/* Offline indicator dot, mobile-only, mirroring the one next to the dock's Table button */}
-            <div className="md:hidden">
-              <OfflineDot appLang={appLang} />
-            </div>
 
             {/* Table / Editor View Switch Button next to the top-right Sidebar Button */}
             <button
