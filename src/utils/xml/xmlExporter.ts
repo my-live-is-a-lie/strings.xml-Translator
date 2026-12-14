@@ -206,6 +206,94 @@ export function syncTargetStructureWithSource(source: string, target: string): s
   return res;
 }
 
+/** Inline markup Android renders inside a string resource; every other tag-shaped run is text. */
+const INLINE_TAGS: ReadonlySet<string> = new Set(['b', 'i', 'u', 'a', 'small', 'sub', 'sup', 'font']);
+
+/**
+ * One tag-shaped run: an opening tag whose attributes are all quoted, or a closing tag with none.
+ * Group 1 is the closing slash, 2 the name as written, 3 the attributes, 4 a self-closing slash.
+ * Whitespace is XML's own four characters, so a tag written with any other space is text, not markup.
+ */
+const TAG_SHAPE = /<(\/?)([a-z][a-z0-9]*)((?:[ \t\r\n]+[\w:-]+[ \t\r\n]*=[ \t\r\n]*(?:"[^"<]*"|'[^'<]*'))*)[ \t\r\n]*(\/?)>/gi;
+
+/** A CDATA section is literal XML: it is lifted out and put back untouched after the rest is escaped. */
+const CDATA_BLOCK = /<!\[CDATA\[[\s\S]*?\]\]>/g;
+
+/** True for a code point XML allows in a document, which a numeric character reference has to name. */
+function isXmlChar(code: number): boolean {
+  return (
+    code === 0x9 ||
+    code === 0xa ||
+    code === 0xd ||
+    (code >= 0x20 && code <= 0xd7ff) ||
+    (code >= 0xe000 && code <= 0xfffd) ||
+    (code >= 0x10000 && code <= 0x10ffff)
+  );
+}
+
+/** A private-use character the text does not use, to stand in for a CDATA section while the rest is escaped. */
+function markerFor(text: string): string | null {
+  for (let code = 0xe000; code <= 0xe00f; code++) {
+    const candidate = String.fromCharCode(code);
+    if (!text.includes(candidate)) return candidate;
+  }
+  return null;
+}
+
+/**
+ * Escapes every `<` that does not belong to an inline tag Android renders: a name outside the inline list,
+ * an opening tag with no closing tag, or a closing tag that does not match the tag still open. `<string>`
+ * and `</string>` are text inside a translation, and leaving their `<` raw is what used to make the whole
+ * exported file invalid.
+ *
+ * Reports whether an inline tag survived, which is what decides how `>` is written.
+ */
+function escapeMarkup(text: string): { text: string; hasInlineTag: boolean } {
+  const tokens: { text: string; keep: boolean }[] = [];
+  const open: { name: string; token: { text: string; keep: boolean } }[] = [];
+  const pushText = (slice: string) => tokens.push({ text: slice.replace(/</g, '&lt;'), keep: false });
+
+  let last = 0;
+  for (const match of text.matchAll(TAG_SHAPE)) {
+    const at = match.index ?? 0;
+    pushText(text.slice(last, at));
+    last = at + match[0].length;
+
+    // The name is kept as written: `<B>x</b>` is not a pair.
+    const name = match[2];
+    const selfClosing = match[4] === '/';
+    const escapeTag = () => tokens.push({ text: `&lt;${match[0].slice(1)}`, keep: false });
+
+    if (match[1] === '/') {
+      const top = open[open.length - 1];
+      // An end tag carries no attributes, so one written with them is text.
+      if (!selfClosing && match[3] === '' && top?.name === name) {
+        open.pop();
+        tokens.push({ text: match[0], keep: true });
+      } else {
+        escapeTag();
+      }
+      continue;
+    }
+    if (!INLINE_TAGS.has(name.toLowerCase())) {
+      escapeTag();
+      continue;
+    }
+    const token = { text: match[0], keep: true };
+    tokens.push(token);
+    if (!selfClosing) open.push({ name, token });
+  }
+  pushText(text.slice(last));
+
+  // A tag left open at the end would leave the element open and break the file: escape it too.
+  for (const { token } of open) {
+    token.text = `&lt;${token.text.slice(1)}`;
+    token.keep = false;
+  }
+
+  return { text: tokens.map((token) => token.text).join(''), hasInlineTag: tokens.some((token) => token.keep) };
+}
+
 /**
  * Encodes text for Android strings.xml without altering newlines, tabs, or existing escape syntax.
  */
@@ -219,23 +307,41 @@ export function encodeAndroidXmlString(
   let result = sourceReference ? syncTargetStructureWithSource(sourceReference, text) : text;
 
   // CDATA sections are literal XML: never entity-encode their content (<![CDATA[ ... ]]> stays intact).
-  const parts = result.split(/(<!\[CDATA\[[\s\S]*?\]\]>)/);
-  const isCdata = (part: string) => part.startsWith('<![CDATA[') && part.endsWith(']]>');
-  const outsideCdata = parts.filter((part) => !isCdata(part)).join('');
-  const hasHtmlTag = /<\/?(b|i|u|a|small|sub|sup|font)\b/i.test(outsideCdata);
+  // Each one is lifted out first, so a tag can span it and the rest of the text is escaped in one pass.
+  // The stand-in is a character the text does not contain; if every one is taken (not real text), the
+  // sections stay where they are and are escaped with the rest, which keeps the file valid.
+  const marker = markerFor(result);
+  const cdata: string[] = [];
+  let body = marker
+    ? result.replace(CDATA_BLOCK, (block) => {
+        cdata.push(block);
+        return `${marker}${cdata.length - 1}${marker}`;
+      })
+    : result;
 
-  result = parts
-    .map((part) => {
-      if (isCdata(part)) return part;
-      // Handle ampersands that are not already XML entities
-      let seg = part.replace(/&(?!(amp|lt|gt|quot|apos|#\d+|#x[0-9a-fA-F]+);)/g, '&amp;');
-      // Escape lone < that is not part of an allowed Android HTML tag
-      seg = seg.replace(/<(?!\/?(b|i|u|a|small|sub|sup|font|string|resources|item)(\s|>|\/))/gi, '&lt;');
-      // If sourceReference used &gt; (or text has > outside HTML tags), encode > as &gt;
-      if (!hasHtmlTag) seg = seg.replace(/>/g, '&gt;');
-      return seg;
-    })
-    .join('');
+  // Handle ampersands that are not already XML entities
+  body = body.replace(/&(?!(amp|lt|gt|quot|apos|#\d+|#x[0-9a-fA-F]+);)/g, '&amp;');
+  // A < stays raw only for an inline tag Android renders
+  const escaped = escapeMarkup(body);
+  // If sourceReference used &gt; (or text has > outside HTML tags), encode > as &gt;
+  result = escaped.hasInlineTag ? escaped.text : escaped.text.replace(/>/g, '&gt;');
+  // XML forbids `]]>` in character data, and a numeric reference to a character XML cannot hold breaks the
+  // file just as badly: both are escaped, so the exported file always parses.
+  result = result.replace(/\]\]>/g, ']]&gt;').replace(/&#(x[0-9a-fA-F]+|[0-9]+);/g, (reference, digits: string) => {
+    const code = digits[0].toLowerCase() === 'x' ? parseInt(digits.slice(1), 16) : parseInt(digits, 10);
+    return isXmlChar(code) ? reference : `&amp;${reference.slice(1)}`;
+  });
+  if (marker) {
+    result = result.replace(
+      new RegExp(`${marker}(\\d+)${marker}`, 'g'),
+      (_slot, index: string) => cdata[Number(index)]
+    );
+  }
+  // XML cannot hold most control characters, a lone surrogate, or U+FFFE and U+FFFF anywhere, not even in
+  // CDATA: dropping them keeps the file valid. The u flag reads a real surrogate pair as one code point, so
+  // an emoji survives.
+  // eslint-disable-next-line no-control-regex
+  result = result.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uD800-\uDFFF\uFFFE\uFFFF]/gu, '');
 
   // Only auto-escape apostrophes/quotes if explicitly enabled by user in Export Options
   if (autoEscapeApostrophes) {
