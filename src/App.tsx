@@ -6,7 +6,8 @@ import { applyAppTheme, getInitialAppTheme, AppTheme } from './utils/ui/theme';
 import { applyAppDirection } from './utils/editor/direction';
 import { StringList } from './components/StringList';
 import { StorageWarning } from './components/StorageWarning';
-import { downloadXmlFile, generateAndroidXml } from './utils/xml/xmlExporter';
+import { generateAndroidXml } from './utils/xml/xmlExporter';
+import { saveToDevice } from './utils/storage/saveFile';
 import { exportXmlName } from './utils/language/multiLang';
 import { DialogSheetHandles } from './components/DialogSheetHandles';
 import { StringsListDrawer } from './components/StringsListDrawer';
@@ -1053,7 +1054,11 @@ currentItem ? (
 
   // The banner's own save: the same generator and the same file save the export path uses, without its dialog,
   // so a copy can leave the app while saving is broken.
-  const handleSaveCopy = () => downloadXmlFile(generateAndroidXml(project.items, undefined, project), exportXmlName(project));
+  const handleSaveCopy = () => {
+    const xml = generateAndroidXml(project.items, undefined, project);
+    // The same save the Files export uses: Documents on Android, a download in the browser.
+    return saveToDevice(new Blob([xml], { type: 'application/xml;charset=utf-8;' }), exportXmlName(project)).then(() => undefined);
+  };
 
   return (
     <div
