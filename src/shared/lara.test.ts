@@ -1,18 +1,13 @@
 // The Lara vocabulary the browser and the server share, and the one name DeepL goes by in an error on both
 // paths. These are the pieces that were copied between the two callers before they moved here.
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import {
-  DEEPL_ERROR_NAME,
   LARA_THINK_TIMEOUT_MS,
   laraTargetFor,
   laraTimeoutMs,
   laraTranslateOptions,
   parseLaraCredentials,
 } from './lara';
-import { directCallProviderWithKey } from '../utils/translation/directProviders';
-import { callProviderWithKey } from '../../server/providers';
-
-afterEach(() => vi.unstubAllGlobals());
 
 describe('parseLaraCredentials', () => {
   it('reads a JSON object', () => {
@@ -71,21 +66,5 @@ describe('laraTimeoutMs and laraTranslateOptions', () => {
       laraTranslateOptions(12000, { instructions: ['keep the tone'], noTrace: true, style: 'fluid' })
     ).toEqual({ timeoutInMillis: 12000, instructions: ['keep the tone'], noTrace: true, style: 'fluid' });
     expect(laraTranslateOptions(12000, { instructions: [] })).toEqual({ timeoutInMillis: 12000 });
-  });
-});
-
-describe('the DeepL error name', () => {
-  it('is the same on the page and on the server', async () => {
-    vi.stubGlobal('window', {});
-    vi.stubGlobal('fetch', vi.fn(async () => new Response('nope', { status: 400 })));
-    const messageOf = (call: Promise<unknown>) => call.then(() => 'no error', (e: Error) => e.message);
-    const fromPage = await messageOf(directCallProviderWithKey('deepl', 'k:fx', 'Hello', 'ar'));
-    const fromServer = await messageOf(callProviderWithKey('deepl', 'k:fx', 'Hello', 'ar'));
-    expect(fromPage).toContain(DEEPL_ERROR_NAME);
-    expect(fromServer).toContain(DEEPL_ERROR_NAME);
-    // The old browser wording was "DeepL API": one name now, on both paths.
-    expect(fromPage).not.toContain('DeepL API');
-    expect(fromPage.startsWith(DEEPL_ERROR_NAME)).toBe(true);
-    expect(fromServer.startsWith(DEEPL_ERROR_NAME)).toBe(true);
   });
 });

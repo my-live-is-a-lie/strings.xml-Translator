@@ -46,6 +46,11 @@ export const DIRECT_PROVIDER_TYPES = [
 
 export type DirectProviderType = (typeof DIRECT_PROVIDER_TYPES)[number];
 
+// `satisfies` above only says every name in this list is a known one. This says the other direction: nothing
+// the two callers share may be missing from the page's list. Both lines are compile-time only.
+type SharedTypeMissingFromDirect = Exclude<SharedProviderType, DirectProviderType>;
+const _noSharedTypeIsMissing: SharedTypeMissingFromDirect extends never ? true : never = true;
+
 export interface DirectProviderResult {
   translatedText: string;
   detectedType: string;
