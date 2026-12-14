@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 // The banner is the only thing standing between a failed write and a user who closes the tab believing their
-// work is saved. These tests pin when it is on screen and that it is a single message, not one per edit.
+// work is saved. These tests pin when it is on screen, what it says in each language, and what its
+// save-a-copy button does.
 import { act } from 'react';
 import { createRoot, Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -81,6 +82,27 @@ describe('StorageWarning', () => {
     expect(alerts()[0].querySelector('[data-i18n="storage_not_saved"]')?.textContent?.trim()).toBe(
       "Your work isn't being saved. Keep the app open until you save a copy somewhere else."
     );
+  });
+
+  it('says the copy was saved, and says so when it could not be', async () => {
+    const onSaveCopy = vi.fn().mockResolvedValue(undefined);
+    act(() => root.render(<StorageWarning onSaveCopy={onSaveCopy} />));
+    announce('failed');
+
+    await act(async () => {
+      container.querySelector<HTMLButtonElement>('#storage-warning-save-copy')?.click();
+      await Promise.resolve();
+    });
+    expect(onSaveCopy).toHaveBeenCalledTimes(1);
+    expect(container.textContent).toContain('Copy saved');
+
+    const failing = vi.fn().mockRejectedValue(new Error('blocked'));
+    act(() => root.render(<StorageWarning onSaveCopy={failing} />));
+    await act(async () => {
+      container.querySelector<HTMLButtonElement>('#storage-warning-save-copy')?.click();
+      await Promise.resolve();
+    });
+    expect(container.textContent).toContain('The copy could not be saved');
   });
 
   it('offers a save-a-copy button only while saving fails, and it is a real button', () => {

@@ -1,9 +1,7 @@
 import { debugIgnored } from '../debug';
 import { StoredXmlFile, ResourceItem } from '../../types';
 import { getStoredItem, setStoredItem, removeStoredItem, scheduleStoredWrite } from './storage';
-
-const SAVED_FILES_STORAGE_KEY = 'android_strings_saved_xml_files_v1';
-const ACTIVE_FILE_STORAGE_KEY = 'android_strings_active_file_id_v1';
+import { ACTIVE_FILE_STORAGE_KEY, FILE_BODY_PREFIX, SAVED_FILES_STORAGE_KEY } from './storageKeys';
 
 /**
  * Extract app_name string value from resource items if present
@@ -79,7 +77,6 @@ export function hasItemsChanged(current: ResourceItem[], original: ResourceItem[
 // Each saved file is split in two: a small metadata entry in the list, and a "body" entry (project,
 // original items, raw XML) under its own key. Bodies are rewritten only when they change, so editing one
 // file no longer re-serializes every file.
-const FILE_BODY_PREFIX = 'android_strings_file_body_v1:';
 type FileBody = Pick<StoredXmlFile, 'project' | 'originalItems' | 'originalRawXml'>;
 const lastSavedBodies = new Map<string, FileBody>();
 

@@ -76,7 +76,6 @@ function installIndexedDb(db: IDBDatabase | null): void {
   } as unknown as IDBFactory;
 }
 
-
 /** A database that behaves normally until the test asks it to hold writes, so one can stay in flight. */
 function holdingDb() {
   let holding = false;
@@ -335,6 +334,15 @@ describe('save health', () => {
     window.dispatchEvent(unsaved);
     expect(unsaved.defaultPrevented).toBe(true);
   });
+  it('treats every key that filesStorage writes as work', async () => {
+    const keys = await import('./storageKeys');
+    expect(keys.isWorkKey(keys.PROJECT_STORAGE_KEY)).toBe(true);
+    expect(keys.isWorkKey(keys.SAVED_FILES_STORAGE_KEY)).toBe(true);
+    expect(keys.isWorkKey(`${keys.FILE_BODY_PREFIX}f1`)).toBe(true);
+    expect(keys.isWorkKey(keys.RECENT_PROJECTS_STORAGE_KEY)).toBe(false);
+    expect(keys.isWorkKey(keys.ACTIVE_FILE_STORAGE_KEY)).toBe(false);
+  });
+
   it('does not warn for a key that is not work: a cache, a list, a setting', async () => {
     const storage = await freshStorage(refusingDb());
     const listener = vi.fn();

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 import { parseAndroidXml } from '../xmlParser';
-import { itemsForLanguage, needsTranslation, safeFileBase, exportZipName, suggestedProjectName, valuesDirFor, xmlForLanguage } from './multiLang';
+import { itemsForLanguage, needsTranslation, safeFileBase, exportXmlName, exportZipName, suggestedProjectName, valuesDirFor, xmlForLanguage } from './multiLang';
 import type { SingleStringItem, TranslationProject } from '../../types';
 
 const raw = '<resources>\n    <string name="a">Hello</string>\n    <string name="b">Bye</string>\n</resources>';
@@ -34,6 +34,8 @@ describe('export zip naming', () => {
   it('names the zip after the project and the Android values folder of the target language', () => {
     expect(exportZipName({ ...project, name: 'ICU.MessageFormat', targetLang: 'ar' })).toBe('ICU.MessageFormat-values-ar.zip');
     expect(exportZipName({ ...project, name: 'My App', targetLang: 'pt-rBR' })).toBe('My_App-values-pt-rBR.zip');
+    expect(exportXmlName({ ...project, name: 'My App', targetLang: 'pt-rBR' })).toBe('My_App-values-pt-rBR.xml');
+    expect(exportXmlName({ ...project, name: '', sourceFileName: 'strings.xml', targetLang: 'ar' })).toBe('strings-values-ar.xml');
   });
   it('falls back to the source file name and strips its .xml extension', () => {
     expect(exportZipName({ ...project, name: '', sourceFileName: 'strings.xml' })).toBe('strings-values-ar.zip');

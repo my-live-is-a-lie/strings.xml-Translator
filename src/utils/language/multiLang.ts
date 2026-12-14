@@ -73,6 +73,12 @@ export function exportZipName(project: TranslationProject): string {
   return `${safeFileBase(raw)}-${valuesDirFor(project.targetLang)}.zip`;
 }
 
+/** File name for the single-language XML export: <project>-values-<lang>.xml, the same base the zip uses. */
+export function exportXmlName(project: TranslationProject): string {
+  const raw = project.name?.trim() || project.sourceFileName || 'strings';
+  return `${safeFileBase(raw)}-${valuesDirFor(project.targetLang)}.xml`;
+}
+
 /** Packs files into a ZIP blob. jszip is loaded on demand so it is not part of the main bundle. */
 export async function makeZipBlob(files: Array<{ path: string; content: string }>): Promise<Blob> {
   const { default: JSZip } = await import('jszip');

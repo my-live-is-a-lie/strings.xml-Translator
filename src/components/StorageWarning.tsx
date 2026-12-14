@@ -1,11 +1,11 @@
-import React, { useSyncExternalStore } from 'react';
+import React, { useState, useSyncExternalStore } from 'react';
 import { AlertTriangle } from 'lucide-react';
 import { getSaveHealth, subscribeSaveHealth } from '../utils/storage/storage';
 import { useT } from '../i18n/i18n';
 
 interface Props {
   /** Saves a copy of the work somewhere the app cannot lose it. The banner only offers it while saving fails. */
-  onSaveCopy?: () => void;
+  onSaveCopy?: () => Promise<void>;
 }
 
 /**
@@ -18,7 +18,20 @@ interface Props {
 export const StorageWarning: React.FC<Props> = ({ onSaveCopy }) => {
   const health = useSyncExternalStore(subscribeSaveHealth, getSaveHealth);
   const { t } = useT();
+  const [copyState, setCopyState] = useState<'idle' | 'saving' | 'saved' | 'failed'>('idle');
   if (health !== 'failed') return null;
+
+  const saveCopy = async () => {
+    if (!onSaveCopy || copyState === 'saving') return;
+    setCopyState('saving');
+    try {
+      await onSaveCopy();
+      setCopyState('saved');
+    } catch {
+      setCopyState('failed');
+    }
+  };
+
   return (
     <div
       role="alert"
@@ -28,12 +41,18 @@ export const StorageWarning: React.FC<Props> = ({ onSaveCopy }) => {
       <span data-i18n="storage_not_saved" className="min-w-0 flex-1">
         {t('storage_not_saved')}
       </span>
+      {(copyState === 'saved' || copyState === 'failed') && (
+        <span role="status" data-i18n={copyState === 'saved' ? 'copy_saved' : 'copy_save_failed'} className="shrink-0 text-[11px]">
+          {t(copyState === 'saved' ? 'copy_saved' : 'copy_save_failed')}
+        </span>
+      )}
       {onSaveCopy && (
         <button
           type="button"
           id="storage-warning-save-copy"
-          onClick={onSaveCopy}
-          className="shrink-0 cursor-pointer rounded-lg border border-amber-400/80 bg-amber-100 px-2.5 py-1 text-[11px] font-medium text-amber-900 transition hover:bg-amber-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 dark:border-amber-500/40 dark:bg-amber-900/40 dark:text-amber-100 dark:hover:bg-amber-900/70"
+          onClick={() => void saveCopy()}
+          disabled={copyState === 'saving'}
+          className="shrink-0 cursor-pointer rounded-lg border border-amber-400/80 bg-amber-100 px-2.5 py-1 text-[11px] font-medium text-amber-900 transition hover:bg-amber-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 disabled:cursor-default disabled:opacity-60 dark:border-amber-500/40 dark:bg-amber-900/40 dark:text-amber-100 dark:hover:bg-amber-900/70"
         >
           {t('save_a_copy')}
         </button>

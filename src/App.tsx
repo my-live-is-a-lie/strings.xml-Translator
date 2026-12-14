@@ -7,6 +7,7 @@ import { applyAppDirection } from './utils/editor/direction';
 import { StringList } from './components/StringList';
 import { StorageWarning } from './components/StorageWarning';
 import { downloadXmlFile, generateAndroidXml } from './utils/xml/xmlExporter';
+import { exportXmlName } from './utils/language/multiLang';
 import { DialogSheetHandles } from './components/DialogSheetHandles';
 import { StringsListDrawer } from './components/StringsListDrawer';
 import { TranslationEditor } from './components/TranslationEditor';
@@ -1052,9 +1053,7 @@ currentItem ? (
 
   // The banner's own save: the same generator and the same file save the export path uses, without its dialog,
   // so a copy can leave the app while saving is broken.
-  const handleSaveCopy = () => {
-    void downloadXmlFile(generateAndroidXml(project.items, undefined, project), 'strings.xml');
-  };
+  const handleSaveCopy = () => downloadXmlFile(generateAndroidXml(project.items, undefined, project), exportXmlName(project));
 
   return (
     <div
