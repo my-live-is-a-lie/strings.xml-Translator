@@ -26,6 +26,10 @@ describe('isBlockedAddress', () => {
     '0:0:0:0:0:0:0:0',
     '2002:7f00:1::', // 6to4 around 127.0.0.1
     '64:ff9b::7f00:1', // NAT64 around 127.0.0.1
+    'fec0::1', // site-local, deprecated
+    'fec0:0:0:1::1',
+    '64:ff9b:1::7f00:1', // local-use NAT64
+    '64:ff9b:1::808:808',
   ])('blocks %s', (ip) => expect(isBlockedAddress(ip)).toBe(true));
   it.each(['8.8.8.8', '1.1.1.1', '172.32.0.1', '2606:4700:4700::1111'])('allows %s', (ip) =>
     expect(isBlockedAddress(ip)).toBe(false)

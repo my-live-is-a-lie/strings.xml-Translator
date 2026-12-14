@@ -92,10 +92,14 @@ export function isBlockedAddress(address: string): boolean {
   const compatible = v6.slice(0, 12).every((byte) => byte === 0); // ::a.b.c.d, and :: / ::1
   if (mapped || compatible) return isBlockedAddress(v6.slice(12).join('.'));
   if (v6[0] === 0x20 && v6[1] === 0x02) return isBlockedAddress(v6.slice(2, 6).join('.')); // 2002::/16 6to4 carries an IPv4 address
+  if (v6[0] === 0x00 && v6[1] === 0x64 && v6[2] === 0xff && v6[3] === 0x9b && v6[4] === 0x00 && v6[5] === 0x01) {
+    return true; // 64:ff9b:1::/48 local-use NAT64
+  }
   if (v6[0] === 0x00 && v6[1] === 0x64 && v6[2] === 0xff && v6[3] === 0x9b && v6.slice(4, 12).every((byte) => byte === 0)) {
     return isBlockedAddress(v6.slice(12).join('.')); // 64:ff9b::/96 NAT64 carries an IPv4 address
   }
   if (v6[0] === 0xfc || v6[0] === 0xfd) return true; // fc00::/7 unique local
+  if (v6[0] === 0xfe && (v6[1] & 0xc0) === 0xc0) return true; // fec0::/10 site-local (deprecated)
   if (v6[0] === 0xfe && (v6[1] & 0xc0) === 0x80) return true; // fe80::/10 link-local
   return v6[0] === 0xff; // ff00::/8 multicast
 }
