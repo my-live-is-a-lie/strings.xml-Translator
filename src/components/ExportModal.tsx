@@ -1,8 +1,7 @@
 /* eslint-disable react-hooks/immutability -- the preview's expand/collapse timers and pending flags are
    refs written only from event handlers and their own timer callbacks, never during render */
-import { sourceLangLabel } from '../shared/sourceLang';
 import React, { useState, useMemo, useRef, useEffect, useLayoutEffect } from 'react';
-import { X, Copy, Check, Sliders, Filter, TriangleAlert, ChevronDown, ChevronUp, Maximize2, Minimize2, Search } from 'lucide-react';
+import { X, Copy, Check, Maximize2, Minimize2, Search } from 'lucide-react';
 import { useDialog } from '../utils/editor/useDialog';
 import { FilterStatus, SourceFilter, TranslationProject } from '../types';
 import { copyTextToClipboard } from '../utils/storage/storage';
@@ -22,8 +21,10 @@ import { useT, getActiveLanguage, isRtlLanguageCode } from '../i18n/i18n';
 import { tokenizeXmlLines } from './HighlightedXml';
 import { findSearchHits, indexNameLines, resolveIssueLine, stripSubKeyPrefix, type SearchHit } from '../utils/xml/previewLines';
 import { PREVIEW_OVERSCAN, buildRowOffsets, enteringShift, rowTop, rowsInWindow } from '../utils/xml/previewWindow';
-import { OVERLAY_MS, OVERLAY_EASE, PreviewCodeRow, CollapsedPreviewRow } from './export/preview';
+import { OVERLAY_MS, CollapsedPreviewRow } from './export/preview';
 import { ExportWarning, ExportFooter } from './export/ExportWarningAndFooter';
+import { ExportSettings } from './export/ExportSettings';
+import { PreviewOverlay } from './export/PreviewOverlay';
 import type { PreviewIssue } from './export/overlayGeometry';
 import {
   CONTROL_GAP,
@@ -35,9 +36,6 @@ import {
   EXPANDED_PAD,
   OVERLAY_MIN_HEIGHT,
   GUTTER_INSET,
-  STRIP_MS,
-  STRIP_IN_DELAY,
-  STRIP_H,
   DRAG_DEAD_ZONE,
   COLLAPSE_DISTANCE,
   COLLAPSE_FLICK,
@@ -1233,205 +1231,28 @@ export const ExportModal: React.FC<ExportModalProps> = ({
         <div id="export-preview-body" ref={bodyRef} className="relative flex-1 min-h-0 flex flex-col">
         <div className="export-content-cut-l flex-1 min-h-0 flex flex-col">
         <div ref={listRef} inert={overlayOpen} className="export-content-cut-r px-6 pt-2 space-y-4 flex-1 overflow-y-auto">
-          {/* Export Settings */}
-          <div className="bg-slate-50/60 dark:bg-slate-800/40 p-4 rounded-2xl border border-slate-200/70 dark:border-slate-800/80 space-y-3">
-            <span className="text-xs font-semibold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
-              <Sliders className="w-3.5 h-3.5 text-slate-500" />
-              <span data-i18n>{t('export_options')}</span>
-            </span>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-              <div>
-                <label
-                  className={`flex items-center gap-2 text-slate-700 dark:text-slate-300 ${
-                    fallbackForcedByFilter ? 'cursor-not-allowed' : 'cursor-pointer'
-                  }`}
-                >
-                  <input
-                    id="export-fallback-toggle"
-                    type="checkbox"
-                    checked={effectiveFallbackToSource}
-                    aria-disabled={fallbackForcedByFilter || undefined}
-                    aria-describedby={fallbackForcedByFilter ? 'export-fallback-forced' : undefined}
-                    onChange={(e) => {
-                      if (fallbackForcedByFilter) {
-                        // The filter decides here: put the box back the way the export runs.
-                        e.target.checked = true;
-                        return;
-                      }
-                      setOptions({ ...options, fallbackToSource: e.target.checked });
-                    }}
-                    onKeyDown={(e) => {
-                      if (fallbackForcedByFilter && (e.key === ' ' || e.key === 'Enter')) e.preventDefault();
-                    }}
-                    className={`rounded border-slate-300 text-[#0B57D0] focus:ring-[#0B57D0] ${
-                      fallbackForcedByFilter ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'
-                    }`}
-                  />
-                  <span data-i18n>
-                    {t('fallback_to_english_for_untranslated', sourceLangLabel(project.sourceLang, isAr))}
-                  </span>
-                </label>
-                {fallbackForcedByFilter ? (
-                  <p id="export-fallback-forced" className="mt-1 ps-6 text-xs leading-snug text-slate-500 dark:text-slate-400">
-                    {t('fallback_forced_by_untranslated_filter')}
-                  </p>
-                ) : (
-                  !effectiveFallbackToSource &&
-                  hasStringArray && (
-                    <p id="export-array-keeps-items" className="mt-1 ps-6 text-xs leading-snug text-slate-500 dark:text-slate-400">
-                      {t('array_keeps_items_without_fallback')}
-                    </p>
-                  )
-                )}
-              </div>
-
-              <label className="flex items-center gap-2 text-slate-700 dark:text-slate-300 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={options.autoEscapeApostrophes}
-                  onChange={(e) => setOptions({ ...options, autoEscapeApostrophes: e.target.checked })}
-                  className="rounded border-slate-300 text-[#0B57D0] focus:ring-[#0B57D0] cursor-pointer"
-                />
-                <span data-i18n>
-                  {t('auto_escape_apostrophes_for_aapt2')}
-                </span>
-              </label>
-
-              <label className="flex items-center gap-2 text-slate-700 dark:text-slate-300 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={options.includeComments}
-                  onChange={(e) => setOptions({ ...options, includeComments: e.target.checked })}
-                  className="rounded border-slate-300 text-[#0B57D0] focus:ring-[#0B57D0] cursor-pointer"
-                />
-                <span data-i18n>{t('include_comments')}</span>
-              </label>
-            </div>
-
-            {/* Active Filter Export Option */}
-            <div className="pt-2.5 border-t border-slate-200/70 dark:border-slate-700/70 space-y-2.5">
-              <div className="flex items-center justify-between gap-2 flex-wrap">
-                <label className="flex items-center gap-2 text-xs font-medium text-slate-800 dark:text-slate-200 cursor-pointer">
-                  <input
-                    id="export-only-matching-filter-checkbox"
-                    type="checkbox"
-                    checked={Boolean(options.onlyMatchingFilter)}
-                    onChange={(e) =>
-                      setOptions({ ...options, onlyMatchingFilter: e.target.checked })
-                    }
-                    className="rounded border-slate-300 text-[#0B57D0] focus:ring-[#0B57D0] cursor-pointer"
-                  />
-                  <span data-i18n>
-                    {t('export_only_strings_matching_active')}
-                  </span>
-                </label>
-
-                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-[#D3E3FD]/80 text-[#041E49] dark:bg-[#0842A0]/70 dark:text-white tabular-nums">
-                  <Filter className="w-3 h-3" />
-                  <span>
-                    {activeFilterLabel}: {filteredItems.length}/{totalCount}
-                  </span>
-                </span>
-              </div>
-
-              {/* Quick Filter Selector Pills synced with Active Filter */}
-              <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-                {(
-                  [
-                    { id: 'all', label: t('all'), count: totalCount },
-                    ...(untranslatedCount > 0
-                      ? [
-                          {
-                            id: 'untranslated',
-                            label: t('untranslated'),
-                            count: untranslatedCount,
-                          },
-                        ]
-                      : []),
-                    ...(translatedCount > 0
-                      ? [
-                          {
-                            id: 'translated',
-                            label: t('translated'),
-                            count: translatedCount,
-                          },
-                        ]
-                      : []),
-                    ...(reviewCount > 0
-                      ? [
-                          {
-                            id: 'needs_review',
-                            label: t('needs_review'),
-                            count: reviewCount,
-                          },
-                        ]
-                      : []),
-                  ] as const
-                ).map((chip) => {
-                  const isSelected =
-                    activeFilterStatus === chip.id && activeSourceFilter === 'all';
-                  return (
-                    <button
-                      key={chip.id}
-                      type="button"
-                      onClick={() => {
-                        setFilterStatus(chip.id as FilterStatus);
-                        setSourceFilter('all');
-                        setOptions((prev) => ({
-                          ...prev,
-                          onlyMatchingFilter: chip.id !== 'all' ? true : prev.onlyMatchingFilter,
-                        }));
-                      }}
-                      className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full font-medium transition cursor-pointer ${
-                        isSelected
-                          ? 'bg-[#0B57D0] text-white dark:bg-[#A8C7FA] dark:text-[#062E6F]'
-                          : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800'
-                      }`}
-                    >
-                      <span>{chip.label}</span>
-                      <span className="tabular-nums">({chip.count})</span>
-                    </button>
-                  );
-                })}
-
-                {(
-                  [
-                    ...(aiCount > 0
-                      ? [{ id: 'ai' as SourceFilter, label: t('ai_translated'), count: aiCount }]
-                      : []),
-                    ...(manualCount > 0
-                      ? [{ id: 'manual' as SourceFilter, label: t('manual_input'), count: manualCount }]
-                      : []),
-                  ]
-                ).map((srcChip) => {
-                  const isSelected = activeSourceFilter === srcChip.id;
-                  return (
-                    <button
-                      key={srcChip.id}
-                      type="button"
-                      onClick={() => {
-                        const nextSource = activeSourceFilter === srcChip.id ? 'all' : srcChip.id;
-                        setSourceFilter(nextSource);
-                        if (nextSource !== 'all') {
-                          setFilterStatus('all');
-                          setOptions((prev) => ({ ...prev, onlyMatchingFilter: true }));
-                        }
-                      }}
-                      className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full font-medium transition cursor-pointer ${
-                        isSelected
-                          ? 'bg-[#1EB996] text-white'
-                          : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800'
-                      }`}
-                    >
-                      <span>{srcChip.label}</span>
-                      <span className="tabular-nums">({srcChip.count})</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          </div>
+          <ExportSettings
+            t={t}
+            isAr={isAr}
+            project={project}
+            options={options}
+            setOptions={setOptions}
+            fallbackForcedByFilter={fallbackForcedByFilter}
+            effectiveFallbackToSource={effectiveFallbackToSource}
+            hasStringArray={hasStringArray}
+            activeFilterLabel={activeFilterLabel}
+            filteredCount={filteredItems.length}
+            totalCount={totalCount}
+            untranslatedCount={untranslatedCount}
+            translatedCount={translatedCount}
+            reviewCount={reviewCount}
+            aiCount={aiCount}
+            manualCount={manualCount}
+            activeFilterStatus={activeFilterStatus}
+            activeSourceFilter={activeSourceFilter}
+            setFilterStatus={setFilterStatus}
+            setSourceFilter={setSourceFilter}
+          />
 
           {/* Live XML Preview */}
           <div className="space-y-1.5">
@@ -1549,299 +1370,55 @@ export const ExportModal: React.FC<ExportModalProps> = ({
           allowBroken={allowBroken}
           setAllowBroken={setAllowBroken}
         />
-        {/* Expanded preview: the same panel laid over the body, between the dialog's header and its
-            footer, with the two jump arrows at the bottom left and the collapse handle at the
-            bottom centre. */}
-        {overlayOpen && (
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 z-20 bg-white dark:bg-[#1E1F20]"
-            style={{
-              opacity: backdropShown ? 1 : 0,
-              transition: reduceMotion ? 'none' : `opacity ${OVERLAY_MS}ms ${OVERLAY_EASE}`,
-            }}
-          />
-        )}
-        {overlayOpen && overlayRect && (
-          <div
-            id="export-preview-overlay"
-            ref={overlayRef}
-            onTransitionEnd={handleOverlayTransitionEnd}
-            className="absolute z-30 flex flex-col bg-white dark:bg-[#1E1F20]"
-            style={{
-              top: overlayRect.top,
-              left: overlayRect.left,
-              width: overlayRect.width,
-              height: overlayRect.height,
-              transition: overlayAnimating
-                ? `top ${OVERLAY_MS}ms ${OVERLAY_EASE}, left ${OVERLAY_MS}ms ${OVERLAY_EASE}, width ${OVERLAY_MS}ms ${OVERLAY_EASE}, height ${OVERLAY_MS}ms ${OVERLAY_EASE}`
-                : 'none',
-            }}
-          >
-            <div
-              className="flex shrink-0 items-center justify-between pb-1.5 text-xs text-slate-600 dark:text-slate-400"
-              style={{
-                marginInline: Math.max(0, overlayRowInset - overlayRect.left),
-                transition: overlayAnimating
-                  ? `margin-inline ${OVERLAY_MS}ms ${OVERLAY_EASE}`
-                  : 'none',
-              }}
-            >
-              {searchOpen ? (
-                <div
-                  className="flex min-w-0 flex-1 items-center gap-2 border-b border-slate-300 pb-0.5 dark:border-slate-600"
-                  style={{ marginInlineEnd: CONTROL_GAP }}
-                >
-                  <div className="flex min-w-0 flex-1 items-center gap-1.5">
-                    {/* The run button sits at the far end of the bar from the X, so the two are never
-                        under the same finger. */}
-                    <button
-                      type="button"
-                      id="export-preview-search-run"
-                      onClick={runSearch}
-                      aria-label={t('run_search')}
-                      title={t('run_search')}
-                      className={`inline-flex h-4 w-4 shrink-0 items-center justify-center text-slate-500 dark:text-slate-400 hover:text-[#0B57D0] dark:hover:text-[#A8C7FA] cursor-pointer ${HIT_AREA}`}
-                    >
-                      <Search className="h-3.5 w-3.5" />
-                    </button>
-                    <input
-                      ref={searchInputRef}
-                      id="export-preview-search-input"
-                      type="text"
-                      inputMode="search"
-                      dir="auto"
-                      autoComplete="off"
-                      spellCheck={false}
-                      placeholder={t('search_in_preview_placeholder')}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter') {
-                          e.preventDefault();
-                          runSearch();
-                        }
-                      }}
-                      className="min-w-0 flex-1 bg-transparent text-xs text-slate-700 outline-none placeholder:text-slate-400 dark:text-slate-200"
-                    />
-                  </div>
-                  {/* The X sits inside the same underline as the field, so the rule runs the whole
-                      width of the search row and stops before the panel's own buttons. */}
-                  <button
-                    type="button"
-                    id="export-preview-search-btn-expanded"
-                    onClick={toggleSearch}
-                    aria-pressed
-                    aria-label={t('clear_search')}
-                    title={t('clear_search')}
-                    className={`inline-flex h-3.5 w-3.5 shrink-0 items-center justify-center text-[#0B57D0] dark:text-[#A8C7FA] cursor-pointer ${HIT_AREA}`}
-                  >
-                    <X className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-              ) : (
-                <span data-i18n className="font-semibold text-slate-700 dark:text-slate-300">
-                  {t('live_preview')}
-                </span>
-              )}
-              <div className="flex items-center" style={{ gap: CONTROL_GAP }}>
-                {!searchOpen && (
-                  <button
-                    type="button"
-                    id="export-preview-search-btn-expanded"
-                    onClick={toggleSearch}
-                    aria-label={t('search_in_preview')}
-                    title={t('search_in_preview')}
-                    className={`inline-flex h-3.5 w-3.5 items-center justify-center text-[#0B57D0] dark:text-[#A8C7FA] cursor-pointer ${HIT_AREA}`}
-                  >
-                    <Search className="h-3.5 w-3.5" />
-                  </button>
-                )}
-                <button
-                  type="button"
-                  id="export-preview-collapse-btn"
-                  onClick={closeOverlay}
-                  aria-label={t('collapse_preview')}
-                  title={t('collapse_preview')}
-                  className={`relative inline-flex h-3.5 w-3.5 items-center justify-center text-[#0B57D0] dark:text-[#A8C7FA] cursor-pointer ${HIT_AREA}`}
-                >
-                  <Maximize2
-                    className={`absolute inset-0 h-3.5 w-3.5${reduceMotion ? '' : ' transition-all duration-200'} ${iconExpanded ? 'rotate-90 scale-50 opacity-0' : 'rotate-0 scale-100 opacity-100'}`}
-                  />
-                  <Minimize2
-                    className={`absolute inset-0 h-3.5 w-3.5${reduceMotion ? '' : ' transition-all duration-200'} ${iconExpanded ? 'rotate-0 scale-100 opacity-100' : '-rotate-90 scale-50 opacity-0'}`}
-                  />
-                </button>
-                <button
-                  type="button"
-                  id="export-preview-copy-btn-expanded"
-                  onClick={handleCopy}
-                  aria-label={copied ? t('copied') : t('copy_raw_xml')}
-                  title={copied ? t('copied') : t('copy_raw_xml')}
-                  className={`inline-flex items-center text-[#0B57D0] dark:text-[#A8C7FA] cursor-pointer ${HIT_AREA}`}
-                >
-                  {copied ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
-                </button>
-              </div>
-            </div>
-
-            <div
-              id="export-preview-expanded"
-              dir="ltr"
-              className="xml-preview flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border"
-            >
-              {/* The scrolling area ends above the control strip, so the jump arrows and the handle
-                  never sit on a line of code or on a line number at any scroll position. */}
-              <div
-                id="export-preview-scroller"
-                ref={overlayPanelRef}
-                tabIndex={0}
-                role="region"
-                aria-label={t('xml_preview')}
-                onScroll={handleExpandedScroll}
-                // The code's left edge has to stay on one x for the whole motion: the layer's own
-                // left edge travels from the squeezed panel's inset out to the body's edge while the
-                // number column grows beside the code, so the padding takes back exactly what those
-                // two add, on the same curve. No scroll anchoring either: while the layer shrinks the
-                // browser would keep the code pinned to the bottom and slide it up under the panel.
-                style={{
-                  paddingLeft: gutterShown ? GUTTER_INSET : codeInset,
-                  overflowAnchor: 'none',
-                  transition: overlayAnimating ? `padding-left ${OVERLAY_MS}ms ${OVERLAY_EASE}` : 'none',
-                }}
-                className={`xml-preview flex-1 min-h-0 overflow-x-auto overflow-y-auto p-4 pb-2 font-mono text-[11px] leading-relaxed select-all${expandedScrolling ? ' is-scrolling' : ''}`}
-              >
-                <div
-                  data-preview-content="1"
-                  className="w-max"
-                  dir="ltr"
-                  style={codeWidth > 0 ? { minWidth: gutterW + codeWidth } : undefined}
-                >
-                  {expandedWindow.top > 0 && (
-                    <div aria-hidden="true" data-preview-spacer="top" style={{ height: expandedWindow.top }} />
-                  )}
-                  {previewRows.slice(expandedWindow.start, expandedWindow.end).map((row) => {
-                    const rowHits = hitsByLine.get(row.index);
-                    return (
-                      <PreviewCodeRow
-                        key={row.index}
-                        row={row}
-                        gutterW={gutterW}
-                        gutterShown={gutterShown}
-                        animating={overlayAnimating}
-                        hits={rowHits}
-                        // Only a row that carries a hit needs to know which one is current: the
-                        // others keep their props, so stepping through hits redraws two rows.
-                        activeHit={rowHits ? activeHit : -1}
-                        current={errorNav && previewIssues[errorPos]?.line === row.index}
-                        lineH={lineH}
-                        indent={row.indent * charW}
-                        noteWidth={Math.max(
-                          MIN_NOTE_WIDTH,
-                          expandedBox.width - (gutterShown ? GUTTER_INSET : codeInset) - gutterW - 16
-                        )}
-                      />
-                    );
-                  })}
-                  {expandedWindow.bottom > 0 && (
-                    <div aria-hidden="true" data-preview-spacer="bottom" style={{ height: expandedWindow.bottom }} />
-                  )}
-                </div>
-              </div>
-
-              <div
-                dir="ltr"
-                className="relative flex shrink-0 items-center justify-between overflow-hidden px-2"
-                style={{
-                  height: stripOpen ? STRIP_H : 0,
-                  opacity: controlsShown ? 1 : 0,
-                  transform: controlsShown ? 'translateY(0)' : 'translateY(8px)',
-                  transition: overlayAnimating
-                    ? `height ${OVERLAY_MS}ms ${OVERLAY_EASE}, opacity ${STRIP_MS}ms ${OVERLAY_EASE} ${controlsShown ? STRIP_IN_DELAY : 0}ms, transform ${STRIP_MS}ms ${OVERLAY_EASE} ${controlsShown ? STRIP_IN_DELAY : 0}ms`
-                    : 'none',
-                }}
-              >
-                <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  id="export-preview-top"
-                  onClick={() => (searchNav ? stepSearch(-1) : errorNav ? stepError(-1) : scrollExpandedTo('start'))}
-                  aria-label={t(searchNav ? 'go_to_previous_result' : errorNav ? 'go_to_previous_error' : 'scroll_preview_to_start')}
-                  title={t(searchNav ? 'go_to_previous_result' : errorNav ? 'go_to_previous_error' : 'scroll_preview_to_start')}
-                  className="inline-flex h-8 w-8 items-center justify-center rounded-full text-slate-500 transition hover:bg-slate-200/60 dark:text-slate-300 dark:hover:bg-white/10 cursor-pointer"
-                >
-                  <ChevronUp className="h-3.5 w-3.5" />
-                </button>
-                <button
-                  type="button"
-                  id="export-preview-bottom"
-                  onClick={() => (searchNav ? stepSearch(1) : errorNav ? stepError(1) : scrollExpandedTo('end'))}
-                  aria-label={t(searchNav ? 'go_to_next_result' : errorNav ? 'go_to_next_error' : 'scroll_preview_to_end')}
-                  title={t(searchNav ? 'go_to_next_result' : errorNav ? 'go_to_next_error' : 'scroll_preview_to_end')}
-                  className="inline-flex h-8 w-8 items-center justify-center rounded-full text-slate-500 transition hover:bg-slate-200/60 dark:text-slate-300 dark:hover:bg-white/10 cursor-pointer"
-                >
-                  <ChevronDown className="h-3.5 w-3.5" />
-                </button>
-                {searchActive ? (
-                  <span
-                    id="export-preview-search-pos"
-                    role="status"
-                    aria-live="polite"
-                    className="ms-1 text-[10px] font-medium tabular-nums text-slate-500 dark:text-slate-200"
-                  >
-                    {searchNav ? searchPos + 1 : 0}/{searchHits.length}
-                  </span>
-                ) : errorNav && previewIssues.length > 0 ? (
-                  <span
-                    id="export-preview-error-pos"
-                    className="ms-1 text-[10px] font-medium tabular-nums text-slate-500 dark:text-slate-200"
-                  >
-                    {errorPos + 1}/{previewIssues.length}
-                  </span>
-                ) : null}
-              </div>
-              <button
-                type="button"
-                id="export-preview-handle"
-                aria-label={t('drag_handle_to_collapse')}
-                title={t('drag_handle_to_collapse')}
-                onPointerDown={onHandleDown}
-                onPointerMove={onHandleMove}
-                onPointerUp={onHandleUp}
-                onPointerCancel={onHandleUp}
-                className="absolute left-1/2 flex h-6 w-16 -translate-x-1/2 touch-none items-center justify-center cursor-grab active:cursor-grabbing"
-              >
-                <span className="h-1 w-[22px] rounded-full bg-slate-400 dark:bg-white" />
-              </button>
-              {previewIssues.length > 0 && !searchActive && (
-                <div className="flex items-center gap-2">
-                  <span
-                    id="export-preview-error-count"
-                    className="text-[10px] font-medium tabular-nums text-slate-500 dark:text-slate-200"
-                  >
-                    {previewIssues.length}
-                  </span>
-                  <button
-                    type="button"
-                    id="export-preview-errors-btn"
-                    aria-pressed={errorNav}
-                    aria-label={t('preview_errors')}
-                    title={t('preview_errors')}
-                    onClick={toggleErrorNav}
-                    className="inline-flex h-6 w-6 items-center justify-center cursor-pointer"
-                  >
-                    <span
-                      className={`inline-flex h-4 w-4 items-center justify-center rounded-[4px] border ${
-                        errorNav ? 'border-red-600/80' : 'border-transparent'
-                      }`}
-                    >
-                      <TriangleAlert className="h-3 w-3 text-red-600" aria-hidden="true" />
-                    </span>
-                  </button>
-                </div>
-              )}
-              </div>
-            </div>
-          </div>
-        )}
+        <PreviewOverlay
+          t={t}
+          overlayOpen={overlayOpen}
+          overlayRect={overlayRect}
+          overlayRef={overlayRef}
+          overlayPanelRef={overlayPanelRef}
+          searchInputRef={searchInputRef}
+          overlayAnimating={overlayAnimating}
+          overlayRowInset={overlayRowInset}
+          backdropShown={backdropShown}
+          controlsShown={controlsShown}
+          stripOpen={stripOpen}
+          iconExpanded={iconExpanded}
+          gutterShown={gutterShown}
+          gutterW={gutterW}
+          charW={charW}
+          codeInset={codeInset}
+          codeWidth={codeWidth}
+          lineH={lineH}
+          reduceMotion={reduceMotion}
+          rows={previewRows}
+          previewIssues={previewIssues}
+          hitsByLine={hitsByLine}
+          searchHits={searchHits}
+          activeHit={activeHit}
+          searchActive={searchActive}
+          searchNav={searchNav}
+          searchOpen={searchOpen}
+          searchPos={searchPos}
+          errorNav={errorNav}
+          errorPos={errorPos}
+          expandedWindow={expandedWindow}
+          expandedScrolling={expandedScrolling}
+          expandedBox={expandedBox}
+          copied={copied}
+          closeOverlay={closeOverlay}
+          handleCopy={handleCopy}
+          handleExpandedScroll={handleExpandedScroll}
+          handleOverlayTransitionEnd={handleOverlayTransitionEnd}
+          onHandleDown={onHandleDown}
+          onHandleMove={onHandleMove}
+          onHandleUp={onHandleUp}
+          runSearch={runSearch}
+          stepError={stepError}
+          stepSearch={stepSearch}
+          toggleErrorNav={toggleErrorNav}
+          toggleSearch={toggleSearch}
+          scrollExpandedTo={scrollExpandedTo}
+        />
         </div>
         <ExportFooter
           t={t}
