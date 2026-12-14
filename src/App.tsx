@@ -6,6 +6,7 @@ import { applyAppTheme, getInitialAppTheme, AppTheme } from './utils/ui/theme';
 import { applyAppDirection } from './utils/editor/direction';
 import { StringList } from './components/StringList';
 import { StorageWarning } from './components/StorageWarning';
+import { downloadXmlFile, generateAndroidXml } from './utils/xml/xmlExporter';
 import { DialogSheetHandles } from './components/DialogSheetHandles';
 import { StringsListDrawer } from './components/StringsListDrawer';
 import { TranslationEditor } from './components/TranslationEditor';
@@ -1049,6 +1050,12 @@ currentItem ? (
   const isRtlUi = appLang === 'ar';
   const infoOnLeft = isRtlUi ? split.swapped : !split.swapped;
 
+  // The banner's own save: the same generator and the same file save the export path uses, without its dialog,
+  // so a copy can leave the app while saving is broken.
+  const handleSaveCopy = () => {
+    void downloadXmlFile(generateAndroidXml(project.items, undefined, project), 'strings.xml');
+  };
+
   return (
     <div
       className={`${landscape && typing ? 'kb-open ' : ''}flex flex-col h-screen w-screen overflow-hidden bg-app text-app font-sans antialiased`}
@@ -1063,7 +1070,7 @@ currentItem ? (
       {/* One sheet handle for whichever dialog is open; it portals itself into the top-most dialog */}
       <DialogSheetHandles />
 
-      <StorageWarning />
+      <StorageWarning onSaveCopy={handleSaveCopy} />
 
       {!splitActive && (activeView === 'editor' ? slideAway(headerNode) : headerNode)}
 

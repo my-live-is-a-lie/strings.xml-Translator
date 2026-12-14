@@ -3,6 +3,11 @@ import { AlertTriangle } from 'lucide-react';
 import { getSaveHealth, subscribeSaveHealth } from '../utils/storage/storage';
 import { useT } from '../i18n/i18n';
 
+interface Props {
+  /** Saves a copy of the work somewhere the app cannot lose it. The banner only offers it while saving fails. */
+  onSaveCopy?: () => void;
+}
+
 /**
  * Says in plain words that the work on screen is not reaching storage.
  *
@@ -10,19 +15,29 @@ import { useT } from '../i18n/i18n';
  * soon as a write goes through. The state it reads is the set of keys that are still failing, so one small write
  * that succeeds cannot blink the warning off while the project itself is still unsaved.
  */
-export const StorageWarning: React.FC = () => {
+export const StorageWarning: React.FC<Props> = ({ onSaveCopy }) => {
   const health = useSyncExternalStore(subscribeSaveHealth, getSaveHealth);
   const { t } = useT();
   if (health !== 'failed') return null;
   return (
     <div
       role="alert"
-      className="shrink-0 flex items-start gap-2 border-b border-amber-300/70 bg-amber-50 px-3 py-2 text-[12px] leading-snug text-amber-900 dark:border-amber-500/30 dark:bg-amber-950/50 dark:text-amber-200"
+      className="shrink-0 flex items-center gap-2 border-b border-amber-300/70 bg-amber-50 px-3 py-2 text-[12px] leading-snug text-amber-900 dark:border-amber-500/30 dark:bg-amber-950/50 dark:text-amber-200"
     >
-      <AlertTriangle className="w-4 h-4 shrink-0 mt-px" aria-hidden="true" />
+      <AlertTriangle className="w-4 h-4 shrink-0" aria-hidden="true" />
       <span data-i18n="storage_not_saved" className="min-w-0 flex-1">
         {t('storage_not_saved')}
       </span>
+      {onSaveCopy && (
+        <button
+          type="button"
+          id="storage-warning-save-copy"
+          onClick={onSaveCopy}
+          className="shrink-0 cursor-pointer rounded-lg border border-amber-400/80 bg-amber-100 px-2.5 py-1 text-[11px] font-medium text-amber-900 transition hover:bg-amber-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 dark:border-amber-500/40 dark:bg-amber-900/40 dark:text-amber-100 dark:hover:bg-amber-900/70"
+        >
+          {t('save_a_copy')}
+        </button>
+      )}
     </div>
   );
 };

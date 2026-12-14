@@ -83,6 +83,27 @@ describe('StorageWarning', () => {
     );
   });
 
+  it('offers a save-a-copy button only while saving fails, and it is a real button', () => {
+    const onSaveCopy = vi.fn();
+    act(() => root.render(<StorageWarning onSaveCopy={onSaveCopy} />));
+    expect(container.querySelector('#storage-warning-save-copy')).toBeNull();
+
+    announce('failed');
+    const button = container.querySelector<HTMLButtonElement>('#storage-warning-save-copy');
+    expect(button).not.toBeNull();
+    expect(button?.tagName).toBe('BUTTON');
+    expect(button?.getAttribute('type')).toBe('button');
+    expect(button?.textContent?.trim()).toBe('Save a copy');
+    // A real button takes focus and is activated by Enter and Space without extra handlers.
+    button?.focus();
+    expect(document.activeElement).toBe(button);
+    button?.click();
+    expect(onSaveCopy).toHaveBeenCalledTimes(1);
+
+    announce('ok');
+    expect(container.querySelector('#storage-warning-save-copy')).toBeNull();
+  });
+
   it('goes away by itself when a write goes through', () => {
     render();
     announce('failed');

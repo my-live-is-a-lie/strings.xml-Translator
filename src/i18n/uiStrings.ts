@@ -209,6 +209,7 @@ export const UI_STRINGS: Record<string, { en: string; ar: string }> = {
   "save_to_project": { en: "Save to project", ar: "حفظ في المشروع" },
   "download_zip": { en: "Download ZIP", ar: "تنزيل ZIP" },
   "storage_not_saved": { en: "Your work isn't being saved. Keep the app open until you save a copy somewhere else.", ar: "عملك لا يُحفظ. أبقِ التطبيق مفتوحاً حتى تحفظ نسخة في مكان آخر." },
+  "save_a_copy": { en: "Save a copy", ar: "احفظ نسخة" },
   "install_android_strings_translator_on": { en: "Install Android Strings Translator on your device", ar: "تثبيت تطبيق مترجم نصوص أندرويد على جهازك" },
   "install_app": { en: "Install App", ar: "تثبيت التطبيق" },
   "install": { en: "Install", ar: "تثبيت" },
