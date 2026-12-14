@@ -9,12 +9,14 @@ import {
   FilterStatus,
   SourceFilter,
 } from '../../types';
+import { isLockedItem } from '../items/translatable';
 
 export interface ExportOptions {
   fallbackToSource: boolean; // If untranslated, use source string instead of skipping
   autoEscapeApostrophes: boolean; // Convert ' to \' and " to \" if explicitly requested
   includeComments: boolean; // Retain XML comments in exported file
   onlyMatchingFilter?: boolean; // Export only strings matching the current active filter
+  keepLockedItems?: boolean; // A copy of the work rather than a language file: items the source locks stay in it
 }
 
 export const defaultExportOptions: ExportOptions = {
@@ -74,6 +76,10 @@ export function filterProjectItems(
 ): ResourceItem[] {
   return items.filter((item) => {
     if (filterStatus !== 'all' && item.status !== filterStatus) {
+      return false;
+    }
+    // A locked item is never waiting for translation, so the "untranslated" view must not offer it.
+    if (filterStatus === 'untranslated' && isLockedItem(item)) {
       return false;
     }
 
@@ -405,7 +411,10 @@ export function generateAndroidXml(
   project?: Pick<
     TranslationProject,
     'rawSourceXml' | 'resourcesAttributes' | 'indentStyle' | 'itemIndentStyle' | 'items'
-  >
+  > &
+    // The exporter needs both languages to know whether it is writing a language file. Callers that do not
+    // pass them are treated as writing one, which is the safe side.
+    Partial<Pick<TranslationProject, 'sourceLang' | 'targetLang'>>
 ): string {
   // Build lookup map of items by type + name
   const itemMap = new Map<string, ResourceItem>();
@@ -445,6 +454,17 @@ export function generateAndroidXml(
       (project?.items && items.length !== project.items.length)
   );
 
+  // An item the source marks translatable="false" is never translated and must not appear in a language
+  // file. Only when the target really is another language: exporting the source language keeps the file
+  // as it is. An unknown source language counts as different, which is the safe side for a translation file.
+  const targetIsOtherLanguage =
+    !project?.sourceLang ||
+    !project?.targetLang ||
+    project.sourceLang.toLowerCase() !== project.targetLang.toLowerCase();
+  // A copy of the work (the banner's save-a-copy) is not a language file, so its locked items stay in it.
+  const dropLocked = (item: ResourceItem): boolean =>
+    !options.keepLockedItems && targetIsOtherLanguage && isLockedItem(item);
+
   // If rawSourceXml is available, comments are included, and we are exporting all items, perform 1-to-1 in-place replacement on rawSourceXml
   // In-place replacement needs every resource tag to start its own line; compact one-line files are rebuilt instead
   const rawTagLines = project?.rawSourceXml
@@ -455,12 +475,28 @@ export function generateAndroidXml(
   if (project?.rawSourceXml && options.includeComments && !isPartialSubset && rawIsLineBased) {
     let output = project.rawSourceXml;
 
+    // A comment that belongs to a locked item goes with it. The tag replacers below can only drop the tag
+    // line itself, which would leave the comment above it describing nothing. The comment body is matched
+    // without ever crossing a `-->`, so a comment that shares its line with something else cannot drag the
+    // lines below it into the match: that would delete strings that are translatable.
+    if (!options.keepLockedItems && targetIsOtherLanguage) {
+      output = output.replace(
+        /((?:^[ \t]*<!--(?:(?!-->)[\s\S])*-->[ \t]*\r?\n)+)(^[ \t]*<(?:string|plurals|string-array)\s[^>]*?\bname\s*=\s*["']([^"']+)["'])/gm,
+        (fullMatch, comments, tag, name) => {
+          const item =
+            itemMap.get(`string:${name}`) ?? itemMap.get(`plural:${name}`) ?? itemMap.get(`array:${name}`);
+          return item && dropLocked(item) ? tag : fullMatch;
+        }
+      );
+    }
+
     // 0. Self-closing <string name="..." /> (an empty string): a translation expands it into a normal tag
     output = output.replace(
       /(^[ \t]*<string\s+[^>]*?\bname\s*=\s*["']([^"']+)["'][^>]*?)\s*\/>([ \t]*\r?\n?)/gm,
       (fullMatch, openTagStart, name, tail) => {
         const item = itemMap.get(`string:${name}`) as SingleStringItem | undefined;
         if (!item) return fullMatch;
+        if (dropLocked(item)) return ''; // locked: never in a language file
         if (!item.target || !item.target.trim()) {
           return options.fallbackToSource ? fullMatch : ''; // untranslated: stays as it is (or is left out)
         }
@@ -474,6 +510,7 @@ export function generateAndroidXml(
       (fullMatch, openTag, name, rawOriginalInner, closeTag) => {
         const item = itemMap.get(`string:${name}`) as SingleStringItem | undefined;
         if (!item) return fullMatch;
+        if (dropLocked(item)) return '';
 
         const hasTranslation = Boolean(item.target && item.target.trim().length > 0);
         if (!hasTranslation) {
@@ -499,6 +536,7 @@ export function generateAndroidXml(
       (fullMatch, openTag, name, innerBlock, closeTag) => {
         const plural = itemMap.get(`plural:${name}`) as PluralStringItem | undefined;
         if (!plural) return fullMatch;
+        if (dropLocked(plural)) return '';
 
         const anyTranslated = plural.items.some((q) => q.target && q.target.trim().length > 0);
         if (!anyTranslated) {
@@ -536,6 +574,7 @@ export function generateAndroidXml(
       (fullMatch, openTag, name, innerBlock, closeTag) => {
         const arr = itemMap.get(`array:${name}`) as ArrayStringItem | undefined;
         if (!arr) return fullMatch;
+        if (dropLocked(arr)) return '';
 
         // The in-place path only runs for a full export (see the !isPartialSubset guard above), so the
         // fallback here is the one the user set.
@@ -564,6 +603,8 @@ export function generateAndroidXml(
   ];
 
   for (const item of items) {
+    // A locked item never reaches a language file, its comments included.
+    if (dropLocked(item)) continue;
     const translatableAttr = item.translatable === false ? ' translatable="false"' : '';
     const formattedAttr = item.formatted === false ? ' formatted="false"' : '';
 

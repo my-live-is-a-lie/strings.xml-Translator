@@ -2,7 +2,7 @@ import { breakAfterUnderscores } from './keyBreaks';
 import { SourceChangeBadge, SourceChangeDiff, EditorReviewRow } from './SourceChangeDiff';
 import React, { useRef, useState, useEffect, useLayoutEffect, useMemo } from 'react';
 import { createPortal } from 'react-dom';
-import { Copy, Check, Sparkles, RotateCcw, Undo2, Redo2, Clipboard, AlertCircle } from 'lucide-react';
+import { Copy, Check, Sparkles, RotateCcw, Undo2, Redo2, Clipboard, AlertCircle, Lock } from 'lucide-react';
 import { ResourceItem, SingleStringItem, PluralStringItem, ArrayStringItem } from '../types';
 import { EditorActionButtons } from './EditorActionButtons';
 import { UsageLine } from './UsageLine';
@@ -339,6 +339,9 @@ export const TranslationEditor: React.FC<TranslationEditorProps> = ({
   }
 
   const draftItem = currentDraftState.draftItem;
+  // translatable="false" in the source file: the item is shown so nothing looks lost, but it is not edited
+  // and not exported to a language file.
+  const itemLocked = draftItem.translatable === false;
   const draftPast = currentDraftState.past;
   const draftFuture = currentDraftState.future;
   const hiddenEdges = currentDraftState.hiddenEdges;
@@ -648,6 +651,7 @@ export const TranslationEditor: React.FC<TranslationEditorProps> = ({
 
   // Handle single string text change (updates local draft only; saved on Save & Continue / Save & Stay)
   const handleSingleTextChange = (val: string) => {
+    if (draftItem.translatable === false) return; // locked items are read-only
     if (pressedCharLabel) setPressedCharLabel(null);
     if (draftItem.type !== 'string') return;
     const isNowEmpty = !val.trim();
@@ -680,7 +684,7 @@ export const TranslationEditor: React.FC<TranslationEditorProps> = ({
   const stripIcuStructureChars = (value: string): string => value.replace(/[{}]/g, '');
 
   const handleIcuFieldChange = (path: IcuFieldPath, typedValue: string) => {
-    if (!icuModel) return;
+    if (!icuModel || draftItem.translatable === false) return;
     let value = stripIcuStructureChars(typedValue);
     if (path[path.length - 1] === null) {
       // A text field (a run outside a block, at any nesting depth) shows only its real text (the
@@ -799,7 +803,7 @@ export const TranslationEditor: React.FC<TranslationEditorProps> = ({
   // Plural change (updates local draft only)
   const handlePluralQuantityChange = (quantity: string, val: string) => {
     if (pressedCharLabel) setPressedCharLabel(null);
-    if (draftItem.type !== 'plural') return;
+    if (draftItem.type !== 'plural' || draftItem.translatable === false) return;
     const baseItems = normalizedPluralItems;
     const newItems = baseItems.map((pi) => (pi.quantity === quantity ? { ...pi, target: val } : pi));
     const anyFilled = newItems.some((pi) => pi.target.trim().length > 0);
@@ -815,7 +819,7 @@ export const TranslationEditor: React.FC<TranslationEditorProps> = ({
   // Array item change (updates local draft only)
   const handleArrayItemChange = (index: number, val: string) => {
     if (pressedCharLabel) setPressedCharLabel(null);
-    if (draftItem.type !== 'array') return;
+    if (draftItem.type !== 'array' || draftItem.translatable === false) return;
     const newItems = draftItem.items.map((ai) => (ai.index === index ? { ...ai, target: val } : ai));
     const anyFilled = newItems.some((ai) => ai.target.trim().length > 0);
     const updated: ArrayStringItem = {
@@ -2400,6 +2404,17 @@ export const TranslationEditor: React.FC<TranslationEditorProps> = ({
               </div>
             )}
 
+            {itemLocked && (
+              <p
+                id="locked-item-notice"
+                role="status"
+                className="flex items-start gap-1.5 text-[11px] leading-4 text-slate-500 dark:text-slate-400"
+              >
+                <Lock className="w-3 h-3 mt-0.5 shrink-0" aria-hidden="true" />
+                <span>{t('locked_item_not_exported')}</span>
+              </p>
+            )}
+
             {/* Translation Textarea (Single String) with Visual Typing Mistake Indicator */}
             {draftItem.type === 'string' && icuModel && (
               <div className="flex justify-end">
@@ -2436,6 +2451,7 @@ export const TranslationEditor: React.FC<TranslationEditorProps> = ({
                         rows={1}
                         dir={direction}
                         value={value}
+                        readOnly={itemLocked}
                         protectPlaceholders
                         protectHash={inPlural}
                         resetKey={`${draftItem.id}-icu-${key}`}
@@ -2558,6 +2574,7 @@ export const TranslationEditor: React.FC<TranslationEditorProps> = ({
                 id="weblate-translation-input"
                 ref={textareaRef}
                 dir={direction}
+                readOnly={itemLocked}
                 value={draftItem.target}
                 // Raw ICU view (icuModel set) must stay fully editable, so no atomic chips there;
                 // the branch fields protect their own placeholders instead.
@@ -2615,6 +2632,7 @@ export const TranslationEditor: React.FC<TranslationEditorProps> = ({
                       rows={1}
                       dir={direction}
                       value={pi.target}
+                      readOnly={itemLocked}
                       protectPlaceholders
                       protectHash
                       ghostText={predict.ghostFor(`plural:${pi.quantity}`, pi.target)}
@@ -2714,6 +2732,7 @@ export const TranslationEditor: React.FC<TranslationEditorProps> = ({
                     <HighlightedTextarea
                       rows={1}
                       dir={direction}
+                      readOnly={itemLocked}
                       protectPlaceholders
                       value={ai.target}
                       ghostText={predict.ghostFor(`array:${ai.index}`, ai.target)}

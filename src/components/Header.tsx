@@ -7,6 +7,7 @@ import { getArabicLanguageName } from '../utils/language/languages';
 import { getStoredItem, setStoredItem } from '../utils/storage/storage';
 import { applyAppTheme, getInitialAppTheme, AppTheme } from '../utils/ui/theme';
 import { translationPercent } from '../utils/ui/translationPercent';
+import { translatableItems } from '../utils/items/translatable';
 import { ProvidersPanel, getProviderDisplayName } from './ProvidersPanel';
 import { TranslationStatsSection } from './TranslationStatsSection';
 import { QaSection } from './QaSection';
@@ -430,12 +431,14 @@ const HeaderBase: React.FC<HeaderProps> = ({
     }
   };
 
-  // Compute translation statistics
-  const totalItems = project.items.length;
+  // Compute translation statistics. A translatable="false" item can never be translated, so it counts for
+  // neither the finished side nor the total.
+  const countableItems = translatableItems(project.items);
+  const totalItems = countableItems.length;
   let translatedCount = 0;
   let needsReviewCount = 0;
 
-  for (const item of project.items) {
+  for (const item of countableItems) {
     if (item.status === 'translated') {
       translatedCount++;
     } else if (item.status === 'needs_review') {

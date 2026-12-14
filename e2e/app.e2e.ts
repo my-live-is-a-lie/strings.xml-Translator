@@ -18,7 +18,7 @@ test('loads the sample, keeps edits after a reload, and logs no errors', async (
   expect(errors).toEqual([]);
 });
 
-test('a legacy plain-text API key is encrypted, and the decrypted key reaches the batch request', async ({ page }) => {
+test('a legacy plain-text API key is encrypted, and the decrypted key reaches the provider requests', async ({ page }) => {
   const hits: string[] = [];
   await mockProviderApi(page, hits);
   await openAppWithProvider(page, 'SECRET-KEY-123');
@@ -49,7 +49,10 @@ test('a legacy plain-text API key is encrypted, and the decrypted key reaches th
   await page.getByText(/تحديد غير المترجم/).first().click();
   await page.click('#stringlist-bulk-translate-btn');
   await page.click('#bulk-provider-start'); // the provider picker opens first (the saved provider is preselected)
-  await expect.poll(() => hits.some((h) => h.startsWith('batch:'))).toBe(true);
+  // The sample's only untranslated string that may ride in a batch is the translatable="false" app_name, which bulk
+  // translation skips, so the key travels on the per-string requests here. What this test proves is that the
+  // decrypted key is the one every request carries.
+  await expect.poll(() => hits.length).toBeGreaterThan(0);
   expect(hits.every((h) => h.endsWith(':SECRET-KEY-123'))).toBe(true);
 });
 
@@ -179,14 +182,14 @@ test('the editor buttons move through the strings', async ({ page }) => {
   await openAppWithProvider(page);
   await loadSample(page);
   const counter = page.locator('text=/^\\d+ \\/ \\d+$/').first();
-  // The Arabic sample pre-merges 6 translated strings, which sort first, so the editor
-  // opens on the first untranslated string at position 7 of 18.
-  await expect(counter).toHaveText('7 / 18');
+  // The Arabic sample pre-merges 6 translated strings, which sort first, and its first untranslated string is
+  // the translatable="false" app_name, which opens read-only, so the editor opens on position 8 of 18.
+  await expect(counter).toHaveText('8 / 18');
   await page.locator('textarea').first().fill('نص تجريبي');
   await page.getByText('حفظ ومتابعة').click();
-  await expect(counter).toHaveText('8 / 18');
-  await page.locator('#weblate-skip-btn').click();
   await expect(counter).toHaveText('9 / 18');
+  await page.locator('#weblate-skip-btn').click();
+  await expect(counter).toHaveText('10 / 18');
 });
 
 test('server health endpoint answers and metrics stay hidden without a token', async ({ request }) => {
@@ -265,9 +268,9 @@ test('quick filters drive the editor and hide filters that have no strings', asy
   await expect(page.locator('[data-filter="untranslated"]:visible')).toBeEnabled();
 
   const counter = page.locator('text=/^\\d+ \\/ \\d+$/').first();
-  // The editor opens on the first untranslated string, which sorts at position 7
-  // (the 6 pre-merged Arabic translations sort first).
-  await expect(counter).toHaveText('7 / 18');
+  // The editor opens on the first untranslated string, which sorts at position 8: the 6 pre-merged Arabic
+  // translations sort first, and the translatable="false" app_name at position 7 opens read-only and is skipped.
+  await expect(counter).toHaveText('8 / 18');
   await page.locator('[data-filter="translated"]:visible').click();
   const total = Number((await counter.innerText()).split('/')[1]);
   expect(total).toBeLessThan(18);

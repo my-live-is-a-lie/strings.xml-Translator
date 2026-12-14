@@ -23,7 +23,7 @@ describe('multi-language helpers', () => {
     const fr = itemsForLanguage(project, 'fr').map((i) =>
       i.name === 'a' ? ({ ...i, target: 'Bonjour', status: 'translated' } as SingleStringItem) : i
     );
-    const xml = xmlForLanguage(project, fr);
+    const xml = xmlForLanguage(project, fr, 'fr');
     expect(xml).toContain('Bonjour');
     expect(xml).not.toContain('>Bye<');
     expect(valuesDirFor('pt-rBR')).toBe('values-pt-rBR');
@@ -64,7 +64,7 @@ describe('compact one-line source files', () => {
     const p = parseAndroidXml(oneLine);
     const proj = { ...project, items: p.items, rawSourceXml: oneLine };
     const items = p.items.map((i) => ({ ...(i as SingleStringItem), target: 'X-' + (i as SingleStringItem).source, status: 'translated' as const }));
-    const xml = xmlForLanguage(proj, items);
+    const xml = xmlForLanguage(proj, items, 'fr');
     expect(xml).toContain('X-Hello');
     expect(xml).toContain('X-Bye');
   });

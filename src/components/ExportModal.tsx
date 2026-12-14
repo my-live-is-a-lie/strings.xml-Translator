@@ -15,6 +15,7 @@ import {
   defaultExportOptions,
   filterProjectItems,
 } from '../utils/xml/xmlExporter';
+import { translatableItems } from '../utils/items/translatable';
 import { exportZipName, makeZipBlob } from '../utils/language/multiLang';
 import { saveToDevice, shareFile } from '../utils/storage/saveFile';
 import { useT, getActiveLanguage, isRtlLanguageCode } from '../i18n/i18n';
@@ -1469,15 +1470,17 @@ export const ExportModal: React.FC<ExportModalProps> = ({
     });
   };
 
-  // Counts for filter pills and summary
-  const totalCount = project.items.length;
-  const translatedCount = project.items.filter((i) => i.status === 'translated').length;
-  const untranslatedCount = project.items.filter((i) => i.status === 'untranslated').length;
-  const reviewCount = project.items.filter((i) => i.status === 'needs_review').length;
-  const aiCount = project.items.filter(
+  // Counts for filter pills and summary. A translatable="false" item is never work and never exported, so
+  // it counts nowhere here.
+  const countableItems = translatableItems(project.items);
+  const totalCount = countableItems.length;
+  const translatedCount = countableItems.filter((i) => i.status === 'translated').length;
+  const untranslatedCount = countableItems.filter((i) => i.status === 'untranslated').length;
+  const reviewCount = countableItems.filter((i) => i.status === 'needs_review').length;
+  const aiCount = countableItems.filter(
     (i) => i.status !== 'untranslated' && i.translationSource === 'ai'
   ).length;
-  const manualCount = project.items.filter(
+  const manualCount = countableItems.filter(
     (i) => i.status !== 'untranslated' && i.translationSource !== 'ai'
   ).length;
 
