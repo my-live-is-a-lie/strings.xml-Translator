@@ -1,6 +1,6 @@
 import { findCustomLanguage, isRtlLanguageCode, setActiveLanguage } from './i18n/i18n';
 import { upcomingUntranslated } from './utils/translation/suggestPrefetch';
-import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef, lazy } from 'react';
 import { Header } from './components/Header';
 import { applyAppTheme, getInitialAppTheme, AppTheme } from './utils/ui/theme';
 import { applyAppDirection } from './utils/editor/direction';
@@ -11,15 +11,10 @@ import { isLockedItem } from './utils/items/translatable';
 import { saveToDevice } from './utils/storage/saveFile';
 import { exportXmlName } from './utils/language/multiLang';
 import { DialogSheetHandles } from './components/DialogSheetHandles';
+import { Deferred } from './components/Deferred';
 import { StringsListDrawer } from './components/StringsListDrawer';
-import { TranslationEditor } from './components/TranslationEditor';
-import { TableView } from './components/TableView';
-import { ImportModal } from './components/ImportModal';
 import { useGlobalShortcuts } from './hooks/useGlobalShortcuts';
 import { UsagePanel } from './components/UsagePanel';
-import { ShortcutsModal } from './components/ShortcutsModal';
-import { UpdateSourceModal } from './components/UpdateSourceModal';
-import { MultiLanguageModal } from './components/MultiLanguageModal';
 import {
   EditorState,
   HistorySnapshot,
@@ -30,8 +25,6 @@ import {
   saveLanguages,
   updateSource,
 } from './utils/editor/editorState';
-import { ExportModal } from './components/ExportModal';
-import { FilesModal } from './components/FilesModal';
 import { QuickFilterButton, QuickFilterBar } from './components/QuickFilters';
 import { SplitDivider } from './components/SplitDivider';
 import { useLandscapePhone, useHideStatusBar, useSplitState, useTextFieldFocused, useKeyboardCollapse, useSourceWindow } from './hooks/useLandscapeSplit';
@@ -58,7 +51,6 @@ import {
   extractAppNameFromItems,
   firstReadableFile,
 } from './utils/storage/filesStorage';
-import { LanguageSelectorModal } from './components/LanguageSelectorModal';
 import {
   getAutoTranslateEnabled,
   setAutoTranslateEnabled,
@@ -66,6 +58,20 @@ import {
 } from './utils/translation/translator';
 import { Menu } from 'lucide-react';
 import { useT } from './i18n/i18n';
+
+// Screens that are not needed for the first paint: the editor draws a string only once a project is open,
+// the table view only when it is picked, and the dialogs only after a click. Each one loads on demand
+// instead of sitting in the startup bundle, and keeps its own Suspense boundary so a chunk that is still
+// loading never replaces the rest of the screen (the app shell, the strings list, the header).
+const TranslationEditor = lazy(() => import('./components/TranslationEditor').then((m) => ({ default: m.TranslationEditor })));
+const TableView = lazy(() => import('./components/TableView').then((m) => ({ default: m.TableView })));
+const ImportModal = lazy(() => import('./components/ImportModal').then((m) => ({ default: m.ImportModal })));
+const FilesModal = lazy(() => import('./components/FilesModal').then((m) => ({ default: m.FilesModal })));
+const ExportModal = lazy(() => import('./components/ExportModal').then((m) => ({ default: m.ExportModal })));
+const MultiLanguageModal = lazy(() => import('./components/MultiLanguageModal').then((m) => ({ default: m.MultiLanguageModal })));
+const UpdateSourceModal = lazy(() => import('./components/UpdateSourceModal').then((m) => ({ default: m.UpdateSourceModal })));
+const ShortcutsModal = lazy(() => import('./components/ShortcutsModal').then((m) => ({ default: m.ShortcutsModal })));
+const LanguageSelectorModal = lazy(() => import('./components/LanguageSelectorModal').then((m) => ({ default: m.LanguageSelectorModal })));
 
 const TYPING_COALESCE_MS = 700;
 
@@ -1017,44 +1023,46 @@ export default function App() {
               </div>
   );
   const editorNode = (
-currentItem ? (
-                <TranslationEditor
-                  item={currentItem}
-                  currentIndex={Math.max(0, navPosition)}
-                  totalCount={navItems.length}
-                  targetLang={project.targetLang}
-                  targetLocaleName={project.targetLocaleName}
-                  appLang={appLang}
-                  onUpdateTranslation={handleUpdateTranslation}
-                  onNavigatePrevious={handleNavigatePrevious}
-                  onNavigateNext={handleNavigateNext}
-                  onNavigateNextUntranslated={handleNavigateNextUntranslated}
-                  onLanguageChange={handleLanguageChange}
-                  canUndo={canUndo}
-                  canRedo={canRedo}
-                  onUndo={handleUndo}
-                  onRedo={handleRedo}
-                  undoCount={past.length}
-                  redoCount={future.length}
-                  autoTranslate={autoTranslate}
-                  predictiveWords={predictiveWords}
-                  autoCorrect={autoCorrect}
-                  bottomPortal={splitActive ? bottomEl : null}
-                  onResetItemHistory={handleResetItemHistory}
-                  sourceLang={project.sourceLang}
-                  onSourceLangChange={handleSourceLangChange}
-                  getUpcoming={getUpcoming}
-                />
-              ) : (
-                <div className="flex flex-col items-center justify-center h-full p-8 text-center text-slate-400">
-                  <p data-i18n className="text-base font-semibold text-slate-600 dark:text-slate-300">
-                    {t('no_strings_found')}
-                  </p>
-                  <p data-i18n className="text-xs mt-1">
-                    {t('import_a_strings_xml_file')}
-                  </p>
-                </div>
-              )
+    <Deferred>
+      {currentItem ? (
+        <TranslationEditor
+          item={currentItem}
+          currentIndex={Math.max(0, navPosition)}
+          totalCount={navItems.length}
+          targetLang={project.targetLang}
+          targetLocaleName={project.targetLocaleName}
+          appLang={appLang}
+          onUpdateTranslation={handleUpdateTranslation}
+          onNavigatePrevious={handleNavigatePrevious}
+          onNavigateNext={handleNavigateNext}
+          onNavigateNextUntranslated={handleNavigateNextUntranslated}
+          onLanguageChange={handleLanguageChange}
+          canUndo={canUndo}
+          canRedo={canRedo}
+          onUndo={handleUndo}
+          onRedo={handleRedo}
+          undoCount={past.length}
+          redoCount={future.length}
+          autoTranslate={autoTranslate}
+          predictiveWords={predictiveWords}
+          autoCorrect={autoCorrect}
+          bottomPortal={splitActive ? bottomEl : null}
+          onResetItemHistory={handleResetItemHistory}
+          sourceLang={project.sourceLang}
+          onSourceLangChange={handleSourceLangChange}
+          getUpcoming={getUpcoming}
+        />
+      ) : (
+        <div className="flex flex-col items-center justify-center h-full p-8 text-center text-slate-400">
+          <p data-i18n className="text-base font-semibold text-slate-600 dark:text-slate-300">
+            {t('no_strings_found')}
+          </p>
+          <p data-i18n className="text-xs mt-1">
+            {t('import_a_strings_xml_file')}
+          </p>
+        </div>
+      )}
+    </Deferred>
   );
   // physical side of the info half: logical start (right in RTL, left in LTR) unless swapped
   const isRtlUi = appLang === 'ar';
@@ -1188,106 +1196,122 @@ currentItem ? (
         ) : (
           /* Table View */
           <main className="flex-1 h-full overflow-hidden">
-            <TableView
-              sourceLang={project.sourceLang}
-              statsNode={renderHeader('tableLegend')}
-              items={orderedItems}
-              selectedId={selectedId}
-              onSelectString={selectItemInEditor}
-              onUpdateTranslation={handleUpdateTranslation}
-              targetLang={project.targetLang}
-              targetLocaleName={project.targetLocaleName}
-              appLang={appLang}
-              onBulkUpdateTranslations={handleBulkUpdateTranslations}
-              onResetItemHistory={handleResetItemHistory}
-              filterStatus={filterStatus}
-              onFilterChange={setFilterStatus}
-              searchQuery={searchQuery}
-              onSearchChange={setSearchQuery}
-              sourceFilter={sourceFilter}
-            />
+            <Deferred>
+              <TableView
+                sourceLang={project.sourceLang}
+                statsNode={renderHeader('tableLegend')}
+                items={orderedItems}
+                selectedId={selectedId}
+                onSelectString={selectItemInEditor}
+                onUpdateTranslation={handleUpdateTranslation}
+                targetLang={project.targetLang}
+                targetLocaleName={project.targetLocaleName}
+                appLang={appLang}
+                onBulkUpdateTranslations={handleBulkUpdateTranslations}
+                onResetItemHistory={handleResetItemHistory}
+                filterStatus={filterStatus}
+                onFilterChange={setFilterStatus}
+                searchQuery={searchQuery}
+                onSearchChange={setSearchQuery}
+                sourceFilter={sourceFilter}
+              />
+            </Deferred>
           </main>
         )}
       </div>
       )}
 
       {/* Import Modal */}
-      <MultiLanguageModal
-        isOpen={isMultiLangOpen}
-        onClose={closeMultiLang}
-        project={project}
-        onSaveLanguages={handleSaveLanguages}
-        appLang={appLang}
-      />
-      <UpdateSourceModal
-        isOpen={isUpdateSourceOpen}
-        onClose={closeUpdateSource}
-        project={project}
-        onApply={handleApplySourceUpdate}
-        appLang={appLang}
-      />
+      <Deferred>
+        <MultiLanguageModal
+          isOpen={isMultiLangOpen}
+          onClose={closeMultiLang}
+          project={project}
+          onSaveLanguages={handleSaveLanguages}
+          appLang={appLang}
+        />
+      </Deferred>
+      <Deferred>
+        <UpdateSourceModal
+          isOpen={isUpdateSourceOpen}
+          onClose={closeUpdateSource}
+          project={project}
+          onApply={handleApplySourceUpdate}
+          appLang={appLang}
+        />
+      </Deferred>
       <UsagePanel />
-      <ShortcutsModal isOpen={isShortcutsOpen} onClose={closeShortcuts} appLang={appLang} />
-      <ImportModal
-        isOpen={isImportOpen}
-        onClose={() => setIsImportOpen(false)}
-        onImportComplete={(newProject) => {
-          lastEditRef.current = { itemId: '', timestamp: 0 };
-          originalFileStateRef.current = {
-            fileId: newProject.id,
-            rawXml: newProject.rawSourceXml,
-            items: structuredClone(newProject.items),
-          };
-          setActiveFileId(newProject.id);
-          setEditorState({
-            project: newProject,
-            selectedId: newProject.items[0]?.id || '',
-            past: [],
-            future: [],
-          });
-          setFilterStatus('all');
-          setSourceFilter('all');
-          setSearchQuery('');
-        }}
-        onLoadSample={handleLoadSample}
-        appLang={appLang}
-      />
+      <Deferred>
+        <ShortcutsModal isOpen={isShortcutsOpen} onClose={closeShortcuts} appLang={appLang} />
+      </Deferred>
+      <Deferred>
+        <ImportModal
+          isOpen={isImportOpen}
+          onClose={() => setIsImportOpen(false)}
+          onImportComplete={(newProject) => {
+            lastEditRef.current = { itemId: '', timestamp: 0 };
+            originalFileStateRef.current = {
+              fileId: newProject.id,
+              rawXml: newProject.rawSourceXml,
+              items: structuredClone(newProject.items),
+            };
+            setActiveFileId(newProject.id);
+            setEditorState({
+              project: newProject,
+              selectedId: newProject.items[0]?.id || '',
+              past: [],
+              future: [],
+            });
+            setFilterStatus('all');
+            setSourceFilter('all');
+            setSearchQuery('');
+          }}
+          onLoadSample={handleLoadSample}
+          appLang={appLang}
+        />
+      </Deferred>
 
       {/* Stored XML Files Modal */}
-      <FilesModal
-        isOpen={isFilesModalOpen}
-        onClose={() => setIsFilesModalOpen(false)}
-        storedFiles={storedFiles}
-        activeFileId={project.id}
-        currentProject={project}
-        onSelectFile={handleSelectFile}
-        onRenameFile={handleRenameFile}
-        onDeleteFile={handleDeleteFile}
-        onResetFile={handleResetFile}
-        onOpenImport={openImport}
-        appLang={appLang}
-      />
+      <Deferred>
+        <FilesModal
+          isOpen={isFilesModalOpen}
+          onClose={() => setIsFilesModalOpen(false)}
+          storedFiles={storedFiles}
+          activeFileId={project.id}
+          currentProject={project}
+          onSelectFile={handleSelectFile}
+          onRenameFile={handleRenameFile}
+          onDeleteFile={handleDeleteFile}
+          onResetFile={handleResetFile}
+          onOpenImport={openImport}
+          appLang={appLang}
+        />
+      </Deferred>
 
       {/* Export Modal */}
       {/* filterStatus/sourceFilter are intentionally not passed here: they are dead placeholders in this file
           (real filtering lives in the quickFilters store used by TableView), so passing them would make the
           modal's own filter pills a no-op. Leaving them out lets ExportModal manage its filter pills itself. */}
-      <ExportModal
-        isOpen={isExportOpen}
-        onClose={() => setIsExportOpen(false)}
-        project={project}
-        searchQuery={searchQuery}
-        appLang={appLang}
-      />
+      <Deferred>
+        <ExportModal
+          isOpen={isExportOpen}
+          onClose={() => setIsExportOpen(false)}
+          project={project}
+          searchQuery={searchQuery}
+          appLang={appLang}
+        />
+      </Deferred>
 
       {/* Global Target Language Switcher Dialog */}
-      <LanguageSelectorModal
-        isOpen={isLanguageModalOpen}
-        onClose={() => setIsLanguageModalOpen(false)}
-        currentLang={project.targetLang}
-        onSelectLanguage={(lang) => handleLanguageChange(lang.code)}
-        appLang={appLang}
-      />
+      <Deferred>
+        <LanguageSelectorModal
+          isOpen={isLanguageModalOpen}
+          onClose={() => setIsLanguageModalOpen(false)}
+          currentLang={project.targetLang}
+          onSelectLanguage={(lang) => handleLanguageChange(lang.code)}
+          appLang={appLang}
+        />
+      </Deferred>
     </div>
   );
 }

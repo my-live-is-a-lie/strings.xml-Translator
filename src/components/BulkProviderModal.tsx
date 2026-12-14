@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Sparkles } from 'lucide-react';
 import { getActiveProviderId, getAllTranslationProviders } from '../utils/translation/translator';
-import { getProviderDisplayName } from './ProvidersPanel';
+import { getProviderDisplayName } from './providers/providerDisplayName';
 import { useDialog } from '../utils/editor/useDialog';
 import { useT } from '../i18n/i18n';
 

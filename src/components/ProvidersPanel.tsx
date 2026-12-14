@@ -23,19 +23,12 @@ import { AddProviderForm } from './providers/AddProviderForm';
 import { ActiveProviderControls } from './providers/ActiveProviderControls';
 import { ProviderListItem } from './providers/ProviderListItem';
 import { DeleteProviderDialog } from './providers/DeleteProviderDialog';
-import { useT, tg } from '../i18n/i18n';
+import { useT } from '../i18n/i18n';
+import { getProviderDisplayName as n } from './providers/providerDisplayName';
 import { PREFETCH_HINT_MS, PREFETCH_MAX, PREFETCH_MIN, setPrefetchCount, setPrefetchEnabled, usePrefetchCount, usePrefetchEnabled } from '../utils/translation/prefetchSettings';
 import { STRING_KEY_HINT_MS, providerAcceptsStringKey, setStringKeyEnabled, useStringKeyEnabled } from '../utils/translation/stringKeySettings';
 import { openUsagePanel, setShowUsageLine, useShowUsageLine } from '../utils/translation/usageMeter';
 import { getProviderRuntimeErrorsSnapshot, subscribeModelLists } from '../utils/translation/providerModels';
-
-export function getProviderDisplayName(prov: TranslationProviderConfig | undefined, isAr: boolean): string {
-  if (!prov) return tg('google_translate');
-  if (!isAr || !prov.isBuiltIn) return prov.name;
-  if (prov.id === 'google') return 'ترجمة جوجل';
-  if (prov.id === 'mymemory') return 'ذاكرة الترجمة (MyMemory)';
-  return prov.name;
-}
 
 interface ProvidersPanelProps {
   isAr: boolean;
@@ -120,7 +113,7 @@ export const ProvidersPanel: React.FC<ProvidersPanelProps> = ({ isAr, onChanged,
 
   const activeProviderObj =
     providersList.find((p) => p.id === selectedProviderId) || providersList[0];
-  const providerLabel = (prov?: TranslationProviderConfig) => getProviderDisplayName(prov, isAr);
+  const providerLabel = (prov?: TranslationProviderConfig) => n(prov, isAr);
   // Definite key/account problems (invalid key, exhausted quota) stick on the provider card.
   const providerRuntimeErrors = useSyncExternalStore(subscribeModelLists, getProviderRuntimeErrorsSnapshot);
 
