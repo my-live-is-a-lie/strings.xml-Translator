@@ -52,9 +52,16 @@ const shouldOmitArray = (arr: ArrayStringItem, fallbackToSource: boolean): boole
  * source text instead of being dropped, which would shift every element after it.
  */
 const renderArrayItems = (arr: ArrayStringItem, itemIndent: string, options: ExportOptions): string[] =>
-  arr.items.map(
-    (el) => `${itemIndent}<item>${encodeAndroidXmlString(arrayElementText(el), options.autoEscapeApostrophes, el.source)}</item>`
-  );
+  arr.items.map((el) => {
+    const fromSource = !el.target?.trim();
+    const encoded = encodeAndroidXmlString(
+      arrayElementText(el),
+      options.autoEscapeApostrophes,
+      el.source,
+      fromSource
+    );
+    return `${itemIndent}<item>${encoded}</item>`;
+  });
 
 /**
  * Filters project items based on status filter, search query, and translation source filter.
@@ -231,6 +238,9 @@ function isXmlChar(code: number): boolean {
   );
 }
 
+/** A value that is exactly one of these is a directive Android understands on purpose, never text. */
+const ANDROID_REFERENCE_DIRECTIVES: ReadonlySet<string> = new Set(['@null', '@empty']);
+
 /** A private-use character the text does not use, to stand in for a CDATA section while the rest is escaped. */
 function markerFor(text: string): string | null {
   for (let code = 0xe000; code <= 0xe00f; code++) {
@@ -296,11 +306,16 @@ function escapeMarkup(text: string): { text: string; hasInlineTag: boolean } {
 
 /**
  * Encodes text for Android strings.xml without altering newlines, tabs, or existing escape syntax.
+ *
+ * `sourceText` marks text taken from the source file rather than from a translation. A source value is
+ * written back exactly as it was, so a reference it already holds (`@string/other`, `?attr/x`) stays a
+ * reference: only a translation is turned into literal text.
  */
 export function encodeAndroidXmlString(
   text: string,
   autoEscapeApostrophes: boolean = false,
-  sourceReference?: string
+  sourceReference?: string,
+  sourceText: boolean = false
 ): string {
   if (!text) return '';
 
@@ -347,6 +362,18 @@ export function encodeAndroidXmlString(
   if (autoEscapeApostrophes) {
     result = result.replace(/(?<!\\)'/g, "\\'");
     result = result.replace(/(?<!\\)"/g, '\\"');
+  }
+
+  // A translation whose first visible character is @ or ? is a resource or theme reference to Android,
+  // not text: one backslash before that character keeps it literal. Leading whitespace does not save it -
+  // aapt2 trims it off a value with no spans, so " @x" reaches the parser as "@x" - which is why the
+  // backslash goes after the whitespace rather than at the very start. The two directives that are meant
+  // as directives stay untouched, and a value taken from the source file is never touched: it is already
+  // what the app reads today.
+  if (!sourceText && !ANDROID_REFERENCE_DIRECTIVES.has(result.trim())) {
+    const lead = result.match(/^[ \t\r\n]*/)?.[0] ?? '';
+    const rest = result.slice(lead.length);
+    if (/^[@?]/.test(rest)) result = `${lead}\\${rest}`;
   }
 
   return result;
@@ -471,11 +498,13 @@ export function generateAndroidXml(
         const childLines: string[] = [];
         for (const q of plural.items) {
           let val = q.target;
+          let fromSource = false;
           if (!val || !val.trim()) {
             if (!options.fallbackToSource) continue;
             val = q.source;
+            fromSource = true;
           }
-          const encoded = encodeAndroidXmlString(val, options.autoEscapeApostrophes, q.source);
+          const encoded = encodeAndroidXmlString(val, options.autoEscapeApostrophes, q.source, fromSource);
           childLines.push(`${localItemIndent}<item quantity="${q.quantity}">${encoded}</item>`);
         }
 
@@ -560,7 +589,7 @@ export function generateAndroidXml(
         if (!effectiveFallbackToSource) {
           continue;
         }
-        const rawSource = single.rawSourceInner ?? encodeAndroidXmlString(single.source, false);
+        const rawSource = single.rawSourceInner ?? encodeAndroidXmlString(single.source, false, undefined, true);
         lines.push(`${indent}<string name="${single.name}"${translatableAttr}${formattedAttr}>${rawSource}</string>`);
       } else {
         const encoded = encodeAndroidXmlString(
@@ -576,11 +605,13 @@ export function generateAndroidXml(
 
       for (const q of plural.items) {
         let val = q.target;
+        let fromSource = false;
         if (!val || !val.trim()) {
           if (!effectiveFallbackToSource) continue;
           val = q.source;
+          fromSource = true;
         }
-        const encoded = encodeAndroidXmlString(val, options.autoEscapeApostrophes, q.source);
+        const encoded = encodeAndroidXmlString(val, options.autoEscapeApostrophes, q.source, fromSource);
         childLines.push(`${itemIndent}<item quantity="${q.quantity}">${encoded}</item>`);
       }
 
