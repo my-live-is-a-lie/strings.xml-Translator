@@ -96,6 +96,18 @@ describe('string-array export keeps the array shape', () => {
     expect(itemsOf(out, 'blanks')).toEqual(['قيمة', '']);
   });
 
+  it('keeps a list of empty elements that has no translation at all', () => {
+    const items = parsedItems();
+    const out = generateAndroidXml(items, noFallback, project(items));
+    expect(itemsOf(out, 'blanks')).toEqual(['', '']);
+  });
+
+  it('keeps a list of empty elements that has no translation at all, rebuilt without the raw file', () => {
+    const items = parsedItems();
+    const out = generateAndroidXml(items, noFallback, withoutRawFile(items));
+    expect(itemsOf(out, 'blanks')).toEqual(['', '']);
+  });
+
   it('keeps an array that has no items', () => {
     const items = translateArrayElement(parsedItems(), 'planets', 0, 'عطارد');
     const out = generateAndroidXml(items, noFallback, project(items));

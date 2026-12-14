@@ -29,9 +29,12 @@ export const defaultExportOptions: ExportOptions = {
  * none. An element always keeps its place in the list, so the app reading the file sees the same length
  * and the same order.
  */
-const arrayElementText = (el: ArrayElementItem): string => (el.target?.trim() ? el.target : el.source);
+// Projects are read back from storage as plain JSON without a schema check, so both fields are treated as
+// possibly missing here even though the type declares them: a value that slipped through must not turn
+// into the text "undefined" inside an exported item.
+const arrayElementText = (el: ArrayElementItem): string => (el.target?.trim() ? el.target : el.source) ?? '';
 
-const hasAnyTranslation = (arr: ArrayStringItem): boolean => arr.items.some((el) => Boolean(el.target.trim()));
+const hasAnyTranslation = (arr: ArrayStringItem): boolean => arr.items.some((el) => Boolean(el.target?.trim()));
 
 /**
  * Whether a string-array is left out of the export: it holds text, none of it is translated, and the
@@ -382,8 +385,8 @@ export function generateAndroidXml(
         const arr = itemMap.get(`array:${name}`) as ArrayStringItem | undefined;
         if (!arr) return fullMatch;
 
-        // This path edits the original file in place, so it only runs for a full export; the forced
-        // fallback of a filter-only export never reaches it (see effectiveFallbackToSource below).
+        // The in-place path only runs for a full export (see the !isPartialSubset guard above), so the
+        // fallback here is the one the user set.
         if (shouldOmitArray(arr, options.fallbackToSource)) return '';
         // Nothing translated: an array with no text at all (no elements, or only empty ones) keeps its
         // shape, and with the fallback on the block is already right in the file. Both stay byte for

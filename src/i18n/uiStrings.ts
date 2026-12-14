@@ -34,7 +34,7 @@ export const UI_STRINGS: Record<string, { en: string; ar: string }> = {
   "android_studio_destination": { en: "Android Studio Destination:", ar: "مسار المجلد في أندرويد ستوديو:" },
   "export_options": { en: "Export Options", ar: "خيارات التصدير" },
   "fallback_to_english_for_untranslated": { en: "Fallback to %1$s for untranslated", ar: "استخدام النص المصدر (%1$s) للنصوص غير المترجمة" },
-  "fallback_to_source_array_hint": { en: "In a string-array, an untranslated item takes the source text, so the list keeps its length and order.", ar: "داخل string-array، العنصر غير المترجم ياخد النص المصدر، فالمصفوفة تحافظ على طولها وترتيبها." },
+  "array_keeps_items_without_fallback": { en: "Even with this off, a string-array keeps every item: untranslated items take the source text.", ar: "حتى مع إيقاف هذا الخيار، تحتفظ ⁦string-array⁩ بكل عناصرها: غير المترجم منها يأخذ النص المصدر." },
   "auto_escape_apostrophes_for_aapt2": { en: "Auto-escape apostrophes (\\') for AAPT2", ar: "تهريب الفواصل العلوية تلقائياً ⁦(\\')⁩" },
   "include_comments": { en: "Include comments", ar: "تضمين التعليقات" },
   "export_only_strings_matching_active": { en: "Export only strings matching active filter", ar: "تصدير النصوص المطابقة للتصفية النشطة فقط" },

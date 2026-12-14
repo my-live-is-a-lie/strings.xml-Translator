@@ -1549,9 +1549,9 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                     {t('fallback_to_english_for_untranslated', sourceLangLabel(project.sourceLang, isAr))}
                   </span>
                 </label>
-                {options.fallbackToSource && hasStringArray && (
-                  <p className="mt-1 ps-6 text-[11px] leading-snug text-slate-500 dark:text-slate-400">
-                    {t('fallback_to_source_array_hint')}
+                {!options.fallbackToSource && hasStringArray && (
+                  <p className="mt-1 ps-6 text-xs leading-snug text-slate-500 dark:text-slate-400">
+                    {t('array_keeps_items_without_fallback')}
                   </p>
                 )}
               </div>
