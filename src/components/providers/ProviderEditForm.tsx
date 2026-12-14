@@ -7,7 +7,7 @@ import {
   updateCustomProvider,
 } from '../../utils/translation/translator';
 import { useT } from '../../i18n/i18n';
-import { readClipboardText } from '../SecretField';
+import { readClipboardText } from '../../utils/storage/clipboard';
 import { textDirection } from '../../utils/editor/direction';
 import { useKeyTest } from './useKeyTest';
 import { inferEngineFromName } from './engineInference';

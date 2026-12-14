@@ -436,6 +436,7 @@ export const UI_STRINGS: Record<string, { en: string; ar: string }> = {
   "item": { en: "Item [%1$s]", ar: "العنصر [%1$s]" },
   "copy_translation_text": { en: "Copy translation text", ar: "نسخ نص الترجمة" },
   "paste_from_clipboard": { en: "Paste from clipboard", ar: "لصق من الحافظة" },
+  "clipboard_unavailable": { en: "Couldn't read the clipboard", ar: "تعذّر الوصول إلى الحافظة" },
   "nothing_saved_no_translation_has": { en: "Nothing saved: no translation has been typed yet.", ar: "لم يُحفظ شيء: لم تكتب أي ترجمة بعد." },
   "suggestion_rejected_icu": {
     en: "No suggestion was offered: every engine broke the ICU MessageFormat block in this string (a dropped clause, a lost brace or a changed keyword). Nothing was changed — translate it by hand, or try again.",
