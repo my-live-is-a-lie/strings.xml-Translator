@@ -7,6 +7,7 @@ import { parseAndroidXml } from '../xmlParser';
 import { defaultExportOptions, filterProjectItems, generateAndroidXml } from './xmlExporter';
 import { xmlForLanguage } from '../language/multiLang';
 import { translatableItems } from '../items/translatable';
+import { backupXml } from './backup';
 import { applyQuickFilters, quickFilterCounts } from '../qa/quickFilters';
 import type { TranslationProject } from '../../types';
 
@@ -105,6 +106,67 @@ describe('locked items in a language file', () => {
     const out = xmlForLanguage(project, translated, 'fr');
     expectNoLocked(out);
     expect(out).toContain('T:Hello');
+  });
+});
+
+describe('comments and the work copy', () => {
+  const commented = `<resources>
+    <!-- Branding, not translated -->
+    <string name="app_name" translatable="false">Sample App</string>
+    <!-- General actions -->
+    <string name="greeting">Hello</string>
+</resources>
+`;
+  const commentedParsed = parseAndroidXml(commented);
+  const commentedItems = commentedParsed.items.map((item) =>
+    item.name === 'greeting' ? { ...item, target: 'T:Hello', status: 'translated' as const } : item
+  );
+
+  it('takes the comment above a locked item with it in the in-place path', () => {
+    const out = generateAndroidXml(commentedItems, defaultExportOptions, {
+      rawSourceXml: commented,
+      resourcesAttributes: commentedParsed.resourcesAttributes,
+      indentStyle: commentedParsed.indentStyle,
+      itemIndentStyle: commentedParsed.itemIndentStyle,
+      items: commentedItems,
+      sourceLang: 'en',
+      targetLang: 'ar',
+    });
+    expect(out).not.toContain('Branding, not translated');
+    expect(out).not.toContain('app_name');
+    // The comment of the string that stays is untouched.
+    expect(out).toContain('<!-- General actions -->');
+    expect(out).toContain('<string name="greeting">T:Hello</string>');
+  });
+
+  it('keeps a comment that is separated from the item by a blank line', () => {
+    const spaced = `<resources>
+    <!-- File header -->
+
+    <string name="app_name" translatable="false">Sample App</string>
+    <string name="greeting">Hello</string>
+</resources>
+`;
+    const p2 = parseAndroidXml(spaced);
+    const out = generateAndroidXml(p2.items, defaultExportOptions, {
+      rawSourceXml: spaced,
+      items: p2.items,
+      sourceLang: 'en',
+      targetLang: 'ar',
+    });
+    expect(out).toContain('<!-- File header -->');
+    expect(out).not.toContain('app_name');
+  });
+
+  it('keeps the locked items in the work copy the banner saves', () => {
+    const project = { ...projectBase, sourceLang: 'en', targetLang: 'ar' } as unknown as TranslationProject;
+    const out = backupXml(project);
+    for (const name of LOCKED) expect(out, `${name} belongs in a copy of the work`).toContain(`name="${name}"`);
+  });
+
+  it('compares the two languages case-insensitively, like itemsForLanguage', () => {
+    const out = generateAndroidXml(translated, defaultExportOptions, { ...projectBase, sourceLang: 'EN', targetLang: 'en' });
+    for (const name of LOCKED) expect(out).toContain(`name="${name}"`);
   });
 });
 

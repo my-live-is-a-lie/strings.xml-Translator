@@ -16,6 +16,7 @@ export interface ExportOptions {
   autoEscapeApostrophes: boolean; // Convert ' to \' and " to \" if explicitly requested
   includeComments: boolean; // Retain XML comments in exported file
   onlyMatchingFilter?: boolean; // Export only strings matching the current active filter
+  keepLockedItems?: boolean; // A copy of the work rather than a language file: items the source locks stay in it
 }
 
 export const defaultExportOptions: ExportOptions = {
@@ -456,8 +457,13 @@ export function generateAndroidXml(
   // An item the source marks translatable="false" is never translated and must not appear in a language
   // file. Only when the target really is another language: exporting the source language keeps the file
   // as it is. An unknown source language counts as different, which is the safe side for a translation file.
-  const targetIsOtherLanguage = !project?.sourceLang || !project?.targetLang || project.sourceLang !== project.targetLang;
-  const dropLocked = (item: ResourceItem): boolean => targetIsOtherLanguage && isLockedItem(item);
+  const targetIsOtherLanguage =
+    !project?.sourceLang ||
+    !project?.targetLang ||
+    project.sourceLang.toLowerCase() !== project.targetLang.toLowerCase();
+  // A copy of the work (the banner's save-a-copy) is not a language file, so its locked items stay in it.
+  const dropLocked = (item: ResourceItem): boolean =>
+    !options.keepLockedItems && targetIsOtherLanguage && isLockedItem(item);
 
   // If rawSourceXml is available, comments are included, and we are exporting all items, perform 1-to-1 in-place replacement on rawSourceXml
   // In-place replacement needs every resource tag to start its own line; compact one-line files are rebuilt instead
@@ -468,6 +474,19 @@ export function generateAndroidXml(
 
   if (project?.rawSourceXml && options.includeComments && !isPartialSubset && rawIsLineBased) {
     let output = project.rawSourceXml;
+
+    // A comment that belongs to a locked item goes with it. The tag replacers below can only drop the tag
+    // line itself, which would leave the comment above it describing nothing.
+    if (!options.keepLockedItems && targetIsOtherLanguage) {
+      output = output.replace(
+        /((?:^[ \t]*<!--(?:[\s\S]*?)-->[ \t]*\r?\n)+)(^[ \t]*<(?:string|plurals|string-array)\s[^>]*?\bname\s*=\s*["']([^"']+)["'])/gm,
+        (fullMatch, comments, tag, name) => {
+          const item =
+            itemMap.get(`string:${name}`) ?? itemMap.get(`plural:${name}`) ?? itemMap.get(`array:${name}`);
+          return item && dropLocked(item) ? tag : fullMatch;
+        }
+      );
+    }
 
     // 0. Self-closing <string name="..." /> (an empty string): a translation expands it into a normal tag
     output = output.replace(
@@ -613,7 +632,6 @@ export function generateAndroidXml(
     }
 
   const effectiveFallbackToSource = resolveEffectiveFallback(items, options);
-
 
   if (item.type === 'string') {
       const single = item as SingleStringItem;

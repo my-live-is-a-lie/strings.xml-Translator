@@ -1,4 +1,5 @@
 import { ResourceItem } from '../../types';
+import { isLockedItem } from '../items/translatable';
 
 /** Display order: 0 = translated, 1 = untranslated, 2 = changed in the source / needs review. */
 export type OrderGroup = 0 | 1 | 2;
@@ -27,7 +28,19 @@ export function orderItems(items: ResourceItem[], groups: Record<string, OrderGr
  * when nothing is left to do, the first string of the file.
  */
 export function startingId(items: ResourceItem[]): string {
-  const ordered = orderItems(items, computeGroups(items));
-  const first = ordered.find((i) => groupOf(i) !== 0) ?? items[0];
+  // A translatable="false" string opens read-only, so the editor starts on one that can be worked on. When the
+  // file has nothing else, it still opens on the first string rather than nowhere.
+  const usable = items.filter((i) => !isLockedItem(i));
+  const pool = usable.length > 0 ? usable : items;
+  const ordered = orderItems(pool, computeGroups(pool));
+  const first = ordered.find((i) => groupOf(i) !== 0) ?? pool[0];
   return first?.id ?? '';
+}
+
+/**
+ * The strings "next untranslated" walks. A locked item is never waiting for a translation, so navigation
+ * must not stop on one: the same rule the counts and the filter use.
+ */
+export function untranslatedForNav(items: ResourceItem[]): ResourceItem[] {
+  return items.filter((i) => i.status === 'untranslated' && !isLockedItem(i));
 }

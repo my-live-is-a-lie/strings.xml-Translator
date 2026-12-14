@@ -25,7 +25,7 @@ import { StringListRow } from './StringListRow';
 import { QuickFilterButton, QuickFilterBar } from './QuickFilters';
 import { applyQuickSnapshot, clearAllQuickFilters, toggleQuickFilter, useQuickFilters, QuickFilterId } from '../utils/qa/quickFilters';
 import { useT } from '../i18n/i18n';
-import { isLockedItem } from '../utils/items/translatable';
+import { isLockedItem, translatableItems } from '../utils/items/translatable';
 
 interface StringListProps {
   items: ResourceItem[];
@@ -150,15 +150,17 @@ const StringListBase: React.FC<StringListProps> = ({
     }
   };
 
-  // Counts (single-pass loop memoized for maximum performance with 1000+ keys)
+  // Counts (single-pass loop memoized for maximum performance with 1000+ keys). A locked item is not work:
+  // it counts nowhere, so a status button never shows a number the list cannot deliver.
   const counts = useMemo(() => {
+    const countable = translatableItems(items);
     let untranslated = 0;
     let translated = 0;
     let needs_review = 0;
     let ai = 0;
     let manual = 0;
 
-    for (const i of items) {
+    for (const i of countable) {
       if (i.status === 'untranslated') untranslated++;
       else if (i.status === 'translated') translated++;
       else if (i.status === 'needs_review') needs_review++;
@@ -168,7 +170,7 @@ const StringListBase: React.FC<StringListProps> = ({
         else manual++;
       }
     }
-    return { all: items.length, untranslated, translated, needs_review, ai, manual };
+    return { all: countable.length, untranslated, translated, needs_review, ai, manual };
   }, [items]);
 
   const totalTranslatedCount = counts.ai + counts.manual;

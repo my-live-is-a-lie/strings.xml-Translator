@@ -6,7 +6,8 @@ import { applyAppTheme, getInitialAppTheme, AppTheme } from './utils/ui/theme';
 import { applyAppDirection } from './utils/editor/direction';
 import { StringList } from './components/StringList';
 import { StorageWarning } from './components/StorageWarning';
-import { generateAndroidXml } from './utils/xml/xmlExporter';
+import { backupXml } from './utils/xml/backup';
+import { isLockedItem } from './utils/items/translatable';
 import { saveToDevice } from './utils/storage/saveFile';
 import { exportXmlName } from './utils/language/multiLang';
 import { DialogSheetHandles } from './components/DialogSheetHandles';
@@ -44,7 +45,7 @@ import { SAMPLE_ANDROID_STRINGS_XML, SAMPLE_TARGET_ARABIC_XML } from './utils/xm
 import { saveCurrentProject, loadCurrentProject, getStoredItem, setStoredItem } from './utils/storage/storage';
 import { getLastSelectedId, saveLastSelectedId } from './utils/editor/lastPosition';
 import { useMediaQuery } from './hooks/useMediaQuery';
-import { computeGroups, orderItems, startingId } from './utils/qa/stringOrder';
+import { computeGroups, orderItems, startingId, untranslatedForNav } from './utils/qa/stringOrder';
 import {
   getStoredFiles,
   saveStoredFiles,
@@ -394,7 +395,9 @@ export default function App() {
   // If selectedId is invalid, default to first item
   if (project.items.length > 0 && !project.items.some((i) => i.id === selectedId)) {
     // Own-state update during render (React re-renders once with the corrected selection)
-    setEditorState((prev) => ({ ...prev, selectedId: prev.project.items[0]?.id ?? prev.selectedId }));
+    const firstEditable =
+      project.items.find((i) => !isLockedItem(i))?.id ?? project.items[0]?.id ?? selectedId;
+    setEditorState((prev) => ({ ...prev, selectedId: firstEditable }));
   }
 
   // Current item and index
@@ -742,7 +745,7 @@ export default function App() {
     // so skipping at the last string never lands back on itself.
     const rest = navItems.filter((i) => i.id !== selectedId);
     const wrap =
-      rest.find((i) => i.status === 'untranslated') ??
+      untranslatedForNav(rest)[0] ??
       rest.find((i) => i.status === 'needs_review') ??
       rest[0] ??
       navItems[0];
@@ -753,7 +756,7 @@ export default function App() {
   const getUpcoming = useCallback(() => upcomingUntranslated(navItems, navPosition), [navItems, navPosition]);
 
   const handleNavigateNextUntranslated = useCallback(() => {
-    const untranslated = navItems.filter((i) => i.status === 'untranslated');
+    const untranslated = untranslatedForNav(navItems);
     if (untranslated.length === 0) return;
     const next = untranslated.find((i) => navIndexOf(i.id) > orderPos) ?? untranslated[0];
     setSelectedId(next.id);
@@ -780,7 +783,7 @@ export default function App() {
     setActiveFileId(sample.id);
     setEditorState({
       project: sample,
-      selectedId: sample.items[0]?.id || '',
+      selectedId: startingId(sample.items),
       past: [],
       future: [],
     });
@@ -1060,7 +1063,7 @@ currentItem ? (
   // The banner's own save: the same generator and the same file save the export path uses, without its dialog,
   // so a copy can leave the app while saving is broken.
   const handleSaveCopy = () => {
-    const xml = generateAndroidXml(project.items, undefined, project);
+    const xml = backupXml(project);
     // The same save the Files export uses: Documents on Android, a download in the browser.
     return saveToDevice(new Blob([xml], { type: 'application/xml;charset=utf-8;' }), exportXmlName(project)).then(() => undefined);
   };
