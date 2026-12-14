@@ -75,5 +75,6 @@ A web/PWA + Android (Capacitor 8) app to translate Android `strings.xml` files. 
 
 ### Gotchas
 - Android WebView can't download `blob:` links — always use `saveFile`.
+- `navigator.onLine` is unreliable in WebView: it reports online behind a Wi-Fi with no internet, so treat it as a hint and confirm with a real request before relying on it.
 - `StringsListDrawer` was `md:hidden`; landscape phones are >768px wide.
 - Flex children with `overflow-hidden` collapse in a scrolling flex column unless `shrink-0`.
