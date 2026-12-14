@@ -9,6 +9,8 @@ import { copyTextToClipboard } from '../utils/storage/storage';
 import { analyzeProjectQa } from '../utils/qa/placeholderCheck';
 import {
   generateAndroidXml,
+  isFallbackForcedByFilter,
+  resolveEffectiveFallback,
   ExportOptions,
   defaultExportOptions,
   filterProjectItems,
@@ -430,6 +432,18 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   }, [project.items, activeFilterStatus, searchQuery, activeSourceFilter]);
 
   const itemsToExport = options.onlyMatchingFilter ? filteredItems : project.items;
+
+  // The filter can force the fallback on: exporting nothing but untranslated strings with it off would
+  // write an empty file, so the export carries the source text there whatever the stored flag says.
+  // The checkbox and the lines under it follow what actually runs, not the flag.
+  const fallbackForcedByFilter = useMemo(
+    () => isFallbackForcedByFilter(itemsToExport, options),
+    [itemsToExport, options]
+  );
+  const effectiveFallbackToSource = useMemo(
+    () => resolveEffectiveFallback(itemsToExport, options),
+    [itemsToExport, options]
+  );
 
   // The line under the fallback option explains what happens to a string-array's untranslated items, so
   // it is only worth showing when the project actually has an array. Worked out once per project, not
@@ -1537,22 +1551,47 @@ export const ExportModal: React.FC<ExportModalProps> = ({
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
               <div>
-                <label className="flex items-center gap-2 text-slate-700 dark:text-slate-300 cursor-pointer">
+                <label
+                  className={`flex items-center gap-2 text-slate-700 dark:text-slate-300 ${
+                    fallbackForcedByFilter ? 'cursor-not-allowed' : 'cursor-pointer'
+                  }`}
+                >
                   <input
                     id="export-fallback-toggle"
                     type="checkbox"
-                    checked={options.fallbackToSource}
-                    onChange={(e) => setOptions({ ...options, fallbackToSource: e.target.checked })}
-                    className="rounded border-slate-300 text-[#0B57D0] focus:ring-[#0B57D0] cursor-pointer"
+                    checked={effectiveFallbackToSource}
+                    aria-disabled={fallbackForcedByFilter || undefined}
+                    aria-describedby={fallbackForcedByFilter ? 'export-fallback-forced' : undefined}
+                    onChange={(e) => {
+                      if (fallbackForcedByFilter) {
+                        // The filter decides here: put the box back the way the export runs.
+                        e.target.checked = true;
+                        return;
+                      }
+                      setOptions({ ...options, fallbackToSource: e.target.checked });
+                    }}
+                    onKeyDown={(e) => {
+                      if (fallbackForcedByFilter && (e.key === ' ' || e.key === 'Enter')) e.preventDefault();
+                    }}
+                    className={`rounded border-slate-300 text-[#0B57D0] focus:ring-[#0B57D0] ${
+                      fallbackForcedByFilter ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'
+                    }`}
                   />
                   <span data-i18n>
                     {t('fallback_to_english_for_untranslated', sourceLangLabel(project.sourceLang, isAr))}
                   </span>
                 </label>
-                {!options.fallbackToSource && hasStringArray && (
-                  <p className="mt-1 ps-6 text-xs leading-snug text-slate-500 dark:text-slate-400">
-                    {t('array_keeps_items_without_fallback')}
+                {fallbackForcedByFilter ? (
+                  <p id="export-fallback-forced" className="mt-1 ps-6 text-xs leading-snug text-slate-500 dark:text-slate-400">
+                    {t('fallback_forced_by_untranslated_filter')}
                   </p>
+                ) : (
+                  !effectiveFallbackToSource &&
+                  hasStringArray && (
+                    <p id="export-array-keeps-items" className="mt-1 ps-6 text-xs leading-snug text-slate-500 dark:text-slate-400">
+                      {t('array_keeps_items_without_fallback')}
+                    </p>
+                  )
                 )}
               </div>
 
