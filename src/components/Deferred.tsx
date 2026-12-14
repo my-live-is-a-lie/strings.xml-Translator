@@ -14,22 +14,61 @@ export const Deferred: React.FC<{ children: ReactNode }> = ({ children }) => (
   <Suspense fallback={null}>{children}</Suspense>
 );
 
-// A tab left open across a deploy asks for a chunk hash the new build no longer has. The import fails with
-// one of these messages, and a single reload picks up the build that does have it.
-const STALE_CHUNK = /Failed to fetch dynamically imported module|error loading dynamically imported module|Importing a module script failed/i;
-// Where the last automatic reload is stamped, so a build that is genuinely broken cannot loop the page.
+// A chunk request can fail for two very different reasons, and the browser reports both with the same
+// message: the build on the server changed (a tab left open across a deploy asks for a hash that is gone),
+// or the network hiccuped. Only the first is fixed by reloading.
+const CHUNK_LOAD_FAILURE = /Failed to fetch dynamically imported module|error loading dynamically imported module|Importing a module script failed/i;
+// Where the last automatic reload is stamped, so a broken build cannot loop the page.
 const RELOAD_STAMP = 'chunk-reload-at';
 const RELOAD_GUARD_MS = 30_000;
 
-function reloadIfStaleChunk(error: unknown): void {
+/** The entry chunk this page loaded, read from its own `<script type="module">`. */
+function loadedEntryPath(): string | null {
+  const script = document.querySelector<HTMLScriptElement>('script[type="module"][src]');
+  return script ? new URL(script.src, document.baseURI).pathname : null;
+}
+
+/** The entry chunk named in a page's HTML. */
+function entryPathIn(html: string): string | null {
+  for (const tag of html.match(/<script\b[^>]*>/gi) ?? []) {
+    if (!/\btype=["']module["']/i.test(tag)) continue;
+    const src = tag.match(/\bsrc=["']([^"']+)["']/i)?.[1];
+    if (src) return new URL(src, document.baseURI).pathname;
+  }
+  return null;
+}
+
+/**
+ * True only when the server now serves a different build than the one this page loaded. A page that cannot
+ * be fetched at all (a real outage) answers false: reloading would only lose the screen for nothing.
+ */
+async function buildChangedOnServer(): Promise<boolean> {
+  const loaded = loadedEntryPath();
+  if (!loaded) return false;
+  try {
+    const response = await fetch(document.baseURI, { cache: 'no-store', credentials: 'same-origin' });
+    if (!response.ok) return false;
+    const served = entryPathIn(await response.text());
+    return served !== null && served !== loaded;
+  } catch {
+    return false;
+  }
+}
+
+async function reloadIfStaleChunk(error: unknown): Promise<void> {
   const message = error instanceof Error ? error.message : String(error);
-  if (!STALE_CHUNK.test(message)) return;
+  if (!CHUNK_LOAD_FAILURE.test(message)) return;
   try {
     const last = Number(sessionStorage.getItem(RELOAD_STAMP) ?? 0);
     if (Date.now() - last < RELOAD_GUARD_MS) return;
-    sessionStorage.setItem(RELOAD_STAMP, String(Date.now()));
   } catch {
     // No session storage: leave the page alone rather than risk a reload loop.
+    return;
+  }
+  if (!(await buildChangedOnServer())) return;
+  try {
+    sessionStorage.setItem(RELOAD_STAMP, String(Date.now()));
+  } catch {
     return;
   }
   window.location.reload();
@@ -94,7 +133,7 @@ export function lazyScreen<P extends object>(load: () => Promise<ScreenModule<P>
         .catch((error: unknown) => {
           if (!alive) return;
           setFailed(true);
-          reloadIfStaleChunk(error);
+          void reloadIfStaleChunk(error);
         });
       return () => {
         alive = false;

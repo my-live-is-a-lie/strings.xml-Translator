@@ -17,6 +17,12 @@ beforeEach(() => {
   container = document.createElement('div');
   document.body.appendChild(container);
   root = createRoot(container);
+  // The page's own entry script, which is what the stale-build check compares against.
+  const entryScript = document.createElement('script');
+  entryScript.type = 'module';
+  entryScript.src = LOADED_ENTRY;
+  entryScript.dataset.testEntry = '1';
+  document.head.appendChild(entryScript);
   // React logs every caught render error; the tests below trigger them on purpose.
   vi.spyOn(console, 'error').mockImplementation(() => {});
 });
@@ -25,8 +31,11 @@ afterEach(() => {
   act(() => root.unmount());
   container.remove();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
   sessionStorage.clear();
+  document.querySelectorAll('script[data-test-entry]').forEach((node) => node.remove());
 });
+
 
 /** Waits out the retry delay inside `lazyScreen` and lets React commit whatever arrived. */
 async function settle(ms = 700): Promise<void> {
@@ -39,6 +48,19 @@ function stubReload(): ReturnType<typeof vi.fn> {
   const reload = vi.fn();
   Object.defineProperty(window, 'location', { configurable: true, value: { ...window.location, reload } });
   return reload;
+}
+
+// The entry chunk the test page "loaded", and the one the server now serves.
+const LOADED_ENTRY = '/assets/index-OLD.js';
+
+function stubServerBuild(entry: string): void {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn().mockResolvedValue({
+      ok: true,
+      text: async () => `<!doctype html><html><head><script type="module" crossorigin src="${entry}"></script></head></html>`,
+    }),
+  );
 }
 
 function Boom(): React.ReactElement {
@@ -124,8 +146,9 @@ describe('lazyScreen', () => {
     expect(container.textContent).toBe('second open');
   });
 
-  it('reloads the page once when a chunk of the old build is gone', async () => {
+  it('reloads the page once when the server now serves a different build', async () => {
     const reload = stubReload();
+    stubServerBuild('/assets/index-NEW.js');
     const Screen = lazyScreen(() =>
       Promise.reject(new Error('Failed to fetch dynamically imported module: /assets/ExportModal-abc123.js')),
     );
@@ -159,9 +182,12 @@ describe('lazyScreen', () => {
     second.remove();
   });
 
-  it('does not reload the page for a chunk failure that is not a stale one', async () => {
+  it('keeps the page when the same build is served: a failed chunk is a network hiccup, not a deploy', async () => {
     const reload = stubReload();
-    const Screen = lazyScreen(() => Promise.reject(new Error('network down')));
+    stubServerBuild('/assets/index-OLD.js'); // the entry this page loaded
+    const Screen = lazyScreen(() =>
+      Promise.reject(new Error('Failed to fetch dynamically imported module: /assets/ExportModal-abc123.js')),
+    );
 
     act(() => {
       root.render(
@@ -173,6 +199,27 @@ describe('lazyScreen', () => {
     await settle();
 
     expect(reload).not.toHaveBeenCalled();
+    expect(container.textContent).toContain('This part did not load');
+  });
+
+  it('keeps the page when the page cannot be fetched at all', async () => {
+    const reload = stubReload();
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')));
+    const Screen = lazyScreen(() =>
+      Promise.reject(new Error('Failed to fetch dynamically imported module: /assets/ExportModal-abc123.js')),
+    );
+
+    act(() => {
+      root.render(
+        <Deferred>
+          <Screen />
+        </Deferred>,
+      );
+    });
+    await settle();
+
+    expect(reload).not.toHaveBeenCalled();
+    expect(container.textContent).toContain('This part did not load');
   });
 });
 
