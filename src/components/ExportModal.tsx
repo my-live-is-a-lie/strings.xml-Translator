@@ -431,6 +431,11 @@ export const ExportModal: React.FC<ExportModalProps> = ({
 
   const itemsToExport = options.onlyMatchingFilter ? filteredItems : project.items;
 
+  // The line under the fallback option explains what happens to a string-array's untranslated items, so
+  // it is only worth showing when the project actually has an array. Worked out once per project, not
+  // once per render.
+  const hasStringArray = useMemo(() => project.items.some((item) => item.type === 'array'), [project.items]);
+
   // Wrong or missing placeholders (%s, %1$d, tags) crash or garble the app at runtime, so exporting them needs a deliberate OK
   // 'documents' = in the device Documents folder, 'download' = a browser download; the share sheet is its own feedback
   const [saveState, setSaveState] = useState<'idle' | 'working' | 'documents' | 'download' | 'error' | 'share-error'>('idle');
@@ -1531,17 +1536,25 @@ export const ExportModal: React.FC<ExportModalProps> = ({
             </span>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-              <label className="flex items-center gap-2 text-slate-700 dark:text-slate-300 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={options.fallbackToSource}
-                  onChange={(e) => setOptions({ ...options, fallbackToSource: e.target.checked })}
-                  className="rounded border-slate-300 text-[#0B57D0] focus:ring-[#0B57D0] cursor-pointer"
-                />
-                <span data-i18n>
-                  {t('fallback_to_english_for_untranslated', sourceLangLabel(project.sourceLang, isAr))}
-                </span>
-              </label>
+              <div>
+                <label className="flex items-center gap-2 text-slate-700 dark:text-slate-300 cursor-pointer">
+                  <input
+                    id="export-fallback-toggle"
+                    type="checkbox"
+                    checked={options.fallbackToSource}
+                    onChange={(e) => setOptions({ ...options, fallbackToSource: e.target.checked })}
+                    className="rounded border-slate-300 text-[#0B57D0] focus:ring-[#0B57D0] cursor-pointer"
+                  />
+                  <span data-i18n>
+                    {t('fallback_to_english_for_untranslated', sourceLangLabel(project.sourceLang, isAr))}
+                  </span>
+                </label>
+                {options.fallbackToSource && hasStringArray && (
+                  <p className="mt-1 ps-6 text-[11px] leading-snug text-slate-500 dark:text-slate-400">
+                    {t('fallback_to_source_array_hint')}
+                  </p>
+                )}
+              </div>
 
               <label className="flex items-center gap-2 text-slate-700 dark:text-slate-300 cursor-pointer">
                 <input
