@@ -53,7 +53,9 @@ import {
   FormattingEdges,
   FormattingIndents,
 } from '../utils/newlines';
-import { getStoredItem, setStoredItem, copyTextToClipboard, readTextFromClipboard } from '../utils/storage/storage';
+import { getStoredItem, setStoredItem, copyTextToClipboard } from '../utils/storage/storage';
+import { readClipboardText } from '../utils/storage/clipboard';
+import { readPasteOutcome } from '../utils/editor/pasteTarget';
 import { useT } from '../i18n/i18n';
 import { SourceLanguagePicker } from './SourceLanguagePicker';
 import { sourceLangLabel } from '../shared/sourceLang';
@@ -317,6 +319,10 @@ export const TranslationEditor: React.FC<TranslationEditorProps> = ({
     keyTimer.current = setTimeout(() => setOpenKeyId(null), 5000);
   };
   const [copiedTarget, setCopiedTarget] = useState(false);
+  // The string whose paste could not read the clipboard: nothing was pasted and the box is untouched. Keyed by
+  // the string so the notice cannot follow the user to the next one.
+  const [pasteFailedFor, setPasteFailedFor] = useState<string | null>(null);
+  const pasteFailed = pasteFailedFor === item.id;
   const [showSavedFeedback, setShowSavedFeedback] = useState(false);
   const [saveGuard, setSaveGuard] = useState<{ notes: FixNote[]; remaining: QaIssue[]; empty?: boolean; hard?: boolean; itemId?: string } | null>(null);
   const ackedIssuesRef = useRef('');
@@ -522,6 +528,13 @@ export const TranslationEditor: React.FC<TranslationEditorProps> = ({
     setLastTargetLang(targetLang);
     setDirection(expectedDirection);
   }
+
+  // The paste notice clears itself after a few seconds.
+  useEffect(() => {
+    if (!pasteFailed) return;
+    const timer = setTimeout(() => setPasteFailedFor(null), 5000);
+    return () => clearTimeout(timer);
+  }, [pasteFailed]);
 
   // Reset cursor refs when item changes
   useEffect(() => {
@@ -1433,14 +1446,24 @@ export const TranslationEditor: React.FC<TranslationEditorProps> = ({
   // - If the input box does NOT have a type line marker active in it: replace any existing text with clipboard text.
   // - If there IS a type line marker active in the text box: paste from that line marker without removing existing text.
   const handlePasteTarget = async () => {
+    // A new attempt owns the notice: an old one must not sit there through a successful paste, and a
+    // second failure must restart the timer instead of inheriting the first one's.
+    setPasteFailedFor(null);
     // Snapshot active line marker state right when Paste is triggered
     const activeMarker = activeLineMarkerRef.current;
     const activeElement = typeof document !== 'undefined' ? document.activeElement : null;
 
-    const pastedText = await readTextFromClipboard();
+    const outcome = await readPasteOutcome(readClipboardText);
     isInteractingWithToolbarOrPasteRef.current = false;
 
-    if (pastedText === null || pastedText === undefined) return;
+    // Nothing is pasted unless the clipboard was actually read: a stale substitute would land on the wrong
+    // string and be saved. An empty clipboard is not an error, it just has nothing to give.
+    if (outcome.kind === 'failed') {
+      setPasteFailedFor(item.id);
+      return;
+    }
+    if (outcome.kind === 'empty') return;
+    const pastedText = outcome.text;
 
     if (draftItem.type === 'string' && icuFieldsActive) {
       insertIntoIcuField(pastedText);
@@ -2879,14 +2902,16 @@ export const TranslationEditor: React.FC<TranslationEditorProps> = ({
 
           {slot('r2', 'kb-r2 rounded-2xl overflow-hidden bg-white dark:bg-[#151922] border border-slate-200/80 dark:border-transparent', <>
           <ProviderFallbackNote className="mx-3 sm:mx-4 mb-2" />
-          {(icuRejected || noSuggestion) && (
+          {(icuRejected || noSuggestion || pasteFailed) && (
             <div
               role="alert"
               className="mx-3 sm:mx-4 mb-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:border-amber-700/60 dark:bg-amber-950/40 dark:text-amber-200"
             >
               <div className="flex items-start gap-2">
                 <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-                <span>{icuRejected ? t('suggestion_rejected_icu') : t('suggestion_none')}</span>
+                <span>
+                  {pasteFailed ? t('clipboard_unavailable') : icuRejected ? t('suggestion_rejected_icu') : t('suggestion_none')}
+                </span>
               </div>
             </div>
           )}

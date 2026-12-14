@@ -21,7 +21,6 @@ const APP_PREFIX = 'app_';
 const memoryStore = new Map<string, string>();
 const pendingWrites = new Map<string, { produce: () => string; timer: ReturnType<typeof setTimeout> }>();
 const secretCache = new Map<string, string>();
-let lastCopiedClipboardText = '';
 let dbRef: IDBDatabase | null = null;
 let initPromise: Promise<void> | null = null;
 let masterKeyPromise: Promise<CryptoKey | null> | null = null;
@@ -438,7 +437,6 @@ export function deleteSecret(id: string): void {
 // ---------- Clipboard ----------
 
 export async function copyTextToClipboard(text: string): Promise<boolean> {
-  lastCopiedClipboardText = text;
   try {
     if (typeof navigator !== 'undefined' && navigator.clipboard && navigator.clipboard.writeText) {
       await navigator.clipboard.writeText(text);
@@ -464,21 +462,6 @@ export async function copyTextToClipboard(text: string): Promise<boolean> {
   } catch {
     return false;
   }
-}
-
-export async function readTextFromClipboard(): Promise<string | null> {
-  try {
-    if (typeof navigator !== 'undefined' && navigator.clipboard && navigator.clipboard.readText) {
-      const text = await navigator.clipboard.readText();
-      if (typeof text === 'string') {
-        lastCopiedClipboardText = text;
-        return text;
-      }
-    }
-  } catch (err) {
-    debugIgnored('storage', err);
-  }
-  return lastCopiedClipboardText || null;
 }
 
 // ---------- Projects ----------
