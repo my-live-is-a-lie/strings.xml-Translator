@@ -475,20 +475,24 @@ export function generateAndroidXml(
   if (project?.rawSourceXml && options.includeComments && !isPartialSubset && rawIsLineBased) {
     let output = project.rawSourceXml;
 
-    // A comment that belongs to a locked item goes with it. The tag replacers below can only drop the tag
-    // line itself, which would leave the comment above it describing nothing. The comment body is matched
-    // without ever crossing a `-->`, so a comment that shares its line with something else cannot drag the
-    // lines below it into the match: that would delete strings that are translatable.
-    if (!options.keepLockedItems && targetIsOtherLanguage) {
-      output = output.replace(
-        /((?:^[ \t]*<!--(?:(?!-->)[\s\S])*-->[ \t]*\r?\n)+)(^[ \t]*<(?:string|plurals|string-array)\s[^>]*?\bname\s*=\s*["']([^"']+)["'])/gm,
-        (fullMatch, comments, tag, name) => {
-          const item =
-            itemMap.get(`string:${name}`) ?? itemMap.get(`plural:${name}`) ?? itemMap.get(`array:${name}`);
-          return item && dropLocked(item) ? tag : fullMatch;
-        }
-      );
-    }
+    // An entry the export leaves out takes the comment above it with it: the tag replacers below can only
+    // drop the tag line itself, which would leave the comment describing nothing. Two entries are left out
+    // here: a locked item, and a repeat of a name the project already keeps (it keeps the first one, so the
+    // file must not carry the others — a repeated resource name is what the platform's own tooling rejects).
+    // The comment body never crosses a `-->`, so a comment that shares its line with something else cannot
+    // drag the lines below it into the match: that would delete strings that are translatable.
+    const firstOfName = new Set<string>();
+    output = output.replace(
+      /((?:^[ \t]*<!--(?:(?!-->)[\s\S])*-->[ \t]*\r?\n)*)(^[ \t]*<(string|plurals|string-array)\s[^>]*?\bname\s*=\s*["']([^"']+)["'][^>]*?(?:\/>[ \t]*\r?\n?|>[\s\S]*?<\/\3>[ \t]*\r?\n?))/gm,
+      (fullMatch, comments, block, tagName, name) => {
+        const item =
+          itemMap.get(`string:${name}`) ?? itemMap.get(`plural:${name}`) ?? itemMap.get(`array:${name}`);
+        const key = `${tagName}:${name}`;
+        const repeat = firstOfName.has(key);
+        firstOfName.add(key);
+        return repeat || (item && dropLocked(item)) ? '' : fullMatch;
+      }
+    );
 
     // 0. Self-closing <string name="..." /> (an empty string): a translation expands it into a normal tag
     output = output.replace(

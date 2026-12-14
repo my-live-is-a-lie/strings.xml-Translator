@@ -137,6 +137,10 @@ function parseDomTree(xmlDoc: Document, rawXmlContent: string): { items: Resourc
 
     const resourceKey = `${tagName}:${name}`;
     if (keptNames.has(resourceKey)) {
+      // The comments collected so far belong to this dropped entry, not to the next one: leaving them
+      // pending would hand them to whatever comes after it.
+      lastComment = '';
+      lastRawComments = [];
       continue;
     }
     keptNames.add(resourceKey);

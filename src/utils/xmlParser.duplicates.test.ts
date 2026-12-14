@@ -5,6 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import { parseAndroidXml } from './xmlParser';
 import { repairAndroidXml } from './xml/xmlRepair';
+import { defaultExportOptions, generateAndroidXml } from './xml/xmlExporter';
 
 const duplicated = `<resources>
     <string name="greeting">First value</string>
@@ -59,5 +60,48 @@ describe('a file with the same name twice', () => {
   it('reports nothing when no name is repeated', () => {
     const result = repairAndroidXml(unique);
     expect(result.reviewIssues.some((i) => i.category === 'duplicate-name')).toBe(false);
+  });
+
+  it('does not hand the dropped entry comment to the item after it', () => {
+    const xml = `<resources>
+    <string name="greeting">First value</string>
+    <!-- about the second -->
+    <string name="greeting">Second value</string>
+    <string name="other">Other</string>
+</resources>
+`;
+    const { items } = parseAndroidXml(xml);
+    expect(items.map((i) => i.name)).toEqual(['greeting', 'other']);
+    // The comment describes the entry that was dropped, so no kept item may claim it.
+    expect(items[0].comment ?? '').toBe('');
+    expect(items[1].comment ?? '').toBe('');
+  });
+
+  it('writes the name once in the in-place export path as well', () => {
+    const xml = `<resources>
+    <string name="greeting">First value</string>
+    <!-- about the second -->
+    <string name="greeting">Second value</string>
+    <string name="other">Other</string>
+</resources>
+`;
+    const parsed = parseAndroidXml(xml);
+    const items = parsed.items.map((item) =>
+      item.type === 'string' ? { ...item, target: `T:${item.source}`, status: 'translated' as const } : item
+    );
+    const out = generateAndroidXml(items, defaultExportOptions, {
+      rawSourceXml: xml,
+      resourcesAttributes: parsed.resourcesAttributes,
+      indentStyle: parsed.indentStyle,
+      itemIndentStyle: parsed.itemIndentStyle,
+      items,
+      sourceLang: 'en',
+      targetLang: 'ar',
+    });
+    expect(out.match(/name="greeting"/g)).toHaveLength(1);
+    expect(out).toContain('T:First value');
+    expect(out).not.toContain('Second value');
+    expect(out).not.toContain('about the second');
+    expect(out).toContain('name="other"');
   });
 });
