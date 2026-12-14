@@ -8,10 +8,9 @@ import { getStoredItem, setStoredItem } from '../utils/storage/storage';
 import { applyAppTheme, getInitialAppTheme, AppTheme } from '../utils/ui/theme';
 import { translationPercent } from '../utils/ui/translationPercent';
 import { translatableItems } from '../utils/items/translatable';
-import { ProvidersPanel, getProviderDisplayName } from './ProvidersPanel';
-import { TranslationStatsSection } from './TranslationStatsSection';
-import { QaSection } from './QaSection';
+import { getProviderDisplayName } from './providers/providerDisplayName';
 import { APP_LANGUAGES, THEME_OPTIONS } from './headerOptions';
+import { Deferred, lazyScreen } from './Deferred';
 
 import { PWAInstallButton } from './PWAInstallButton';
 import { DemoBanner } from './DemoBanner';
@@ -20,10 +19,17 @@ import { Menu as MenuIcon } from 'lucide-react';
 import { SidebarIcon } from './SidebarIcon';
 import { getAllTranslationProviders, getActiveProviderId } from '../utils/translation/translator';
 import { useT, useCustomLanguages } from '../i18n/i18n';
-import AddLanguageModal from './AddLanguageModal';
-import FontPanel from './FontPanel';
 import { FontIcon } from './FontIcon';
 import { ACCENT_VARIANTS, applyAccentVariant, getDefaultVariantIndex, AccentColorId } from '../utils/editor/accentVariants';
+
+// Opened from the side menu, not drawn with the header: the provider settings panel (the largest piece of the
+// settings screen), the quality and progress sections, the font menu and the add-language dialog load when they
+// are first opened instead of with the app. Each one has its own boundary, so the header around it stays put.
+const ProvidersPanel = lazyScreen(() => import('./ProvidersPanel').then((m) => ({ default: m.ProvidersPanel })));
+const TranslationStatsSection = lazyScreen(() => import('./TranslationStatsSection').then((m) => ({ default: m.TranslationStatsSection })));
+const QaSection = lazyScreen(() => import('./QaSection').then((m) => ({ default: m.QaSection })));
+const FontPanel = lazyScreen(() => import('./FontPanel'));
+const AddLanguageModal = lazyScreen(() => import('./AddLanguageModal'));
 
 const ACCENT_COLORS = [
   { id: 'teal', label: 'Teal', labelAr: 'زمردي', swatchClass: 'bg-emerald-500' },
@@ -971,7 +977,11 @@ const HeaderBase: React.FC<HeaderProps> = ({
             </div>
 
             {/* Sub-menu Row: Default font (name, style, add / delete fonts) */}
-            {fontSubmenuOpen && <FontPanel targetLang={project.targetLang} uiLang={uiLang ?? appLang} sourceLang={project.sourceLang} />}
+            {fontSubmenuOpen && (
+              <Deferred>
+                <FontPanel targetLang={project.targetLang} uiLang={uiLang ?? appLang} sourceLang={project.sourceLang} />
+              </Deferred>
+            )}
 
             {/* Sub-menu Row: Language Options. Direction-driven: the add button holds the inline start and the tab
                 strip takes the inline end, so the strip always sits under the language button in either UI language. */}
@@ -1211,7 +1221,9 @@ const HeaderBase: React.FC<HeaderProps> = ({
                 </button>
               )}
 
-              <ProvidersPanel isAr={isAr} targetLang={project.targetLang} onChanged={() => setProvidersRevision((r) => r + 1)} />
+              <Deferred>
+                <ProvidersPanel isAr={isAr} targetLang={project.targetLang} onChanged={() => setProvidersRevision((r) => r + 1)} />
+              </Deferred>
 
               {/* Auto-Translate Option Toggle (Under Translate Providers) */}
               <button
@@ -1342,8 +1354,12 @@ const HeaderBase: React.FC<HeaderProps> = ({
                 </div>
               </button>
 
-              <TranslationStatsSection project={project} isAr={isAr} onSelectString={onSelectString} onResetItemHistory={onResetItemHistory} onClose={() => setRightDrawerOpen(false)} />
-              <QaSection project={project} isAr={isAr} onSelectString={onSelectString} onClose={() => setRightDrawerOpen(false)} />
+              <Deferred>
+                <TranslationStatsSection project={project} isAr={isAr} onSelectString={onSelectString} onResetItemHistory={onResetItemHistory} onClose={() => setRightDrawerOpen(false)} />
+              </Deferred>
+              <Deferred>
+                <QaSection project={project} isAr={isAr} onSelectString={onSelectString} onClose={() => setRightDrawerOpen(false)} />
+              </Deferred>
 
               {onOpenShortcuts && (
                 <button
@@ -1366,12 +1382,14 @@ const HeaderBase: React.FC<HeaderProps> = ({
             </div>
           </aside>
           {addLangOpen && (
-            <AddLanguageModal
-              activeCode={uiLang ?? appLang}
-              onClose={() => setAddLangOpen(false)}
-              onAdded={(code) => onAppLangChange?.(code)}
-              onRemoved={() => onAppLangChange?.('en')}
-            />
+            <Deferred>
+              <AddLanguageModal
+                activeCode={uiLang ?? appLang}
+                onClose={() => setAddLangOpen(false)}
+                onAdded={(code) => onAppLangChange?.(code)}
+                onRemoved={() => onAppLangChange?.('en')}
+              />
+            </Deferred>
           )}
         </div>
       )}
