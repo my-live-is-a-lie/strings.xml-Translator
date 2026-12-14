@@ -1,5 +1,5 @@
 import { debugIgnored } from '../utils/debug';
-import React, { useState, useEffect, useLayoutEffect, useRef, useMemo, lazy } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useRef, useMemo } from 'react';
 import { Archive, Upload, Download, Sparkles, Languages, Layers, LayoutList, Globe, FileDiff, Keyboard, ChevronDown, X, Palette, Contrast, Paintbrush, FolderOpen, TextCursorInput, SpellCheck } from 'lucide-react';
 import { TranslationProject } from '../types';
 
@@ -10,7 +10,7 @@ import { translationPercent } from '../utils/ui/translationPercent';
 import { translatableItems } from '../utils/items/translatable';
 import { getProviderDisplayName } from './providers/providerDisplayName';
 import { APP_LANGUAGES, THEME_OPTIONS } from './headerOptions';
-import { Deferred, withRetry } from './Deferred';
+import { Deferred, lazyScreen } from './Deferred';
 
 import { PWAInstallButton } from './PWAInstallButton';
 import { DemoBanner } from './DemoBanner';
@@ -25,11 +25,11 @@ import { ACCENT_VARIANTS, applyAccentVariant, getDefaultVariantIndex, AccentColo
 // Opened from the side menu, not drawn with the header: the provider settings panel (the largest piece of the
 // settings screen), the quality and progress sections, the font menu and the add-language dialog load when they
 // are first opened instead of with the app. Each one has its own boundary, so the header around it stays put.
-const ProvidersPanel = lazy(withRetry(() => import('./ProvidersPanel').then((m) => ({ default: m.ProvidersPanel }))));
-const TranslationStatsSection = lazy(withRetry(() => import('./TranslationStatsSection').then((m) => ({ default: m.TranslationStatsSection }))));
-const QaSection = lazy(withRetry(() => import('./QaSection').then((m) => ({ default: m.QaSection }))));
-const FontPanel = lazy(withRetry(() => import('./FontPanel')));
-const AddLanguageModal = lazy(withRetry(() => import('./AddLanguageModal')));
+const ProvidersPanel = lazyScreen(() => import('./ProvidersPanel').then((m) => ({ default: m.ProvidersPanel })));
+const TranslationStatsSection = lazyScreen(() => import('./TranslationStatsSection').then((m) => ({ default: m.TranslationStatsSection })));
+const QaSection = lazyScreen(() => import('./QaSection').then((m) => ({ default: m.QaSection })));
+const FontPanel = lazyScreen(() => import('./FontPanel'));
+const AddLanguageModal = lazyScreen(() => import('./AddLanguageModal'));
 
 const ACCENT_COLORS = [
   { id: 'teal', label: 'Teal', labelAr: 'زمردي', swatchClass: 'bg-emerald-500' },

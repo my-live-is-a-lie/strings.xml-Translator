@@ -1,6 +1,6 @@
 import { findCustomLanguage, isRtlLanguageCode, setActiveLanguage } from './i18n/i18n';
 import { upcomingUntranslated } from './utils/translation/suggestPrefetch';
-import React, { useState, useEffect, useMemo, useCallback, useRef, lazy } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { Header } from './components/Header';
 import { applyAppTheme, getInitialAppTheme, AppTheme } from './utils/ui/theme';
 import { applyAppDirection } from './utils/editor/direction';
@@ -11,7 +11,7 @@ import { isLockedItem } from './utils/items/translatable';
 import { saveToDevice } from './utils/storage/saveFile';
 import { exportXmlName } from './utils/language/multiLang';
 import { DialogSheetHandles } from './components/DialogSheetHandles';
-import { Deferred, withRetry } from './components/Deferred';
+import { Deferred, lazyScreen } from './components/Deferred';
 import { useEverOpened } from './hooks/useEverOpened';
 import { StringsListDrawer } from './components/StringsListDrawer';
 import { useGlobalShortcuts } from './hooks/useGlobalShortcuts';
@@ -66,15 +66,15 @@ import { useT } from './i18n/i18n';
 // never replaces the rest of the screen (the app shell, the strings list, the header). The dialogs are
 // also kept out of the tree until they are first opened (useEverOpened), because a lazy component starts
 // its import as soon as it renders, even while it renders nothing.
-const TranslationEditor = lazy(withRetry(() => import('./components/TranslationEditor').then((m) => ({ default: m.TranslationEditor }))));
-const TableView = lazy(withRetry(() => import('./components/TableView').then((m) => ({ default: m.TableView }))));
-const ImportModal = lazy(withRetry(() => import('./components/ImportModal').then((m) => ({ default: m.ImportModal }))));
-const FilesModal = lazy(withRetry(() => import('./components/FilesModal').then((m) => ({ default: m.FilesModal }))));
-const ExportModal = lazy(withRetry(() => import('./components/ExportModal').then((m) => ({ default: m.ExportModal }))));
-const MultiLanguageModal = lazy(withRetry(() => import('./components/MultiLanguageModal').then((m) => ({ default: m.MultiLanguageModal }))));
-const UpdateSourceModal = lazy(withRetry(() => import('./components/UpdateSourceModal').then((m) => ({ default: m.UpdateSourceModal }))));
-const ShortcutsModal = lazy(withRetry(() => import('./components/ShortcutsModal').then((m) => ({ default: m.ShortcutsModal }))));
-const LanguageSelectorModal = lazy(withRetry(() => import('./components/LanguageSelectorModal').then((m) => ({ default: m.LanguageSelectorModal }))));
+const TranslationEditor = lazyScreen(() => import('./components/TranslationEditor').then((m) => ({ default: m.TranslationEditor })));
+const TableView = lazyScreen(() => import('./components/TableView').then((m) => ({ default: m.TableView })));
+const ImportModal = lazyScreen(() => import('./components/ImportModal').then((m) => ({ default: m.ImportModal })));
+const FilesModal = lazyScreen(() => import('./components/FilesModal').then((m) => ({ default: m.FilesModal })));
+const ExportModal = lazyScreen(() => import('./components/ExportModal').then((m) => ({ default: m.ExportModal })));
+const MultiLanguageModal = lazyScreen(() => import('./components/MultiLanguageModal').then((m) => ({ default: m.MultiLanguageModal })));
+const UpdateSourceModal = lazyScreen(() => import('./components/UpdateSourceModal').then((m) => ({ default: m.UpdateSourceModal })));
+const ShortcutsModal = lazyScreen(() => import('./components/ShortcutsModal').then((m) => ({ default: m.ShortcutsModal })));
+const LanguageSelectorModal = lazyScreen(() => import('./components/LanguageSelectorModal').then((m) => ({ default: m.LanguageSelectorModal })));
 
 const TYPING_COALESCE_MS = 700;
 
