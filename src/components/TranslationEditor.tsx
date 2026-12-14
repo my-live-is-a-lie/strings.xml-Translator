@@ -319,8 +319,10 @@ export const TranslationEditor: React.FC<TranslationEditorProps> = ({
     keyTimer.current = setTimeout(() => setOpenKeyId(null), 5000);
   };
   const [copiedTarget, setCopiedTarget] = useState(false);
-  // Set when the clipboard could not be read at all: nothing was pasted, and the box is untouched.
-  const [pasteFailed, setPasteFailed] = useState(false);
+  // The string whose paste could not read the clipboard: nothing was pasted and the box is untouched. Keyed by
+  // the string so the notice cannot follow the user to the next one.
+  const [pasteFailedFor, setPasteFailedFor] = useState<string | null>(null);
+  const pasteFailed = pasteFailedFor === item.id;
   const [showSavedFeedback, setShowSavedFeedback] = useState(false);
   const [saveGuard, setSaveGuard] = useState<{ notes: FixNote[]; remaining: QaIssue[]; empty?: boolean; hard?: boolean; itemId?: string } | null>(null);
   const ackedIssuesRef = useRef('');
@@ -527,13 +529,14 @@ export const TranslationEditor: React.FC<TranslationEditorProps> = ({
     setDirection(expectedDirection);
   }
 
-  // Reset cursor refs when item changes
+  // The paste notice clears itself after a few seconds.
   useEffect(() => {
     if (!pasteFailed) return;
-    const timer = setTimeout(() => setPasteFailed(false), 5000);
+    const timer = setTimeout(() => setPasteFailedFor(null), 5000);
     return () => clearTimeout(timer);
   }, [pasteFailed]);
 
+  // Reset cursor refs when item changes
   useEffect(() => {
     lastCursorRef.current = null;
     activeLineMarkerRef.current = null;
@@ -1443,6 +1446,9 @@ export const TranslationEditor: React.FC<TranslationEditorProps> = ({
   // - If the input box does NOT have a type line marker active in it: replace any existing text with clipboard text.
   // - If there IS a type line marker active in the text box: paste from that line marker without removing existing text.
   const handlePasteTarget = async () => {
+    // A new attempt owns the notice: an old one must not sit there through a successful paste, and a
+    // second failure must restart the timer instead of inheriting the first one's.
+    setPasteFailedFor(null);
     // Snapshot active line marker state right when Paste is triggered
     const activeMarker = activeLineMarkerRef.current;
     const activeElement = typeof document !== 'undefined' ? document.activeElement : null;
@@ -1453,7 +1459,7 @@ export const TranslationEditor: React.FC<TranslationEditorProps> = ({
     // Nothing is pasted unless the clipboard was actually read: a stale substitute would land on the wrong
     // string and be saved. An empty clipboard is not an error, it just has nothing to give.
     if (outcome.kind === 'failed') {
-      setPasteFailed(true);
+      setPasteFailedFor(item.id);
       return;
     }
     if (outcome.kind === 'empty') return;

@@ -43,6 +43,14 @@ describe('readClipboardText', () => {
     expect(native.read).not.toHaveBeenCalled();
   });
 
+  it('reads an empty clipboard as empty, not as a failure', async () => {
+    native.isNative.mockReturnValue(true);
+    // The Android and iOS plugins reject with this message when there is no text to read.
+    native.read.mockRejectedValue(new Error('There is no data on the clipboard'));
+
+    await expect(readClipboardText()).resolves.toBe('');
+  });
+
   it('passes a refused read on to the caller instead of inventing text', async () => {
     native.isNative.mockReturnValue(false);
     vi.stubGlobal('navigator', {
