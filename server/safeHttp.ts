@@ -9,9 +9,70 @@ import net from 'node:net';
 
 const MAX_RESPONSE_BYTES = 1_000_000;
 
+/** Bytes of any IPv4 notation (dotted, octal, hex, integer, short form), or null. */
+function parseIPv4Bytes(input: string): number[] | null {
+  const parts = input.split('.');
+  if (parts.length === 0 || parts.length > 4) return null;
+  const numbers: number[] = [];
+  for (const part of parts) {
+    if (!/^(0x[0-9a-f]+|\d+)$/i.test(part)) return null;
+    const value = part.toLowerCase().startsWith('0x')
+      ? parseInt(part.slice(2), 16)
+      : part.length > 1 && part.startsWith('0')
+        ? parseInt(part.slice(1), 8) // 0177 is octal for 127
+        : parseInt(part, 10);
+    if (!Number.isFinite(value) || value < 0) return null;
+    numbers.push(value);
+  }
+  const last = numbers.pop() as number;
+  if (numbers.some((n) => n > 255)) return null;
+  const free = 4 - numbers.length; // bytes the last number has to fill
+  if (last >= 256 ** free) return null;
+  const bytes = [...numbers];
+  for (let i = free - 1; i >= 0; i--) bytes.push(Math.floor(last / 256 ** i) % 256);
+  return bytes;
+}
+
+/** Bytes of any IPv6 notation (compressed, expanded, zone id, embedded IPv4), or null. */
+function parseIPv6Bytes(input: string): number[] | null {
+  let text = input;
+  const zone = text.indexOf('%');
+  if (zone >= 0) text = text.slice(0, zone);
+  if (text.startsWith('[') && text.endsWith(']')) text = text.slice(1, -1);
+  const halves = text.split('::');
+  if (halves.length > 2) return null;
+  const groupsOf = (part: string): number[] | null => {
+    if (part === '') return [];
+    const groups: number[] = [];
+    for (const group of part.split(':')) {
+      if (group.includes('.')) {
+        const v4 = parseIPv4Bytes(group);
+        if (!v4) return null;
+        groups.push(v4[0] * 256 + v4[1], v4[2] * 256 + v4[3]);
+      } else {
+        if (!/^[0-9a-f]{1,4}$/i.test(group)) return null;
+        groups.push(parseInt(group, 16));
+      }
+    }
+    return groups;
+  };
+  const head = groupsOf(halves[0]);
+  if (!head) return null;
+  const tail = halves.length === 2 ? groupsOf(halves[1]) : [];
+  if (!tail) return null;
+  const given = head.length + tail.length;
+  if (halves.length === 2 ? given > 7 : given !== 8) return null;
+  const groups = halves.length === 2 ? [...head, ...new Array(8 - given).fill(0), ...tail] : head;
+  const bytes: number[] = [];
+  for (const group of groups) bytes.push(Math.floor(group / 256), group % 256);
+  return bytes;
+}
+
+/** True for every address a server-side request must not reach, whatever notation it arrives in. */
 export function isBlockedAddress(address: string): boolean {
-  if (net.isIPv4(address)) {
-    const [a, b] = address.split('.').map(Number);
+  const v4 = parseIPv4Bytes(address);
+  if (v4) {
+    const [a, b] = v4;
     return (
       a === 0 ||
       a === 10 ||
@@ -25,14 +86,22 @@ export function isBlockedAddress(address: string): boolean {
       a >= 224 // multicast and reserved
     );
   }
-  if (net.isIPv6(address)) {
-    const lower = address.toLowerCase();
-    if (lower === '::' || lower === '::1') return true;
-    const mapped = lower.match(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/);
-    if (mapped) return isBlockedAddress(mapped[1]);
-    return lower.startsWith('fc') || lower.startsWith('fd') || lower.startsWith('fe8') || lower.startsWith('fe9') || lower.startsWith('fea') || lower.startsWith('feb') || lower.startsWith('ff');
+  const v6 = parseIPv6Bytes(address);
+  if (!v6) return true; // not an IP at all: refuse
+  const mapped = v6.slice(0, 10).every((byte) => byte === 0) && v6[10] === 0xff && v6[11] === 0xff; // ::ffff:a.b.c.d
+  const compatible = v6.slice(0, 12).every((byte) => byte === 0); // ::a.b.c.d, and :: / ::1
+  if (mapped || compatible) return isBlockedAddress(v6.slice(12).join('.'));
+  if (v6[0] === 0x20 && v6[1] === 0x02) return isBlockedAddress(v6.slice(2, 6).join('.')); // 2002::/16 6to4 carries an IPv4 address
+  if (v6[0] === 0x00 && v6[1] === 0x64 && v6[2] === 0xff && v6[3] === 0x9b && v6[4] === 0x00 && v6[5] === 0x01) {
+    return true; // 64:ff9b:1::/48 local-use NAT64
   }
-  return true; // not an IP at all: refuse
+  if (v6[0] === 0x00 && v6[1] === 0x64 && v6[2] === 0xff && v6[3] === 0x9b && v6.slice(4, 12).every((byte) => byte === 0)) {
+    return isBlockedAddress(v6.slice(12).join('.')); // 64:ff9b::/96 NAT64 carries an IPv4 address
+  }
+  if (v6[0] === 0xfc || v6[0] === 0xfd) return true; // fc00::/7 unique local
+  if (v6[0] === 0xfe && (v6[1] & 0xc0) === 0xc0) return true; // fec0::/10 site-local (deprecated)
+  if (v6[0] === 0xfe && (v6[1] & 0xc0) === 0x80) return true; // fe80::/10 link-local
+  return v6[0] === 0xff; // ff00::/8 multicast
 }
 
 /** Parses and validates the instance URL; returns a normalized base without trailing slash. */
