@@ -25,7 +25,33 @@ let dbRef: IDBDatabase | null = null;
 let initPromise: Promise<void> | null = null;
 let masterKeyPromise: Promise<CryptoKey | null> | null = null;
 let vaultReady = false;
-let storageInitDone = false;
+
+/**
+ * Whether the store has been read yet. Nothing is written until it has.
+ *
+ * The app renders after a short wait even when IndexedDB is slow, and what it reads in that window can be a
+ * short list: the file list it holds is then missing entries it never saw. Writing that list back would drop
+ * them, and the next session would take their bodies for orphans and delete them.
+ */
+export type StorageInitState = 'pending' | 'ready' | 'failed';
+let initState: StorageInitState = 'pending';
+
+/** Writes made before the store was readable: the newest value per key, in the order the keys were first written. */
+const deferredWrites = new Map<string, { value?: string; remove?: boolean }>();
+
+const readyListeners = new Set<() => void>();
+
+/** Told once, when the store has been read and its writes are being applied. */
+export function onStorageReady(listener: () => void): () => void {
+  if (initState === 'ready') {
+    listener();
+    return () => undefined;
+  }
+  readyListeners.add(listener);
+  return () => {
+    readyListeners.delete(listener);
+  };
+}
 
 // ---------- IndexedDB helpers ----------
 
@@ -107,7 +133,11 @@ export function initStorage(): Promise<void> {
   if (!initPromise) {
     initPromise = (async () => {
       dbRef = await openDb();
-      if (!dbRef) return; // Falls back to localStorage for everything
+      if (!dbRef) {
+        // No IndexedDB at all: localStorage is the store, so there is nothing to read before writing.
+        initState = 'ready';
+        return;
+      }
       await getMasterKey();
 
       for (const { key, value } of await idbGetAllEntries<string>(KV_STORE)) {
@@ -135,20 +165,52 @@ export function initStorage(): Promise<void> {
         const plain = await decryptSecret(value).catch(() => null);
         if (plain !== null) secretCache.set(key, plain);
       }
+      initState = 'ready';
     })()
       .catch((err) => {
-        console.error('Storage initialization failed; using localStorage only:', err);
+        // The store could not be read, so what it holds is unknown: nothing is written over it.
+        initState = 'failed';
+        console.error('Storage initialization failed; nothing will be written over it:', err);
+        updateSaveHealth();
       })
       .finally(() => {
-        storageInitDone = true;
+        if (initState === 'ready') void flushDeferredWrites();
       });
   }
   return initPromise;
 }
 
-/** True once `initStorage` has finished (or given up). Before that, removals may not reach IndexedDB. */
+/** True once `initStorage` has read the store. Before that (and after a failed init) nothing is written. */
 export function isStorageInitialized(): boolean {
-  return storageInitDone;
+  return initState === 'ready';
+}
+
+/** Whether the store is still being read, is readable, or could not be read at all. */
+export function getStorageInitState(): StorageInitState {
+  return initState;
+}
+
+/**
+ * Applies the writes that were held while the store was being read, in the order their keys were first
+ * written, with the value the key holds now.
+ */
+async function flushDeferredWrites(): Promise<void> {
+  for (const [key, op] of [...deferredWrites]) {
+    deferredWrites.delete(key);
+    if (op.remove) await idbDelete(KV_STORE, key).catch(() => undefined);
+    else {
+      const value = memoryStore.get(key) ?? op.value;
+      if (value !== undefined) await persistKv(key, value);
+    }
+  }
+  for (const listener of [...readyListeners]) {
+    try {
+      listener();
+    } catch (err) {
+      debugIgnored('storage-ready', err);
+    }
+  }
+  readyListeners.clear();
 }
 
 // ---------- Save health ----------
@@ -180,7 +242,7 @@ export function subscribeSaveHealth(listener: () => void): () => void {
  * that are still failing, so a small write that goes through cannot clear a warning that is still true.
  */
 function updateSaveHealth(): void {
-  const next: SaveHealth = failedKeys.size > 0 ? 'failed' : 'ok';
+  const next: SaveHealth = initState === 'failed' || failedKeys.size > 0 ? 'failed' : 'ok';
   if (next === saveHealth) return;
   saveHealth = next;
   // One listener that throws must not keep the others from hearing the change.
@@ -200,6 +262,12 @@ const writeAttempts = new Map<string, number>();
 
 /** Writes one value to IndexedDB, or to localStorage when IndexedDB is unavailable or refuses it. */
 async function persistKv(key: string, value: string): Promise<void> {
+  if (initState === 'pending') {
+    // The store has not been read yet: keep the newest value and write it once it has been.
+    deferredWrites.set(key, { value });
+    return;
+  }
+  if (initState === 'failed') return; // never write over a store that could not be read
   const isWork = isWorkKey(key);
   // A slow write that fails after a newer write of the same key succeeded must not put the warning back.
   const attempt = (writeAttempts.get(key) ?? 0) + 1;
@@ -354,6 +422,11 @@ export function removeStoredItem(key: string): void {
   } catch (err) {
     debugIgnored('storage', err);
   }
+  if (initState === 'pending') {
+    deferredWrites.set(key, { remove: true });
+    return;
+  }
+  if (initState === 'failed') return;
   void idbDelete(KV_STORE, key).catch(() => undefined);
 }
 

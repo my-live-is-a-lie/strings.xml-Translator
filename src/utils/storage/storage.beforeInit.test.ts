@@ -1,0 +1,232 @@
+// @vitest-environment jsdom
+// The app draws after a short wait even when IndexedDB is slow, and the file list it reads in that window can
+// be a short one. Writing that list back would drop the files it never saw, and the next session would take
+// their bodies for orphans and delete them. These tests pin the three ways out: a save made before the store
+// is readable is applied after it (merged with what is stored), a short list never overwrites the stored one,
+// and a failed init writes nothing at all.
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { StoredXmlFile } from '../../types';
+import { FILE_BODY_PREFIX, SAVED_FILES_STORAGE_KEY } from './storageKeys';
+
+type StorageModule = typeof import('./storage');
+type FilesStorageModule = typeof import('./filesStorage');
+
+/** An IndexedDB stub that keeps one map per object store, and can be told to fail every read. */
+function memoryDb(failReads = false) {
+  const stores = new Map<string, Map<string, unknown>>();
+  const storeOf = (name: string): Map<string, unknown> => {
+    let store = stores.get(name);
+    if (!store) {
+      store = new Map();
+      stores.set(name, store);
+    }
+    return store;
+  };
+  const db = {
+    objectStoreNames: { contains: () => true },
+    transaction: (name: string) => {
+      const rows = storeOf(name);
+      const tx: {
+        error: Error | null;
+        oncomplete: null | (() => void);
+        onerror: null | (() => void);
+        onabort: null | (() => void);
+        objectStore: () => unknown;
+      } = { error: null, oncomplete: null, onerror: null, onabort: null, objectStore: () => undefined };
+      tx.objectStore = () => ({
+        put: (value: unknown, key: string) => {
+          rows.set(key, value);
+          queueMicrotask(() => tx.oncomplete?.());
+        },
+        delete: (key: string) => {
+          rows.delete(key);
+          queueMicrotask(() => tx.oncomplete?.());
+        },
+        get: () => {
+          const request = { result: undefined as unknown, onsuccess: null as null | (() => void), onerror: null };
+          queueMicrotask(() => request.onsuccess?.());
+          return request;
+        },
+        openCursor: () => {
+          const request = {
+            result: null as unknown,
+            onsuccess: null as null | (() => void),
+            onerror: null as null | (() => void),
+          };
+          if (failReads) {
+            queueMicrotask(() => request.onerror?.());
+            return request;
+          }
+          const entries = [...rows.entries()];
+          let index = 0;
+          const step = (): void => {
+            if (index >= entries.length) {
+              request.result = null;
+              request.onsuccess?.();
+              return;
+            }
+            const [key, value] = entries[index++];
+            request.result = { key, value, continue: () => queueMicrotask(step) };
+            request.onsuccess?.();
+          };
+          queueMicrotask(step);
+          return request;
+        },
+      });
+      return tx;
+    },
+  } as unknown as IDBDatabase;
+  return { db, stores, kv: () => storeOf('kv') };
+}
+
+function installIndexedDb(db: IDBDatabase): void {
+  (globalThis as { indexedDB?: IDBFactory }).indexedDB = {
+    open: () => {
+      const request = {
+        result: db,
+        onsuccess: null as null | (() => void),
+        onerror: null,
+        onupgradeneeded: null,
+        onblocked: null,
+      };
+      queueMicrotask(() => request.onsuccess?.());
+      return request;
+    },
+  } as unknown as IDBFactory;
+}
+
+/** A fresh copy of both modules, so the store starts unread and no listener survives the previous test. */
+async function freshModules(db: IDBDatabase): Promise<{ storage: StorageModule; files: FilesStorageModule }> {
+  installIndexedDb(db);
+  vi.resetModules();
+  const storage = await import('./storage');
+  const files = await import('./filesStorage');
+  return { storage, files };
+}
+
+const fileA: StoredXmlFile = {
+  id: 'a',
+  name: 'First.xml',
+  createdAt: 1,
+  lastModified: 1,
+  targetLang: 'ar',
+  sourceLang: 'en',
+  project: { id: 'proj_a', name: 'First', items: [] },
+  originalItems: [],
+  originalRawXml: '<resources />',
+} as unknown as StoredXmlFile;
+
+const fileB: StoredXmlFile = {
+  id: 'b',
+  name: 'Second.xml',
+  createdAt: 2,
+  lastModified: 2,
+  targetLang: 'ar',
+  sourceLang: 'en',
+  project: { id: 'proj_b', name: 'Second', items: [] },
+  originalItems: [],
+  originalRawXml: '<resources />',
+} as unknown as StoredXmlFile;
+
+/** The list entry as `saveStoredFiles` writes it: everything but the body. */
+const metaOf = (file: StoredXmlFile) => {
+  const { project, originalItems, originalRawXml, ...rest } = file;
+  void project;
+  void originalItems;
+  void originalRawXml;
+  return rest;
+};
+
+const storedIds = (kv: Map<string, unknown>): string[] =>
+  JSON.parse(String(kv.get(SAVED_FILES_STORAGE_KEY) ?? '[]')).map((entry: { id: string }) => entry.id);
+
+beforeEach(() => {
+  localStorage.clear();
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  delete (globalThis as { indexedDB?: IDBFactory }).indexedDB;
+  localStorage.clear();
+});
+
+describe('saving before the store has been read', () => {
+  it('holds the list and applies it after init, merged with what is stored', async () => {
+    const { db, kv } = memoryDb();
+    kv().set(SAVED_FILES_STORAGE_KEY, JSON.stringify([metaOf(fileA)]));
+    kv().set(FILE_BODY_PREFIX + 'a', JSON.stringify({ project: fileA.project, originalItems: [], originalRawXml: '<resources />' }));
+    const { storage, files } = await freshModules(db);
+
+    // The store has not been read yet: the app sees no files, and asks to save the one it imported.
+    expect(storage.getStorageInitState()).toBe('pending');
+    expect(files.getStoredFiles()).toEqual([]);
+    files.saveStoredFiles([fileB]);
+
+    // Nothing reached storage while the store was unread.
+    expect(storedIds(kv())).toEqual(['a']);
+    expect(kv().has(FILE_BODY_PREFIX + 'b')).toBe(false);
+
+    await storage.initStorage();
+    storage.flushStoredWrites();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    // The held list was applied on top of the stored one, and neither file was lost.
+    expect(storage.getStorageInitState()).toBe('ready');
+    expect(storedIds(kv())).toEqual(['b', 'a']);
+    expect(kv().has(FILE_BODY_PREFIX + 'b')).toBe(true);
+    expect(kv().has(FILE_BODY_PREFIX + 'a')).toBe(true);
+  });
+
+  it('never writes a short list over the stored one', async () => {
+    const { db, kv } = memoryDb();
+    kv().set(SAVED_FILES_STORAGE_KEY, JSON.stringify([metaOf(fileA)]));
+    kv().set(FILE_BODY_PREFIX + 'a', JSON.stringify({ project: fileA.project, originalItems: [], originalRawXml: '<resources />' }));
+    const { storage, files } = await freshModules(db);
+
+    // A read that comes back empty, and a save of that empty list: the shape of the bug this guards against.
+    files.getStoredFiles();
+    files.saveStoredFiles([]);
+
+    await storage.initStorage();
+    storage.flushStoredWrites();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(storedIds(kv())).toEqual(['a']);
+    expect(kv().has(FILE_BODY_PREFIX + 'a')).toBe(true);
+    expect(files.getStoredFiles().map((file) => file.id)).toEqual(['a']);
+  });
+
+  it('tells the app once the held list has been applied', async () => {
+    const { db, kv } = memoryDb();
+    kv().set(SAVED_FILES_STORAGE_KEY, JSON.stringify([metaOf(fileA)]));
+    const { storage, files } = await freshModules(db);
+    const reloaded = vi.fn();
+    files.subscribeStoredFilesReloaded(reloaded);
+
+    files.saveStoredFiles([fileB]);
+    await storage.initStorage();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(reloaded).toHaveBeenCalledTimes(1);
+    expect(files.getStoredFiles().map((file) => file.id).sort()).toEqual(['a', 'b']);
+  });
+});
+
+describe('when init fails', () => {
+  it('writes nothing over the store and says the work is not being saved', async () => {
+    const { db, kv } = memoryDb(true); // every read fails
+    kv().set(SAVED_FILES_STORAGE_KEY, JSON.stringify([metaOf(fileA)]));
+    const { storage, files } = await freshModules(db);
+
+    await storage.initStorage();
+    expect(storage.getStorageInitState()).toBe('failed');
+    expect(storage.getSaveHealth()).toBe('failed');
+
+    files.saveStoredFiles([fileB]);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    // The store still holds exactly what it held, and no body was written over it.
+    expect(storedIds(kv())).toEqual(['a']);
+    expect(kv().has(FILE_BODY_PREFIX + 'b')).toBe(false);
+  });
+});

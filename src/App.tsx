@@ -51,6 +51,7 @@ import {
   resetStoredFileToOriginal,
   extractAppNameFromItems,
   firstReadableFile,
+  subscribeStoredFilesReloaded,
 } from './utils/storage/filesStorage';
 import {
   getAutoTranslateEnabled,
@@ -346,6 +347,19 @@ export default function App() {
   useEffect(() => {
     storedFilesRef.current = storedFiles;
   }, [storedFiles]);
+
+  // The store can finish loading after the app has drawn, and the list read then was a short one. Once the
+  // store is readable the held save has been merged into it, so the list is re-read here instead of being
+  // written back short on the next edit.
+  useEffect(
+    () =>
+      subscribeStoredFilesReloaded(() => {
+        const fresh = getStoredFiles();
+        storedFilesRef.current = fresh;
+        setStoredFiles(fresh);
+      }),
+    [],
+  );
 
   useEffect(() => {
     saveCurrentProject(project);

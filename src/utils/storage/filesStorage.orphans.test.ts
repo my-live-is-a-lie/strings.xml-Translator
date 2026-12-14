@@ -10,7 +10,11 @@ import { FILE_BODY_PREFIX, SAVED_FILES_STORAGE_KEY } from './storageKeys';
 let storageReady = true;
 vi.mock('./storage', async (importOriginal) => {
   const actual = await importOriginal<Record<string, unknown>>();
-  return { ...actual, isStorageInitialized: () => storageReady };
+  return {
+    ...actual,
+    isStorageInitialized: () => storageReady,
+    getStorageInitState: () => (storageReady ? 'ready' : 'pending'),
+  };
 });
 
 type StorageModule = typeof import('./storage');
