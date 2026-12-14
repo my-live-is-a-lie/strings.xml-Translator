@@ -147,6 +147,12 @@ const waitForCall = async (spy: { mock: { calls: unknown[][] } }, what: string, 
     });
   }
 };
+// Waiting for the first call only proves the first call happened. A handler that runs twice (a double click,
+// a re-run) would land its second call after that wait, so the count is checked after a short settle.
+const settle = () =>
+  act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  });
 
 describe('copying the export', () => {
   it('copies the whole XML while the warnings are still unacknowledged', async () => {
@@ -260,9 +266,11 @@ describe('saving the export', () => {
 
     await click(save, '#export-save-btn');
     await waitForCall(saveSpy, 'the download');
+    await settle();
     expect(saveSpy).toHaveBeenCalledTimes(1);
     await click(share, '#export-share-btn');
     await waitForCall(shareSpy, 'the share sheet');
+    await settle();
     expect(shareSpy).toHaveBeenCalledTimes(1);
   });
 });
