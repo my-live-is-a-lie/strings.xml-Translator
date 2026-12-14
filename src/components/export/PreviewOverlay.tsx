@@ -10,7 +10,6 @@ import type { PreviewIssue, OverlayRect } from './overlayGeometry';
 import { CONTROL_GAP, GUTTER_INSET, HIT_AREA, MIN_NOTE_WIDTH, STRIP_H, STRIP_IN_DELAY, STRIP_MS } from './overlayGeometry';
 
 type RowWindow = { start: number; end: number; top: number; bottom: number };
-export type ExportSaveState = 'idle' | 'working' | 'documents' | 'download' | 'error' | 'share-error';
 
 export const PreviewOverlay: React.FC<{
   t: (key: string, ...args: unknown[]) => string;

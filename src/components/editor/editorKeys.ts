@@ -17,4 +17,12 @@ export const icuPathKey = (path: IcuFieldPath): string => path.map((p) => (p ===
 export const icuPathFromKey = (key: string): IcuFieldPath =>
   key.split(':').map((s) => (s === 't' ? null : Number(s))) as IcuFieldPath;
 
+/**
+ * Characters a clause body or a text run cannot hold without changing the block's structure.
+ * The fields view promises that its structure cannot be broken by typing, so a stray `{`/`}`
+ * would silently reassemble into a damaged block: the fields view would then disappear (its
+ * model no longer parses) and the hard save gate would refuse the string, a dead end the user
+ * never chose. Braces are stripped as they are typed; the Raw text view stays the way to add or
+ * remove clauses on purpose.
+ */
 export const stripIcuStructureChars = (value: string): string => value.replace(/[{}]/g, '');

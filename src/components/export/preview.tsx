@@ -6,11 +6,11 @@ import { TriangleAlert } from 'lucide-react';
 import { isolateRuns, tokenClassName, type Token as XmlToken } from '../HighlightedXml';
 import type { SearchHit } from '../../utils/xml/previewLines';
 import type { PreviewIssue } from './overlayGeometry';
+import { BAR_W, GUTTER_GAP, OVERLAY_EASE, OVERLAY_MS } from './overlayGeometry';
 
-export const OVERLAY_MS = 240;
-export const OVERLAY_EASE = 'cubic-bezier(0.05, 0.7, 0.1, 1)';
-export const GUTTER_GAP = 4;
-export const BAR_W = 3;
+// The overlay's timing and gutter numbers belong to overlayGeometry, which every overlay piece reads.
+// They are re-exported here so a row that needs one does not import from two places.
+export { OVERLAY_MS, OVERLAY_EASE, GUTTER_GAP, BAR_W };
 
 export type PreviewRowData = {
   index: number;

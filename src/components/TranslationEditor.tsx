@@ -23,7 +23,6 @@ import { useSuggest } from '../hooks/useSuggest';
 import {
   assembleIcuFields,
   getIcuFieldModel,
-  getIcuLeafValue,
   getIcuTextRunAtPath,
   icuFieldsAreEmpty,
   setIcuLeafValue,
@@ -57,13 +56,17 @@ import { useT } from '../i18n/i18n';
 import { SourceLanguagePicker } from './SourceLanguagePicker';
 import { sourceLangLabel } from '../shared/sourceLang';
 import { EditorStatusBar } from './editor/EditorStatusBar';
-import { startsRtl, icuPathKey, stripIcuStructureChars } from './editor/editorKeys';
+import { SourceHighlights } from './editor/SourceHighlights';
+import { insertIcuField, recordIcuCursorIn, registerIcuFieldIn, type LastCursor } from './editor/icuFields';
+import { startsRtl, icuPathKey, icuPathFromKey, stripIcuStructureChars } from './editor/editorKeys';
 import { pluralSourceBoxesFor } from './editor/draftState';
 import {
   PLURAL_QUANTITY_LABELS_AR,
   PLURAL_QUANTITY_LABELS_EN,
   PLURAL_CATEGORY_NAMES_AR,
   PLURAL_CATEGORY_NAMES_EN,
+} from './editor/pluralLabels';
+import {
   itemTextEquals,
   hasAnyText,
   draftStoredBaseline,
@@ -162,15 +165,7 @@ export const TranslationEditor: React.FC<TranslationEditorProps> = ({
     setBarItemId(item.id);
     setBarField(null);
   }
-  const lastCursorRef = useRef<{
-    fieldType: 'string' | 'plural' | 'array' | 'icu';
-    quantity?: string;
-    index?: number;
-    /** Set for the ICU branch editor: path of the leaf that was last focused (`null` marks a text run). */
-    icuField?: IcuFieldPath;
-    start: number;
-    end: number;
-  } | null>(null);
+  const lastCursorRef = useRef<LastCursor | null>(null);
 
   // Track whether an input box currently has an active type line marker (blinking caret) inside it
   const activeLineMarkerRef = useRef<{
@@ -559,14 +554,6 @@ export const TranslationEditor: React.FC<TranslationEditorProps> = ({
   const icuFieldsActive = draftItem.type === 'string' && icuModel !== null && !icuRawView;
 
   // Reassembles the whole string from one edited field and hands it to the normal string handler
-  /**
-   * Characters a clause body or a text run cannot hold without changing the block's structure.
-   * The fields view promises that its structure cannot be broken by typing, so a stray `{`/`}`
-   * would silently reassemble into a damaged block: the fields view would then disappear (its
-   * model no longer parses) and the hard save gate would refuse the string — a dead end the user
-   * never chose. Braces are stripped as they are typed; the Raw text view stays the way to add or
-   * remove clauses on purpose.
-   */
 
   const handleIcuFieldChange = (path: IcuFieldPath, typedValue: string) => {
     if (!icuModel || draftItem.translatable === false) return;
@@ -588,72 +575,14 @@ export const TranslationEditor: React.FC<TranslationEditorProps> = ({
     handleSingleTextChange(icuFieldsAreEmpty(next) ? '' : assembleIcuFields(next));
   };
 
-  // A leaf's registry key encodes its path (`null` — a text run — as `t`): `0:1:0:t` is the text
-  // run inside clause 1 of block 0, and nesting adds two segments per level.
-  const icuPathFromKey = (key: string): IcuFieldPath => key.split(':').map((s) => (s === 't' ? null : Number(s)));
-
   // Remembers a branch field's textarea and sizes it to its content (same as the plural fields)
-  const registerIcuField = (key: string, el: HTMLTextAreaElement | null) => {
-    icuTextareaRefs.current[key] = el;
-    if (el) {
-      const currentMin = parseFloat(el.style.minHeight) || 0;
-      el.style.height = 'auto';
-      const borderOffset = el.offsetHeight - el.clientHeight;
-      el.style.height = `${Math.max(el.scrollHeight + borderOffset, currentMin)}px`;
-    }
-  };
-
-  const recordIcuCursor = (el: HTMLTextAreaElement | null, path: IcuFieldPath) => {
-    if (!el) return;
-    lastCursorRef.current = {
-      fieldType: 'icu',
-      icuField: path,
-      start: typeof el.selectionStart === 'number' ? el.selectionStart : el.value.length,
-      end: typeof el.selectionEnd === 'number' ? el.selectionEnd : el.value.length,
-    };
-  };
-
-  // Inserts text at the caret of the focused (or last focused) branch field; false when there is none
-  const insertIntoIcuField = (charToInsert: string): boolean => {
-    if (!icuModel) return false;
-    const refs = icuTextareaRefs.current;
-    let path: IcuFieldPath | null = null;
-    let caret: { start: number; end: number } | null = null;
-    const focusedKey = Object.keys(refs).find((k) => refs[k] && refs[k] === document.activeElement);
-    if (focusedKey) {
-      path = icuPathFromKey(focusedKey);
-    } else if (lastCursorRef.current?.fieldType === 'icu' && lastCursorRef.current.icuField) {
-      path = lastCursorRef.current.icuField;
-      caret = lastCursorRef.current;
-    }
-    if (!path) return false;
-    const el = refs[icuPathKey(path)];
-    const text = getIcuLeafValue(icuModel, path);
-    if (!el || text === null || text === undefined) return false;
-    const start = caret ? Math.min(caret.start, text.length) : el.selectionStart;
-    const end = caret ? Math.min(caret.end, text.length) : el.selectionEnd;
-    let newText: string;
-    let newCursor = start + charToInsert.length;
-    if (charToInsert === '( - )' && start !== end) {
-      const selected = text.substring(start, end);
-      newText = text.substring(0, start) + `(${selected})` + text.substring(end);
-      newCursor = start + selected.length + 2;
-    } else if (charToInsert === '( - )') {
-      newText = text.substring(0, start) + '( - )' + text.substring(end);
-      newCursor = start + 5;
-    } else {
-      newText = text.substring(0, start) + charToInsert + text.substring(end);
-    }
-    lastCursorRef.current = { fieldType: 'icu', icuField: path, start: newCursor, end: newCursor };
-    handleIcuFieldChange(path, newText);
-    setTimeout(() => {
-      adjustTextareaHeight(el);
-      el.focus();
-      el.setSelectionRange(newCursor, newCursor);
-    }, 0);
-    return true;
-  };
-
+  // Thin wrappers keep the call sites in the JSX unchanged; the work itself lives in editor/icuFields.
+  const registerIcuField = (key: string, el: HTMLTextAreaElement | null) =>
+    registerIcuFieldIn(icuTextareaRefs, key, el);
+  const recordIcuCursor = (el: HTMLTextAreaElement | null, path: IcuFieldPath) =>
+    recordIcuCursorIn(lastCursorRef, el, path);
+  const insertIntoIcuField = (charToInsert: string): boolean =>
+    insertIcuField(icuModel, icuTextareaRefs, lastCursorRef, handleIcuFieldChange, adjustTextareaHeight, charToInsert);
   // Ensure plural items always include all CLDR quantities for targetLang (e.g. zero, one, two, few, many, other for Arabic)
   const normalizedPluralItems = useMemo(
     () =>
@@ -1193,81 +1122,6 @@ export const TranslationEditor: React.FC<TranslationEditorProps> = ({
   };
 
   // Render source text with Weblate-style shaded & dotted-border Android syntax tokens (%1$d, %s, etc.)
-  const renderSourceWithSyntaxHighlights = (
-    text: string,
-    targetField?: { fieldType: 'plural'; quantity: string } | { fieldType: 'array'; index: number }
-  ) => {
-    if (!text) {
-      return <span data-i18n className="italic text-slate-500">{t('empty_string')}</span>;
-    }
-
-    const tokenRegex = /(%(?:\d+\$)?[+# 0,-]*\d*(?:\.\d+)?[bcdefgopsx%]|\\\\[nt]|\\[nt]|\{[a-zA-Z0-9_-]+(?:\s*,\s*[a-zA-Z]+(?:\s*,\s*[^{}]+?)?)?\}|<\/?[a-zA-Z][^>]*>)/gi;
-    // a real line break right before a `\n` in the raw XML is only formatting
-    const parts = text.replace(/\r?\n(?=\\n)/g, '').split(tokenRegex);
-
-    return parts.map((part, idx) => {
-      if (!part) return null;
-      if (part === '\\n') {
-        // a line break: shown as the ↵ mark followed by the break itself (like Weblate); tapping it adds one at the caret
-        return (
-          <React.Fragment key={idx}>
-            <span
-              role="button"
-              tabIndex={0}
-              dir="ltr"
-              title={t('tap_to_insert_at_cursor')}
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={(e) => {
-                e.stopPropagation();
-                insertAtCursor('\n', targetField);
-              }}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  e.preventDefault();
-                  insertAtCursor('\n', targetField);
-                }
-              }}
-              className="inline-block mx-[1px] px-[3px] rounded-[2px] text-[#9aa4b2] dark:text-slate-300 cursor-pointer select-none leading-tight align-baseline"
-              style={{ outline: '1px dotted #FF1E1E', outlineOffset: '0px', backgroundColor: 'rgba(239, 68, 68, 0.12)' }}
-            >
-              ↵
-            </span>
-            {'\n'}
-          </React.Fragment>
-        );
-      }
-      if (tokenRegex.test(part)) {
-        tokenRegex.lastIndex = 0;
-        return (
-          <span
-            key={idx}
-            role="button"
-            tabIndex={0}
-            dir="ltr"
-            title={t('tap_to_insert_at_cursor')}
-            onMouseDown={(e) => {
-              // Prevent blurring the active textarea so the line indicator stays in place
-              e.preventDefault();
-            }}
-            onClick={(e) => {
-              e.stopPropagation();
-              insertAtCursor(part, targetField);
-            }}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' || e.key === ' ') {
-                e.preventDefault();
-                insertAtCursor(part, targetField);
-              }
-            }}
-            className="inline-block font-sans px-[1px] py-0.5 bg-slate-200 hover:bg-slate-300 active:bg-slate-400 dark:bg-[#2B2E35] dark:hover:bg-[#363B46] dark:active:bg-[#404654] rounded-[2px] text-slate-800 dark:text-slate-100 cursor-pointer select-none transition-colors leading-tight"
-          >
-            {part}
-          </span>
-        );
-      }
-      return <React.Fragment key={idx}>{part}</React.Fragment>;
-    });
-  };
 
   // Copy link / XML key
   // Copy English source
@@ -1316,6 +1170,13 @@ export const TranslationEditor: React.FC<TranslationEditorProps> = ({
   // Paste into input box:
   // - If the input box does NOT have a type line marker active in it: replace any existing text with clipboard text.
   // - If there IS a type line marker active in the text box: paste from that line marker without removing existing text.
+  // The status bar takes this as a plain callback, so it keeps one identity across renders and calls the
+  // current paste handler through the ref instead of a closure made fresh on every render.
+  const handlePasteTargetRef = useRef<() => Promise<void>>(async () => {});
+  const onPasteTarget = React.useCallback(() => {
+    void handlePasteTargetRef.current();
+  }, []);
+
   const handlePasteTarget = async () => {
     // A new attempt owns the notice: an old one must not sit there through a successful paste, and a
     // second failure must restart the timer instead of inheriting the first one's.
@@ -1509,6 +1370,12 @@ export const TranslationEditor: React.FC<TranslationEditorProps> = ({
       }
     }
   };
+
+  // The ref keeps the latest handler for the stable callback above; it is written after the commit,
+  // never during render.
+  useEffect(() => {
+    handlePasteTargetRef.current = handlePasteTarget;
+  });
 
   // Build final ResourceItem to save when user clicks Save & Continue or Save & Stay
   const buildSavedItemFromDraft = React.useCallback(
@@ -2144,7 +2011,7 @@ export const TranslationEditor: React.FC<TranslationEditorProps> = ({
                           {copiedPluralSource === box.quantity ? <Check className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4" />}
                         </button>
                         )}
-                        {renderSourceWithSyntaxHighlights(box.text)}
+                        <SourceHighlights text={box.text} t={t} onInsert={insertAtCursor} />
                       </span>
                     </div>
                   </div>
@@ -2199,7 +2066,7 @@ export const TranslationEditor: React.FC<TranslationEditorProps> = ({
                       <Copy className="w-4 h-4" />
                     )}
                   </button>
-                  {renderSourceWithSyntaxHighlights(sourceDisplayText)}
+                  <SourceHighlights text={sourceDisplayText} t={t} onInsert={insertAtCursor} />
                 </span>
               </div>
             </div>
@@ -2489,10 +2356,12 @@ export const TranslationEditor: React.FC<TranslationEditorProps> = ({
                         )}
                       </div>
                       <span className="app-source-font text-slate-500 dark:text-slate-300 text-[11px] truncate max-w-xs">
-                        {renderSourceWithSyntaxHighlights(pi.source, {
-                          fieldType: 'plural',
-                          quantity: pi.quantity,
-                        })}
+                        <SourceHighlights
+                          text={pi.source}
+                          targetField={{ fieldType: 'plural', quantity: pi.quantity }}
+                          t={t}
+                          onInsert={insertAtCursor}
+                        />
                       </span>
                     </div>
                     <HighlightedTextarea
@@ -2561,10 +2430,12 @@ export const TranslationEditor: React.FC<TranslationEditorProps> = ({
                     {(barField ? barField === `array:${ai.index}` : aIdx === 0) && shortcutBar}
                     <div dir="ltr" className="flex items-start justify-between gap-2 text-xs">
                       <span data-testid={`array-source-${ai.index}`} className="app-source-font text-slate-600 dark:text-slate-300 text-[11px] sm:text-xs break-words whitespace-pre-line min-w-0">
-                        {renderSourceWithSyntaxHighlights(ai.source, {
-                          fieldType: 'array',
-                          index: ai.index,
-                        })}
+                        <SourceHighlights
+                          text={ai.source}
+                          targetField={{ fieldType: 'array', index: ai.index }}
+                          t={t}
+                          onInsert={insertAtCursor}
+                        />
                       </span>
                       <div className="flex items-center gap-1 shrink-0">
                         <button
@@ -2659,7 +2530,7 @@ export const TranslationEditor: React.FC<TranslationEditorProps> = ({
               copiedTarget={copiedTarget}
               handleCopyTarget={handleCopyTarget}
               isInteractingWithToolbarOrPasteRef={isInteractingWithToolbarOrPasteRef}
-              handlePasteTarget={() => void handlePasteTarget()}
+              handlePasteTarget={onPasteTarget}
               onUndo={onUndo}
               onRedo={onRedo}
               handleEditorUndo={handleEditorUndo}
