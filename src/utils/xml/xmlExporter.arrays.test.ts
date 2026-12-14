@@ -142,7 +142,7 @@ describe('string-array export keeps the array shape', () => {
 
   it('keeps the array length in a multi-language export, which never falls back', () => {
     const items = translateArrayElement(parsedItems(), 'planets', 1, 'الزهرة');
-    const out = xmlForLanguage(project(items), items);
+    const out = xmlForLanguage(project(items), items, 'ar');
     expect(itemsOf(out, 'planets')).toEqual(['Mercury', 'الزهرة', 'Earth']);
   });
 });

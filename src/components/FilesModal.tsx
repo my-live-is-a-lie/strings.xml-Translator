@@ -14,6 +14,7 @@ import {
 import { StoredXmlFile, TranslationProject } from '../types';
 import { extractAppNameFromItems } from '../utils/storage/filesStorage';
 import { translationPercent } from '../utils/ui/translationPercent';
+import { translatableItems } from '../utils/items/translatable';
 import { useT } from '../i18n/i18n';
 
 interface FilesModalProps {
@@ -126,7 +127,8 @@ export const FilesModal: React.FC<FilesModalProps> = ({
   };
 
   const getStats = (file: StoredXmlFile) => {
-    const items = file.project?.items ?? []; // a file whose body could not be read has no items yet
+    // A translatable="false" item is never work, so it stays out of both sides of the count.
+    const items = translatableItems(file.project?.items ?? []);
 
     const total = items.length;
     let translated = 0;

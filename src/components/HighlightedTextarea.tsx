@@ -73,6 +73,7 @@ export const HighlightedTextarea = forwardRef<HTMLTextAreaElement, HighlightedTe
       protectHash = false,
       onScroll,
       style,
+      readOnly = false,
       ...props
     },
     ref
@@ -656,6 +657,8 @@ export const HighlightedTextarea = forwardRef<HTMLTextAreaElement, HighlightedTe
           ref={textareaRef}
           dir={dir}
           value={value}
+          readOnly={readOnly}
+          aria-readonly={readOnly || undefined}
           onScroll={handleScroll}
           onClick={(e) => {
             if (enableEmptySpaceTap) handleEmptyLineTap(e.clientX, e.clientY);

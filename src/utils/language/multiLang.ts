@@ -51,8 +51,10 @@ export function valuesDirFor(code: string): string {
 }
 
 /** XML for one language. Untranslated strings are left out so Android falls back to the default values. */
-export function xmlForLanguage(project: TranslationProject, items: ResourceItem[]): string {
-  return generateAndroidXml(items, { ...defaultExportOptions, fallbackToSource: false }, project);
+export function xmlForLanguage(project: TranslationProject, items: ResourceItem[], code: string): string {
+  // The project carries the language that is open, not the one this file is for: the exporter needs the
+  // file's own language to know whether it is writing a translation file.
+  return generateAndroidXml(items, { ...defaultExportOptions, fallbackToSource: false }, { ...project, targetLang: code });
 }
 
 /** Project name suggested by an uploaded file: the name without .xml, or '' for the generic strings.xml. */

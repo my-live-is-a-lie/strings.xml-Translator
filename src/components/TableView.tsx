@@ -12,6 +12,7 @@ import { filterProjectItems } from '../utils/xml/xmlExporter';
 import { applyQuickSnapshot, clearAllQuickFilters, toggleQuickFilter, useQuickFilters, QuickFilterId } from '../utils/qa/quickFilters';
 import { getLanguageOption } from '../utils/language/languages';
 import { useT } from '../i18n/i18n';
+import { isLockedItem } from '../utils/items/translatable';
 
 interface TableViewProps {
   sourceLang?: string;
@@ -325,7 +326,11 @@ const TableViewBase: React.FC<TableViewProps> = ({
     }
   };
 
-  const filteredUntranslated = useMemo(() => filtered.filter((i) => i.status === 'untranslated'), [filtered]);
+  // "Select all untranslated" must not offer an item that can never be translated.
+  const filteredUntranslated = useMemo(
+    () => filtered.filter((i) => i.status === 'untranslated' && !isLockedItem(i)),
+    [filtered]
+  );
   const allPagedSelected = pagedItems.length > 0 && pagedItems.every((i) => checkedIds.has(i.id));
   const allFilteredUntranslatedSelected =
     filteredUntranslated.length > 0 && filteredUntranslated.every((i) => checkedIds.has(i.id));

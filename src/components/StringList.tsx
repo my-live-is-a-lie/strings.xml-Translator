@@ -25,6 +25,7 @@ import { StringListRow } from './StringListRow';
 import { QuickFilterButton, QuickFilterBar } from './QuickFilters';
 import { applyQuickSnapshot, clearAllQuickFilters, toggleQuickFilter, useQuickFilters, QuickFilterId } from '../utils/qa/quickFilters';
 import { useT } from '../i18n/i18n';
+import { isLockedItem } from '../utils/items/translatable';
 
 interface StringListProps {
   items: ResourceItem[];
@@ -279,7 +280,8 @@ const StringListBase: React.FC<StringListProps> = ({
     }
   }, [filteredItems.length, placeHeader]);
 
-  const filteredUntranslated = filteredItems.filter((i) => i.status === 'untranslated');
+  // "Select all untranslated" must not offer an item that can never be translated.
+  const filteredUntranslated = filteredItems.filter((i) => i.status === 'untranslated' && !isLockedItem(i));
   const allFilteredUntranslatedSelected =
     filteredUntranslated.length > 0 && filteredUntranslated.every((i) => checkedIds.has(i.id));
 

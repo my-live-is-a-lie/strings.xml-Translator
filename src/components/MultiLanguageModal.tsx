@@ -110,7 +110,7 @@ export const MultiLanguageModal: React.FC<MultiLanguageModalProps> = ({
     try {
       const files = downloadableCodes.map((code) => ({
         path: `${valuesDirFor(code)}/strings.xml`,
-        content: xmlForLanguage(project, results[code]),
+        content: xmlForLanguage(project, results[code], code),
       }));
       await downloadZip(files, `${safeFileBase(project.name || 'strings')}-translations.zip`);
     } finally {

@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { ResourceItem } from '../../types';
+import { isLockedItem } from '../items/translatable';
 
 export type QuickFilterId = 'new' | 'review' | 'untranslated' | 'translated' | 'ai' | 'manual' | 'plural' | 'array';
 export const QUICK_FILTER_IDS: readonly QuickFilterId[] = ['new', 'review', 'untranslated', 'translated', 'ai', 'manual', 'plural', 'array'];
@@ -145,6 +146,8 @@ export function applyQuickFilters(items: ResourceItem[], active: readonly QuickF
     if ((wantPlural || wantArray) && !((wantPlural && item.type === 'plural') || (wantArray && item.type === 'array'))) {
       return false;
     }
+    // A locked item is never work: it never matches a status or origin filter, only the type ones.
+    if (isLockedItem(item) && (wantNew || wantReview || statusOn || originOn)) return false;
     if (wantNew && !item.sourceChange) return false;
     if (wantReview && item.status !== 'needs_review') return false;
     if (statusOn && !((wantUntranslated && !isTranslated) || (wantTranslated && isTranslated))) return false;
@@ -161,6 +164,8 @@ export function applyQuickFilters(items: ResourceItem[], active: readonly QuickF
 export function quickFilterCounts(items: ResourceItem[]): Record<QuickFilterId, number> {
   const counts: Record<QuickFilterId, number> = { new: 0, review: 0, untranslated: 0, translated: 0, ai: 0, manual: 0, plural: 0, array: 0 };
   for (const item of items) {
+    // Locked items are not work, so they add nothing to any of these counts.
+    if (isLockedItem(item)) continue;
     if (item.type === 'plural') counts.plural++;
     else if (item.type === 'array') counts.array++;
     if (item.sourceChange) counts.new++;

@@ -14,12 +14,16 @@ function load() {
   const parsed = parseAndroidXml(xml);
   return {
     parsed,
+    // The fixture is the source file, so this project is exporting the source language: every resource stays
+    // as it is, the translatable="false" ones included.
     project: {
       rawSourceXml: xml,
       resourcesAttributes: parsed.resourcesAttributes,
       indentStyle: parsed.indentStyle,
       itemIndentStyle: parsed.itemIndentStyle,
       items: parsed.items,
+      sourceLang: 'en',
+      targetLang: 'en',
     },
   };
 }
