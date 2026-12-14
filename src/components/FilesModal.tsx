@@ -118,7 +118,8 @@ export const FilesModal: React.FC<FilesModalProps> = ({
   };
 
   const getStats = (file: StoredXmlFile) => {
-    const items = file.project.items;
+    const items = file.project?.items ?? []; // a file whose body could not be read has no items yet
+
     const total = items.length;
     let translated = 0;
     for (const item of items) {

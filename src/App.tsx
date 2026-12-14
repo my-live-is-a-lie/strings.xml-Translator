@@ -176,8 +176,10 @@ export default function App() {
     let initialProject: TranslationProject;
     let initialActiveFile: StoredXmlFile | undefined;
 
-    if (initialStored.length > 0) {
-      initialActiveFile = initialStored.find((f) => f.id === savedActiveId) || initialStored[0];
+    // A file whose body could not be read stays in the list but cannot be opened, so it is skipped here.
+    const readableFiles = initialStored.filter((f) => f.project);
+    if (readableFiles.length > 0) {
+      initialActiveFile = readableFiles.find((f) => f.id === savedActiveId) || readableFiles[0];
       initialProject = initialActiveFile.project;
     } else {
       try {
@@ -789,7 +791,7 @@ export default function App() {
   // File management actions: Switch, Rename, Reset, Delete
   const handleSelectFile = useCallback((fileId: string) => {
     const targetFile = storedFiles.find((f) => f.id === fileId);
-    if (!targetFile) return;
+    if (!targetFile || !targetFile.project) return; // an unreadable body cannot be opened
 
     lastEditRef.current = { itemId: '', timestamp: 0 };
     originalFileStateRef.current = {
