@@ -160,22 +160,35 @@ describe('when a body cannot be read', () => {
 });
 
 describe('before the store has finished loading', () => {
-  it('does not sweep from a list that may still be short', () => {
+  it('never sweeps in a session whose first read came too early', () => {
     storageReady = false;
     storage.setStoredItem(SAVED_FILES_STORAGE_KEY, meta('f1', 'one'));
     storage.setStoredItem(FILE_BODY_PREFIX + 'f1', body('one'));
     storage.setStoredItem(FILE_BODY_PREFIX + 'still-loading', body('loading'));
 
+    // The app reads the list while IndexedDB is still loading: that first read decides the session.
+    filesStorage.getStoredFiles();
     filesStorage.saveStoredFiles([storedFile('f1', 'one')]);
     expect(bodyKeys(storage), 'nothing may be deleted while the store is still loading').toContain(
       FILE_BODY_PREFIX + 'still-loading'
     );
 
-    // Once a read happens on the settled store, the next save sweeps again.
+    // A later read on the settled store must not reopen the door: the list the app holds may still be short.
     storageReady = true;
     filesStorage.getStoredFiles();
     filesStorage.saveStoredFiles([storedFile('f1', 'one')]);
+    expect(bodyKeys(storage), 'a later read cannot make an early list safe').toContain(
+      FILE_BODY_PREFIX + 'still-loading'
+    );
+  });
+});
 
-    expect(bodyKeys(storage)).toEqual([FILE_BODY_PREFIX + 'f1']);
+describe('picking the file to open', () => {
+  it('takes the first file whose body was read and skips the unreadable ones', () => {
+    const unreadable = { id: 'bad', name: 'bad' } as StoredXmlFile;
+    const readable = storedFile('good', 'good');
+    expect(filesStorage.firstReadableFile([unreadable, readable])?.id).toBe('good');
+    expect(filesStorage.firstReadableFile([unreadable]), 'nothing left to open').toBeUndefined();
+    expect(filesStorage.firstReadableFile([])).toBeUndefined();
   });
 });

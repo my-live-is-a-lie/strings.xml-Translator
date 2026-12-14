@@ -55,6 +55,7 @@ import {
   renameStoredFile,
   resetStoredFileToOriginal,
   extractAppNameFromItems,
+  firstReadableFile,
 } from './utils/storage/filesStorage';
 import { LanguageSelectorModal } from './components/LanguageSelectorModal';
 import {
@@ -849,8 +850,10 @@ export default function App() {
     const updated = deleteStoredFile(fileId);
     setStoredFiles(updated);
     if (project.id === fileId) {
-      if (updated.length > 0) {
-        handleSelectFile(updated[0].id);
+      // Only a file whose body was read can be opened; with none left, the default project takes over.
+      const next = firstReadableFile(updated);
+      if (next) {
+        handleSelectFile(next.id);
       } else {
         const defaultProj = createDefaultProject();
         originalFileStateRef.current = {

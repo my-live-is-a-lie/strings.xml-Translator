@@ -80,13 +80,19 @@ export function hasItemsChanged(current: ResourceItem[], original: ResourceItem[
 type FileBody = Pick<StoredXmlFile, 'project' | 'originalItems' | 'originalRawXml'>;
 const lastSavedBodies = new Map<string, FileBody>();
 
-// Whether the file list has been read once the store had finished loading. Before that the list can come
-// back short (IndexedDB still loading), and a sweep from a short list would delete bodies that are not
-// orphans at all. Nothing is swept until a read has happened on a settled store.
-let listReadOnSettledStore = false;
+// Whether the sweep may run at all this session, decided by the FIRST read of the list and never changed
+// afterwards. A read before IndexedDB has loaded can come back short, and a read that failed says nothing
+// about what is stored; a sweep from either would delete bodies that are not orphans. Later reads cannot
+// undo that: the list the app holds may still be the short one it read first.
+let sweepSafe: boolean | null = null;
 
-function noteListRead(): void {
-  if (!listReadOnSettledStore && isStorageInitialized()) listReadOnSettledStore = true;
+function noteListRead(ok: boolean): void {
+  sweepSafe ??= ok && isStorageInitialized();
+}
+
+/** The first stored file that can be opened: one whose body was read, so it has a project. */
+export function firstReadableFile(files: StoredXmlFile[]): StoredXmlFile | undefined {
+  return files.find((f) => f.project);
 }
 
 /**
@@ -96,11 +102,14 @@ export function getStoredFiles(): StoredXmlFile[] {
   try {
     const raw = getStoredItem(SAVED_FILES_STORAGE_KEY);
     if (!raw) {
-      noteListRead();
+      noteListRead(true);
       return [];
     }
     const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return [];
+    if (!Array.isArray(parsed)) {
+      noteListRead(false);
+      return [];
+    }
     const files = parsed.map((entry: Partial<StoredXmlFile>) => {
       // Entries saved by older versions already include their body inline
       let file = entry as StoredXmlFile;
@@ -124,9 +133,10 @@ export function getStoredFiles(): StoredXmlFile[] {
       }
       return file;
     });
-    noteListRead();
+    noteListRead(true);
     return files;
   } catch (err) {
+    noteListRead(false);
     console.error('Failed to parse stored XML files:', err);
     return [];
   }
@@ -165,7 +175,7 @@ export function saveStoredFiles(files: StoredXmlFile[]): void {
     // behind, and those bodies are what fills the quota until saving starts to fail.
     // Only after a read on a settled store: a short list from a half-loaded store would look like
     // deletions and take every body with it.
-    if (!listReadOnSettledStore) return;
+    if (sweepSafe !== true) return;
     for (const key of listStoredKeys(FILE_BODY_PREFIX)) {
       const id = key.slice(FILE_BODY_PREFIX.length);
       if (!currentIds.has(id)) {
