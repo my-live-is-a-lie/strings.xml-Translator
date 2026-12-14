@@ -138,3 +138,23 @@ export const freshDraftState = (it: ResourceItem): DraftState => {
   }
   return { baseItem: it, draftItem: editorItem, past: [], future: [], hiddenEdges: null, hiddenIndents: null };
 };
+
+/**
+ * The singular and plural source lines a plural item shows above its forms, whatever forms the target
+ * language has: the item's own source when it has one, otherwise the normalised item's.
+ */
+export const pluralSourceBoxesFor = (
+  draftItem: ResourceItem,
+  normalizedPluralItems: ReadonlyArray<{ quantity: string; source: string }>
+): Array<{ quantity: 'one' | 'other'; text: string }> =>
+  draftItem.type === 'plural'
+    ? (['one', 'other'] as const).flatMap((q) => {
+        const raw =
+          draftItem.items.find((x) => x.quantity === q)?.source ??
+          normalizedPluralItems.find((x) => x.quantity === q)?.source;
+        if (!raw || !raw.trim()) return [];
+        const core = splitFormattingEdges(raw, raw).core;
+        return [{ quantity: q, text: splitInteriorIndents(core, core).display }];
+      })
+    : [];
+

@@ -2,7 +2,7 @@ import { breakAfterUnderscores } from './keyBreaks';
 import { SourceChangeBadge, SourceChangeDiff, EditorReviewRow } from './SourceChangeDiff';
 import React, { useRef, useState, useEffect, useLayoutEffect, useMemo } from 'react';
 import { createPortal } from 'react-dom';
-import { Copy, Check, Sparkles, RotateCcw, Undo2, Redo2, Clipboard, AlertCircle, Lock } from 'lucide-react';
+import { Copy, Check, Sparkles, RotateCcw, AlertCircle, Lock } from 'lucide-react';
 import { ResourceItem, SingleStringItem, PluralStringItem, ArrayStringItem } from '../types';
 import { EditorActionButtons } from './EditorActionButtons';
 import { UsageLine } from './UsageLine';
@@ -56,6 +56,9 @@ import { readPasteOutcome } from '../utils/editor/pasteTarget';
 import { useT } from '../i18n/i18n';
 import { SourceLanguagePicker } from './SourceLanguagePicker';
 import { sourceLangLabel } from '../shared/sourceLang';
+import { EditorStatusBar } from './editor/EditorStatusBar';
+import { startsRtl, icuPathKey, stripIcuStructureChars } from './editor/editorKeys';
+import { pluralSourceBoxesFor } from './editor/draftState';
 import {
   PLURAL_QUANTITY_LABELS_AR,
   PLURAL_QUANTITY_LABELS_EN,
@@ -564,7 +567,6 @@ export const TranslationEditor: React.FC<TranslationEditorProps> = ({
    * never chose. Braces are stripped as they are typed; the Raw text view stays the way to add or
    * remove clauses on purpose.
    */
-  const stripIcuStructureChars = (value: string): string => value.replace(/[{}]/g, '');
 
   const handleIcuFieldChange = (path: IcuFieldPath, typedValue: string) => {
     if (!icuModel || draftItem.translatable === false) return;
@@ -588,7 +590,6 @@ export const TranslationEditor: React.FC<TranslationEditorProps> = ({
 
   // A leaf's registry key encodes its path (`null` — a text run — as `t`): `0:1:0:t` is the text
   // run inside clause 1 of block 0, and nesting adds two segments per level.
-  const icuPathKey = (path: IcuFieldPath): string => path.map((p) => (p === null ? 't' : p)).join(':');
   const icuPathFromKey = (key: string): IcuFieldPath => key.split(':').map((s) => (s === 't' ? null : Number(s)));
 
   // Remembers a branch field's textarea and sizes it to its content (same as the plural fields)
@@ -1271,24 +1272,7 @@ export const TranslationEditor: React.FC<TranslationEditorProps> = ({
   // Copy link / XML key
   // Copy English source
   // The label sits on the side opposite the source text's writing direction (first strong letter decides)
-  const startsRtl = (text: string): boolean => {
-    // Placeholders (%d, %1$s, {count}) and tags are not words: they do not decide the direction
-    const words = text.replace(/%(?:\d+\$)?[-+ 0#]*\d*(?:\.\d+)?[a-zA-Z%]/g, ' ').replace(/\{[^}]*\}/g, ' ').replace(/<[^>]*>/g, ' ');
-    const m = words.match(/[\p{L}]/u);
-    return !!m && /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/.test(m[0]);
-  };
-  // Plural entries always show the singular and plural source texts, whatever forms the target language has
-  const pluralSourceBoxes: Array<{ quantity: 'one' | 'other'; text: string }> =
-    draftItem.type === 'plural'
-      ? (['one', 'other'] as const).flatMap((q) => {
-          const raw =
-            draftItem.items.find((x) => x.quantity === q)?.source ??
-            normalizedPluralItems.find((x) => x.quantity === q)?.source;
-          if (!raw || !raw.trim()) return [];
-          const core = splitFormattingEdges(raw, raw).core;
-          return [{ quantity: q, text: splitInteriorIndents(core, core).display }];
-        })
-      : [];
+  const pluralSourceBoxes = pluralSourceBoxesFor(draftItem, normalizedPluralItems);
   const [copiedPluralSource, setCopiedPluralSource] = useState<string | null>(null);
   const copyPluralSource = (quantity: string, text: string) => {
     void copyTextToClipboard(text);
@@ -2667,138 +2651,24 @@ export const TranslationEditor: React.FC<TranslationEditorProps> = ({
             )}
 
             <EditorReviewRow item={draftItem} onUpdate={updateDraftItem} onFlagSet={handleReviewFlagSet} onFlagUnset={handleReviewFlagUnset} />
-            {/* Below-Textarea Status Bar */}
-            <div dir="ltr" className="flex items-center justify-between gap-2 pt-0.5 text-xs flex-wrap">
-              {/* Left: LTR / RTL Pill Switcher & Copy/Paste Buttons */}
-              <div className="flex items-center gap-1.5">
-                <div className="flex items-center bg-slate-100 dark:bg-[#171D27] border border-slate-200/80 dark:border-transparent rounded-lg p-0.5 select-none">
-                  {/* LTR Button */}
-                  <button
-                    type="button"
-                    onMouseDown={(e) => e.preventDefault()}
-                    onPointerDown={(e) => e.preventDefault()}
-                    onClick={() => changeDirection('ltr')}
-                    className={`flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold cursor-pointer transition ${
-                      direction === 'ltr'
-                        ? 'bg-white dark:bg-[#1C2534] text-slate-900 dark:text-white shadow-xs'
-                        : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
-                    }`}
-                  >
-                    <span>LTR</span>
-                    <span
-                      className={`w-3 h-3 rounded-full border flex items-center justify-center ${
-                        direction === 'ltr'
-                          ? 'border-[#1EB996] bg-[#1EB996]/20'
-                          : 'border-slate-400 dark:border-slate-500'
-                      }`}
-                    >
-                      {direction === 'ltr' && <span className="w-1 h-1 rounded-full bg-[#1EB996]" />}
-                    </span>
-                  </button>
-
-                  {/* RTL Button */}
-                  <button
-                    type="button"
-                    onMouseDown={(e) => e.preventDefault()}
-                    onPointerDown={(e) => e.preventDefault()}
-                    onClick={() => changeDirection('rtl')}
-                    className={`flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold cursor-pointer transition ${
-                      direction === 'rtl'
-                        ? 'bg-white dark:bg-[#1C2534] text-slate-900 dark:text-white shadow-xs'
-                        : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
-                    }`}
-                  >
-                    <span>RTL</span>
-                    <span
-                      className={`w-3 h-3 rounded-full border flex items-center justify-center ${
-                        direction === 'rtl'
-                          ? 'border-[#1EB996] bg-[#1EB996]/20'
-                          : 'border-slate-400 dark:border-slate-500'
-                      }`}
-                    >
-                      {direction === 'rtl' && <span className="w-1 h-1 rounded-full bg-[#1EB996]" />}
-                    </span>
-                  </button>
-                </div>
-
-                {/* Copy & Paste Icon Buttons */}
-                <button
-                  id="copy-target-text-btn"
-                  type="button"
-                  onMouseDown={(e) => e.preventDefault()}
-                  onClick={handleCopyTarget}
-                  title={t('copy_translation_text')}
-                  aria-label={t('copy_translation_text')}
-                  className="p-1.5 rounded-lg hover:bg-slate-200/90 dark:hover:bg-[#202A3A] active:bg-slate-300 dark:active:bg-[#263246] text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white transition cursor-pointer flex items-center justify-center focus:outline-none"
-                >
-                  {copiedTarget ? (
-                    <Check className="w-3.5 h-3.5 text-emerald-500 dark:text-emerald-400" />
-                  ) : (
-                    <Copy className="w-3.5 h-3.5" />
-                  )}
-                </button>
-
-                <button
-                  id="paste-target-text-btn"
-                  type="button"
-                  onPointerDown={() => {
-                    isInteractingWithToolbarOrPasteRef.current = true;
-                  }}
-                  onTouchStart={() => {
-                    isInteractingWithToolbarOrPasteRef.current = true;
-                  }}
-                  onMouseDown={(e) => {
-                    isInteractingWithToolbarOrPasteRef.current = true;
-                    e.preventDefault();
-                  }}
-                  onClick={() => {
-                    void handlePasteTarget();
-                  }}
-                  title={t('paste_from_clipboard')}
-                  aria-label={t('paste_from_clipboard')}
-                  className="p-1.5 rounded-lg hover:bg-slate-200/90 dark:hover:bg-[#202A3A] active:bg-slate-300 dark:active:bg-[#263246] text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white transition cursor-pointer flex items-center justify-center focus:outline-none"
-                >
-                  <Clipboard className="w-3.5 h-3.5" />
-                </button>
-              </div>
-
-              {/* Far Right: Bigger Undo / Redo Buttons */}
-              {onUndo && onRedo && (
-                <div className="inline-flex items-center bg-slate-100 dark:bg-[#171D27] border border-slate-200/80 dark:border-transparent rounded-xl p-1 select-none gap-0.5 ms-auto">
-                  <button
-                    id="editor-undo-btn"
-                    type="button"
-                    onClick={handleEditorUndo}
-                    disabled={!effectiveCanUndo}
-                    className="inline-flex items-center justify-center px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200 dark:hover:bg-[#202A3A] disabled:opacity-35 disabled:pointer-events-none transition cursor-pointer"
-                    title={
-                      isAr
-                        ? `تراجع عن التعديل (Ctrl+Z)${effectiveUndoCount > 0 ? ` — ${effectiveUndoCount}` : ''}`
-                        : `Undo edit (Ctrl+Z)${effectiveUndoCount > 0 ? ` — ${effectiveUndoCount}` : ''}`
-                    }
-                    aria-label="Undo"
-                  >
-                    <Undo2 className="w-4 h-4 text-[#1EB996] rtl:-scale-x-100" />
-                  </button>
-                  <div className="w-px h-4 bg-slate-300 dark:bg-[#2B3544]" />
-                  <button
-                    id="editor-redo-btn"
-                    type="button"
-                    onClick={handleEditorRedo}
-                    disabled={!effectiveCanRedo}
-                    className="inline-flex items-center justify-center px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200 dark:hover:bg-[#202A3A] disabled:opacity-35 disabled:pointer-events-none transition cursor-pointer"
-                    title={
-                      isAr
-                        ? `إعادة التعديل (Ctrl+Y)${effectiveRedoCount > 0 ? ` — ${effectiveRedoCount}` : ''}`
-                        : `Redo edit (Ctrl+Y)${effectiveRedoCount > 0 ? ` — ${effectiveRedoCount}` : ''}`
-                    }
-                    aria-label="Redo"
-                  >
-                    <Redo2 className="w-4 h-4 text-[#1EB996] rtl:-scale-x-100" />
-                  </button>
-                </div>
-              )}
-            </div>
+            <EditorStatusBar
+              t={t}
+              isAr={isAr}
+              direction={direction}
+              changeDirection={changeDirection}
+              copiedTarget={copiedTarget}
+              handleCopyTarget={handleCopyTarget}
+              isInteractingWithToolbarOrPasteRef={isInteractingWithToolbarOrPasteRef}
+              handlePasteTarget={() => void handlePasteTarget()}
+              onUndo={onUndo}
+              onRedo={onRedo}
+              handleEditorUndo={handleEditorUndo}
+              handleEditorRedo={handleEditorRedo}
+              effectiveCanUndo={effectiveCanUndo}
+              effectiveCanRedo={effectiveCanRedo}
+              effectiveUndoCount={effectiveUndoCount}
+              effectiveRedoCount={effectiveRedoCount}
+            />
             </>)}
           </div>
 
