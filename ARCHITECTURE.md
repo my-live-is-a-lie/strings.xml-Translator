@@ -22,6 +22,7 @@ A short map of the repo: where things are and where to put new things. For what 
 | The daily API usage meter | `src/utils/translation/usageMeter.ts`, `src/components/UsagePanel.tsx` |
 | The list of supported languages, multi-language ZIP | `src/utils/language/languages.ts`, `src/utils/language/multiLang.ts` |
 | Saved projects, settings, saved keys | `src/utils/storage/storage.ts`, `src/utils/storage/filesStorage.ts` |
+| Telling the user that a save failed | `src/utils/storage/storage.ts` (save health), `src/components/StorageWarning.tsx` |
 | Saving or sharing a file | `src/utils/storage/saveFile.ts` |
 | An interface text (English or Arabic) | `src/i18n/` (`uiStrings.ts` and the smaller `*Strings.ts` files) |
 | A keyboard shortcut | `src/hooks/useGlobalShortcuts.ts`, `src/components/ShortcutsModal.tsx` |

@@ -5,6 +5,7 @@ import { Header } from './components/Header';
 import { applyAppTheme, getInitialAppTheme, AppTheme } from './utils/ui/theme';
 import { applyAppDirection } from './utils/editor/direction';
 import { StringList } from './components/StringList';
+import { StorageWarning } from './components/StorageWarning';
 import { DialogSheetHandles } from './components/DialogSheetHandles';
 import { StringsListDrawer } from './components/StringsListDrawer';
 import { TranslationEditor } from './components/TranslationEditor';
@@ -1061,6 +1062,8 @@ currentItem ? (
     >
       {/* One sheet handle for whichever dialog is open; it portals itself into the top-most dialog */}
       <DialogSheetHandles />
+
+      <StorageWarning />
 
       {!splitActive && (activeView === 'editor' ? slideAway(headerNode) : headerNode)}
 

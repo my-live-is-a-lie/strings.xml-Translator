@@ -154,23 +154,96 @@ export function isStorageInitialized(): boolean {
   return storageInitDone;
 }
 
+// ---------- Save health ----------
+
+/** Whether project data is reaching storage, which the interface shows instead of losing it silently. */
+export type SaveHealth = 'ok' | 'failed';
+
+/**
+ * Keys whose last write failed everywhere. IndexedDB can refuse a write (quota, private mode, a blocked
+ * origin) and so can localStorage; the value then lives only in `memoryStore` and a reload loses it.
+ */
+const failedKeys = new Set<string>();
+const healthListeners = new Set<() => void>();
+let saveHealth: SaveHealth = 'ok';
+
+export function getSaveHealth(): SaveHealth {
+  return saveHealth;
+}
+
+export function subscribeSaveHealth(listener: () => void): () => void {
+  healthListeners.add(listener);
+  return () => {
+    healthListeners.delete(listener);
+  };
+}
+
+/**
+ * One notification per outage: a warning per keystroke would be noise. The state is read from the set of keys
+ * that are still failing, so a small write that goes through cannot clear a warning that is still true.
+ */
+function updateSaveHealth(): void {
+  const next: SaveHealth = failedKeys.size > 0 ? 'failed' : 'ok';
+  if (next === saveHealth) return;
+  saveHealth = next;
+  // One listener that throws must not keep the others from hearing the change.
+  for (const listener of [...healthListeners]) {
+    try {
+      listener();
+    } catch (err) {
+      debugIgnored('storage-health', err);
+    }
+  }
+}
+
 // ---------- Key/value storage ----------
 
-async function persistKv(key: string, value: string): Promise<void> {
+/** Writes one value to IndexedDB, or to localStorage when IndexedDB is unavailable or refuses it. */
+async function persistKv(key: string, value: string): Promise<boolean> {
+  // A setting read back by index.html before React starts is not saved work, so it never raises the warning.
+  const isWork = !key.startsWith(APP_PREFIX);
   try {
     if (dbRef) {
       await idbPut(KV_STORE, key, value);
-      // The value now lives in IndexedDB; drop the localStorage copy to free quota
-      if (!key.startsWith(APP_PREFIX)) window.localStorage?.removeItem(key);
-      return;
+      // The value now lives in IndexedDB; drop the localStorage copy to free quota. Failing to remove it must
+      // not count as a failed save: a blocked localStorage says nothing about the copy that was just written.
+      if (!key.startsWith(APP_PREFIX)) {
+        try {
+          window.localStorage?.removeItem(key);
+        } catch (err) {
+          debugIgnored('storage', err);
+        }
+      }
+      if (isWork) failedKeys.delete(key);
+      updateSaveHealth();
+      return true;
     }
   } catch (err) {
     console.error(`Failed to persist "${key}" to IndexedDB:`, err);
   }
   try {
     window.localStorage?.setItem(key, value);
+    if (isWork) failedKeys.delete(key);
+    updateSaveHealth();
+    return true;
   } catch (err) {
     debugIgnored('storage', err);
+    if (isWork) failedKeys.add(key);
+    updateSaveHealth();
+    return false;
+  }
+}
+
+/** Re-sends the values whose last write failed, from the copy still in memory. */
+function retryFailedWrites(): void {
+  for (const key of [...failedKeys]) {
+    const value = memoryStore.get(key);
+    if (value === undefined) {
+      failedKeys.delete(key);
+      updateSaveHealth();
+      continue;
+    }
+    void persistKv(key, value);
   }
 }
 
@@ -188,9 +261,13 @@ function flushKey(key: string): void {
   }
 }
 
-/** Writes all pending debounced values now. Called on page hide so nothing is lost when the tab closes. */
+/**
+ * Writes all pending debounced values now, and retries the ones that failed before. Called on page hide so
+ * nothing is lost when the tab closes, and again when the tab goes to the background in case storage has room now.
+ */
 export function flushStoredWrites(): void {
   for (const key of [...pendingWrites.keys()]) flushKey(key);
+  retryFailedWrites();
 }
 
 /**
@@ -208,6 +285,12 @@ if (typeof window !== 'undefined') {
   window.addEventListener('pagehide', flushStoredWrites);
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') flushStoredWrites();
+  });
+  // A reload throws away whatever never reached storage, so the browser is asked to confirm first.
+  window.addEventListener('beforeunload', (event) => {
+    if (saveHealth !== 'failed') return;
+    event.preventDefault();
+    event.returnValue = '';
   });
 }
 
@@ -257,6 +340,7 @@ export function setStoredItem(key: string, value: string): void {
 export function removeStoredItem(key: string): void {
   pendingWrites.delete(key);
   memoryStore.delete(key);
+  if (failedKeys.delete(key)) updateSaveHealth();
   try {
     getSafeLocalStorage()?.removeItem(key);
   } catch (err) {
