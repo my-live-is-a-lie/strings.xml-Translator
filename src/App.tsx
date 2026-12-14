@@ -55,6 +55,7 @@ import {
   renameStoredFile,
   resetStoredFileToOriginal,
   extractAppNameFromItems,
+  firstReadableFile,
 } from './utils/storage/filesStorage';
 import { LanguageSelectorModal } from './components/LanguageSelectorModal';
 import {
@@ -176,8 +177,10 @@ export default function App() {
     let initialProject: TranslationProject;
     let initialActiveFile: StoredXmlFile | undefined;
 
-    if (initialStored.length > 0) {
-      initialActiveFile = initialStored.find((f) => f.id === savedActiveId) || initialStored[0];
+    // A file whose body could not be read stays in the list but cannot be opened, so it is skipped here.
+    const readableFiles = initialStored.filter((f) => f.project);
+    if (readableFiles.length > 0) {
+      initialActiveFile = readableFiles.find((f) => f.id === savedActiveId) || readableFiles[0];
       initialProject = initialActiveFile.project;
     } else {
       try {
@@ -789,7 +792,7 @@ export default function App() {
   // File management actions: Switch, Rename, Reset, Delete
   const handleSelectFile = useCallback((fileId: string) => {
     const targetFile = storedFiles.find((f) => f.id === fileId);
-    if (!targetFile) return;
+    if (!targetFile || !targetFile.project) return; // an unreadable body cannot be opened
 
     lastEditRef.current = { itemId: '', timestamp: 0 };
     originalFileStateRef.current = {
@@ -847,8 +850,10 @@ export default function App() {
     const updated = deleteStoredFile(fileId);
     setStoredFiles(updated);
     if (project.id === fileId) {
-      if (updated.length > 0) {
-        handleSelectFile(updated[0].id);
+      // Only a file whose body was read can be opened; with none left, the default project takes over.
+      const next = firstReadableFile(updated);
+      if (next) {
+        handleSelectFile(next.id);
       } else {
         const defaultProj = createDefaultProject();
         originalFileStateRef.current = {

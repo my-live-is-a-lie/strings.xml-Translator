@@ -1,6 +1,6 @@
 import { debugIgnored } from '../debug';
 import { StoredXmlFile, ResourceItem } from '../../types';
-import { getStoredItem, setStoredItem, removeStoredItem, scheduleStoredWrite } from './storage';
+import { getStoredItem, setStoredItem, removeStoredItem, scheduleStoredWrite, listStoredKeys, isStorageInitialized } from './storage';
 import { ACTIVE_FILE_STORAGE_KEY, FILE_BODY_PREFIX, SAVED_FILES_STORAGE_KEY } from './storageKeys';
 
 /**
@@ -80,24 +80,51 @@ export function hasItemsChanged(current: ResourceItem[], original: ResourceItem[
 type FileBody = Pick<StoredXmlFile, 'project' | 'originalItems' | 'originalRawXml'>;
 const lastSavedBodies = new Map<string, FileBody>();
 
+// Whether the sweep may run at all this session, decided by the FIRST read of the list and never changed
+// afterwards. A read before IndexedDB has loaded can come back short, and a read that failed says nothing
+// about what is stored; a sweep from either would delete bodies that are not orphans. Later reads cannot
+// undo that: the list the app holds may still be the short one it read first.
+let sweepSafe: boolean | null = null;
+
+function noteListRead(ok: boolean): void {
+  sweepSafe ??= ok && isStorageInitialized();
+}
+
+/** The first stored file that can be opened: one whose body was read, so it has a project. */
+export function firstReadableFile(files: StoredXmlFile[]): StoredXmlFile | undefined {
+  return files.find((f) => f.project);
+}
+
 /**
  * Retrieve all saved XML files from local storage
  */
 export function getStoredFiles(): StoredXmlFile[] {
   try {
     const raw = getStoredItem(SAVED_FILES_STORAGE_KEY);
-    if (!raw) return [];
+    if (!raw) {
+      noteListRead(true);
+      return [];
+    }
     const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return [];
-    return parsed.map((entry: Partial<StoredXmlFile>) => {
+    if (!Array.isArray(parsed)) {
+      noteListRead(false);
+      return [];
+    }
+    const files = parsed.map((entry: Partial<StoredXmlFile>) => {
       // Entries saved by older versions already include their body inline
       let file = entry as StoredXmlFile;
       if (!entry.project) {
         const bodyRaw = entry.id ? getStoredItem(FILE_BODY_PREFIX + entry.id) : null;
         if (bodyRaw) {
-          const body = JSON.parse(bodyRaw) as FileBody;
-          file = { ...entry, ...body } as StoredXmlFile;
-          lastSavedBodies.set(entry.id as string, body);
+          // One body that will not parse must not take the whole list down with it: the entry stays in the
+          // list without a project, and its body is left exactly as it is so nothing is lost on the way.
+          try {
+            const body = JSON.parse(bodyRaw) as FileBody;
+            file = { ...entry, ...body } as StoredXmlFile;
+            lastSavedBodies.set(entry.id as string, body);
+          } catch (err) {
+            console.error('A saved file body could not be read; leaving it untouched:', entry.id, err);
+          }
         }
       }
       if (!file.appName) {
@@ -106,7 +133,10 @@ export function getStoredFiles(): StoredXmlFile[] {
       }
       return file;
     });
+    noteListRead(true);
+    return files;
   } catch (err) {
+    noteListRead(false);
     console.error('Failed to parse stored XML files:', err);
     return [];
   }
@@ -129,6 +159,8 @@ export function saveStoredFiles(files: StoredXmlFile[]): void {
     const currentIds = new Set<string>();
     for (const f of files) {
       currentIds.add(f.id);
+      // A body that could not be read stays as it is: writing now would replace it with an empty one.
+      if (!f.project) continue;
       const last = lastSavedBodies.get(f.id);
       if (last && last.project === f.project && last.originalItems === f.originalItems && last.originalRawXml === f.originalRawXml) {
         continue; // unchanged since the last save
@@ -138,12 +170,21 @@ export function saveStoredFiles(files: StoredXmlFile[]): void {
       scheduleStoredWrite(FILE_BODY_PREFIX + f.id, () => JSON.stringify(body));
     }
 
-    // Drop bodies of files that were removed
-    for (const id of [...lastSavedBodies.keys()]) {
+    // Drop the bodies of files that are gone. The list above only knows the files this session loaded,
+    // so the sweep reads the stored keys instead: a file deleted in an earlier session left its body
+    // behind, and those bodies are what fills the quota until saving starts to fail.
+    // Only after a read on a settled store: a short list from a half-loaded store would look like
+    // deletions and take every body with it.
+    if (sweepSafe !== true) return;
+    for (const key of listStoredKeys(FILE_BODY_PREFIX)) {
+      const id = key.slice(FILE_BODY_PREFIX.length);
       if (!currentIds.has(id)) {
         lastSavedBodies.delete(id);
-        removeStoredItem(FILE_BODY_PREFIX + id);
+        removeStoredItem(key);
       }
+    }
+    for (const id of [...lastSavedBodies.keys()]) {
+      if (!currentIds.has(id)) lastSavedBodies.delete(id);
     }
   } catch (err) {
     console.error('Failed to persist stored XML files:', err);
@@ -213,6 +254,7 @@ export function renameStoredFile(id: string, newName: string): StoredXmlFile[] {
   const current = getStoredFiles();
   const updated = current.map((f) => {
     if (f.id === id) {
+      if (!f.project) return f; // nothing to rename until its body can be read
       return {
         ...f,
         name: newName,
@@ -238,6 +280,7 @@ export function resetStoredFileToOriginal(id: string): { files: StoredXmlFile[];
 
   const updated = current.map((f) => {
     if (f.id === id) {
+      if (!f.project) return f; // nothing to reset until its body can be read
       const clonedOriginalItems = JSON.parse(JSON.stringify(f.originalItems)) as ResourceItem[];
       resetFile = {
         ...f,

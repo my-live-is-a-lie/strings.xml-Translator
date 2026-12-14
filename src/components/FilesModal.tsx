@@ -54,6 +54,14 @@ export const FilesModal: React.FC<FilesModalProps> = ({
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [confirmResetId, setConfirmResetId] = useState<string | null>(null);
 
+  // A file whose body could not be read cannot be opened; the row says so for a few seconds instead.
+  const [unreadableFileId, setUnreadableFileId] = useState<string | null>(null);
+  useEffect(() => {
+    if (!unreadableFileId) return;
+    const timer = window.setTimeout(() => setUnreadableFileId(null), 4000);
+    return () => window.clearTimeout(timer);
+  }, [unreadableFileId]);
+
   // Dynamic measuring for auto-expanding input box
   const measureSpanRef = React.useRef<HTMLSpanElement>(null);
   const editInputRef = React.useRef<HTMLTextAreaElement>(null);
@@ -118,7 +126,8 @@ export const FilesModal: React.FC<FilesModalProps> = ({
   };
 
   const getStats = (file: StoredXmlFile) => {
-    const items = file.project.items;
+    const items = file.project?.items ?? []; // a file whose body could not be read has no items yet
+
     const total = items.length;
     let translated = 0;
     for (const item of items) {
@@ -217,6 +226,11 @@ export const FilesModal: React.FC<FilesModalProps> = ({
                     key={file.id}
                     onClick={() => {
                       if (!isActive && !isEditingThis && !isConfirmingDelete && !isConfirmingReset) {
+                        if (!file.project) {
+                          // Nothing to open: keep the list in place and say why on the row itself.
+                          setUnreadableFileId(file.id);
+                          return;
+                        }
                         onSelectFile(file.id);
                         onClose();
                       }
@@ -480,6 +494,15 @@ export const FilesModal: React.FC<FilesModalProps> = ({
                           </button>
                         </div>
                       </div>
+                    )}
+                    {unreadableFileId === file.id && (
+                      <p
+                        role="status"
+                        aria-live="polite"
+                        className="mt-1.5 text-[11px] leading-4 text-amber-600 dark:text-amber-400"
+                      >
+                        {t('could_not_read_this_file')}
+                      </p>
                     )}
                   </div>
                 );
