@@ -152,7 +152,7 @@ export const UI_STRINGS: Record<string, { en: string; ar: string }> = {
   "auto_correct": { en: "Auto-correct", ar: "التصحيح التلقائي" },
   "turn_off_to_type_freely": { en: "Turn off to type freely, without warnings", ar: "عطّله للكتابة بحرية دون تنبيهات" },
   "keyboard_shortcuts": { en: "Keyboard shortcuts (?)", ar: "اختصارات لوحة المفاتيح (?)" },
-  "the_file_is_too_large": { en: "The file is too large (limit 5 MB).", ar: "الملف كبير جداً (الحد 5 MB). / The file is too large (limit 5 MB)." },
+  "the_file_is_too_large": { en: "The file is too large (limit 5 MB).", ar: "الملف كبير جدًا (الحد 5 ميغابايت)." },
   "please_select_or_paste_an": { en: "Please select or paste an Android strings.xml file.", ar: "يرجى اختيار أو لصق ملف strings.xml الخاص بأندرويد." },
   "could_not_parse_any_strings": { en: "Could not parse any strings from this XML.", ar: "تعذر تحليل أي نصوص من ملف XML هذا." },
   "android_strings": { en: "Android Strings", ar: "مترجم XML" },

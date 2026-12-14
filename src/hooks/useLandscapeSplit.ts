@@ -154,7 +154,6 @@ export function useKeyboardCollapse(enabled: boolean): boolean {
       const el = document.activeElement as HTMLElement | null;
       const scroller = document.querySelector<HTMLElement>('[data-editor-scroll]');
       if (!el || !scroller || el.tagName !== 'TEXTAREA' || !scroller.contains(el)) {
-        console.log('[kc] reset', JSON.stringify({ tag: el?.tagName }));
         setCollapsed(false);
         return;
       }
@@ -170,9 +169,7 @@ export function useKeyboardCollapse(enabled: boolean): boolean {
         const r = n.getBoundingClientRect();
         return r.top < top - 2 || r.top + Math.max(r.height, n.scrollHeight) > bottom + 2;
       };
-      console.log('[kc] eval', JSON.stringify({ sc: src ? covered(src) : null, ec: covered(el), et: Math.round(el.getBoundingClientRect().top), eh: Math.round(el.getBoundingClientRect().height), esh: el.scrollHeight, b: bottom }));
       if (!(src && covered(src)) && !covered(el)) return;
-      console.log('[kc] COLLAPSE');
       setCollapsed((prev) => {
         if (!prev) {
           // once the area has slid away, bring the source and the caret line into view
