@@ -135,11 +135,18 @@ const click = async (el: HTMLElement | null, name: string) => {
   });
 };
 const copyIconLabel = () => UI_STRINGS.copy_raw_xml[lang()];
-// Saving builds a zip first, so the write happens a few promises after the click.
-const flush = () =>
-  act(async () => {
-    await new Promise((resolve) => setTimeout(resolve, 50));
-  });
+// Saving builds a zip first, so the write happens a few promises after the click. Waiting a fixed 50 ms was a
+// guess at how long that takes, and it lost under load: poll the spy instead, so the test waits for the
+// outcome it is about rather than for the clock.
+const waitForCall = async (spy: { mock: { calls: unknown[][] } }, what: string, timeoutMs = 3000) => {
+  const started = Date.now();
+  while (spy.mock.calls.length === 0) {
+    if (Date.now() - started > timeoutMs) throw new Error(`${what} was never called`);
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    });
+  }
+};
 
 describe('copying the export', () => {
   it('copies the whole XML while the warnings are still unacknowledged', async () => {
@@ -252,10 +259,10 @@ describe('saving the export', () => {
     expect(share?.disabled).toBe(false);
 
     await click(save, '#export-save-btn');
-    await flush();
+    await waitForCall(saveSpy, 'the download');
     expect(saveSpy).toHaveBeenCalledTimes(1);
     await click(share, '#export-share-btn');
-    await flush();
+    await waitForCall(shareSpy, 'the share sheet');
     expect(shareSpy).toHaveBeenCalledTimes(1);
   });
 });
