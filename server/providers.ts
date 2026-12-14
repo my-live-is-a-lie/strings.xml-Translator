@@ -13,6 +13,16 @@ import { classifyLaraError, ProviderKeyError, type LaraKeyProblem } from '../src
 import { logProviderError, toUserMessage } from './errorText';
 import { deeplRequestFields, type DeeplOptions } from '../src/shared/deeplOptions';
 import { deeplContextField, laraExtrasWithKey } from '../src/shared/stringKey';
+import {
+  DEEPL_ERROR_NAME,
+  SHARED_PROVIDER_TYPES,
+  laraTargetFor,
+  laraTimeoutMs,
+  laraTranslateOptions,
+  parseLaraCredentials,
+  type LaraTranslateExtras,
+  type SharedProviderType,
+} from '../src/shared/lara';
 import { normalizeSourceLang, deeplSourceCode, laraSourceCode } from '../src/shared/sourceLang';
 import {
   DEFAULT_LIBRE_INSTANCE,
@@ -29,14 +39,10 @@ import {
 
 export { DEFAULT_LIBRE_INSTANCE };
 
-export const PROVIDER_TYPES = [
-  'lara',
-  'deepl',
-  'libretranslate',
-] as const;
+export const PROVIDER_TYPES = SHARED_PROVIDER_TYPES;
 // Providers that can be tried against an unknown key; LibreTranslate needs a server URL so it is never probed.
 const AUTO_PROBE_TYPES = PROVIDER_TYPES.filter((t) => t !== 'libretranslate');
-export type ProviderType = (typeof PROVIDER_TYPES)[number];
+export type ProviderType = SharedProviderType;
 
 export interface ProviderResult {
   translatedText: string;
@@ -44,87 +50,6 @@ export interface ProviderResult {
 }
 
 const LARA_CONNECTION_TIMEOUT_MS = 10000;
-
-/** Extra Lara translate options chosen on the provider card: Think mode (reasoning) and its effort. */
-export interface LaraTranslateExtras {
-  reasoning?: boolean;
-  reasoningEffort?: 'low' | 'medium' | 'high';
-  instructions?: string[];
-  noTrace?: boolean;
-  style?: 'faithful' | 'fluid' | 'creative';
-}
-
-/** Think (reasoning) answers are much slower, so it gets a longer timeout; Standard keeps the normal one. */
-const LARA_THINK_TIMEOUT_MS = 60000;
-function laraTimeoutMs(extras?: LaraTranslateExtras): number {
-  return extras?.reasoning ? LARA_THINK_TIMEOUT_MS : LARA_CONNECTION_TIMEOUT_MS;
-}
-
-function laraTranslateOptions(extras?: LaraTranslateExtras) {
-  return {
-    timeoutInMillis: laraTimeoutMs(extras),
-    ...(extras?.instructions?.length ? { instructions: extras.instructions } : {}),
-    ...(extras?.noTrace ? { noTrace: true } : {}),
-    ...(extras?.style ? { style: extras.style } : {}),
-    ...(extras?.reasoning
-      ? { reasoning: true, ...(extras.reasoningEffort ? { reasoningEffort: extras.reasoningEffort } : {}) }
-      : {}),
-  };
-}
-
-function parseLaraCredentials(raw: string): { id?: string; secret?: string; singleToken?: string } {
-  const cleaned = raw.trim();
-
-  // 1. JSON object format: {"id":"...", "secret":"..."}
-  if (cleaned.startsWith('{') && cleaned.endsWith('}')) {
-    try {
-      const parsed = JSON.parse(cleaned) as Record<string, string>;
-      const id = parsed.id || parsed.accessKeyId || parsed.access_key_id || parsed.LARA_ACCESS_KEY_ID;
-      const secret =
-        parsed.secret || parsed.accessKeySecret || parsed.access_key_secret || parsed.LARA_ACCESS_KEY_SECRET;
-      if (id && secret) {
-        return { id: String(id).trim(), secret: String(secret).trim() };
-      }
-    } catch {
-      // Fall through to the other formats
-    }
-  }
-
-  // 2. Environment variable paste format: LARA_ACCESS_KEY_ID=... LARA_ACCESS_KEY_SECRET=...
-  const envIdMatch = cleaned.match(/LARA_ACCESS_KEY_ID\s*=\s*["']?([^\s"']+)["']?/i);
-  const envSecretMatch = cleaned.match(/LARA_ACCESS_KEY_SECRET\s*=\s*["']?([^\s"']+)["']?/i);
-  if (envIdMatch?.[1] && envSecretMatch?.[1]) {
-    return { id: envIdMatch[1].trim(), secret: envSecretMatch[1].trim() };
-  }
-
-  // 3. Delimited format: id:secret, id|secret, id,secret, or "id secret" (DeepL ":fx" keys excluded)
-  if (!cleaned.endsWith(':fx')) {
-    for (const sep of [':', '|', ',']) {
-      const idx = cleaned.indexOf(sep);
-      if (idx > 0 && idx < cleaned.length - 1) {
-        const id = cleaned.slice(0, idx).trim();
-        const secret = cleaned.slice(idx + 1).trim();
-        if (id && secret) {
-          return { id, secret };
-        }
-      }
-    }
-    const parts = cleaned.split(/\s+/);
-    if (parts.length === 2 && parts[0] && parts[1]) {
-      return { id: parts[0].trim(), secret: parts[1].trim() };
-    }
-  }
-
-  return { singleToken: cleaned };
-}
-
-function laraTargetFor(targetLang: string): string {
-  const lower = targetLang.toLowerCase();
-  if (lower === 'zh-rcn') return 'zh-CN';
-  if (lower === 'zh-rtw') return 'zh-TW';
-  if (lower === 'pt-rbr') return 'pt-BR';
-  return lower.split('-')[0];
-}
 
 /**
  * Translates `sourceText` (English) with the given provider using the caller's key.
@@ -166,7 +91,7 @@ export async function callProviderWithKey(
         ...deeplContextField(deeplOptions, stringKey),
       }),
     });
-    if (!res.ok) throw providerHttpError('DeepL', res.status);
+    if (!res.ok) throw providerHttpError(DEEPL_ERROR_NAME, res.status);
     const data = (await res.json()) as { translations?: Array<{ text?: string }> };
     const text = data.translations?.[0]?.text;
     if (!text) throw new Error('DeepL: استجابة فارغة / Empty translation response');
@@ -182,10 +107,10 @@ export async function callProviderWithKey(
     // 1. Official Lara SDK with AccessKey (ID + Secret)
     if (creds.id && creds.secret) {
       const lara = new LaraTranslator(new AccessKey(creds.id, creds.secret), {
-        connectionTimeoutMs: laraTimeoutMs(laraOptions),
+        connectionTimeoutMs: laraTimeoutMs(LARA_CONNECTION_TIMEOUT_MS, laraOptions),
       });
       try {
-        const result = await lara.translate(sourceText, laraSourceCode(src), laraTarget, laraTranslateOptions(laraExtras));
+        const result = await lara.translate(sourceText, laraSourceCode(src), laraTarget, laraTranslateOptions(LARA_CONNECTION_TIMEOUT_MS, laraExtras));
         if (result && typeof result.translation === 'string' && result.translation.trim()) {
           return stripMetadataWrappers(result.translation, sourceText);
         }
@@ -194,7 +119,7 @@ export async function callProviderWithKey(
         const problem = classifyLaraError(err);
         if (problem) throw new ProviderKeyError(problem);
         if (laraTarget !== baseLang) {
-          const fallback = await lara.translate(sourceText, laraSourceCode(src), baseLang, laraTranslateOptions(laraExtras));
+          const fallback = await lara.translate(sourceText, laraSourceCode(src), baseLang, laraTranslateOptions(LARA_CONNECTION_TIMEOUT_MS, laraExtras));
           if (fallback && typeof fallback.translation === 'string' && fallback.translation.trim()) {
             return stripMetadataWrappers(fallback.translation, sourceText);
           }
@@ -208,9 +133,9 @@ export async function callProviderWithKey(
     if (creds.singleToken) {
       try {
         const tokenClient = new LaraTranslator(new AuthToken(creds.singleToken, ''), {
-          connectionTimeoutMs: laraTimeoutMs(laraOptions),
+          connectionTimeoutMs: laraTimeoutMs(LARA_CONNECTION_TIMEOUT_MS, laraOptions),
         });
-        const result = await tokenClient.translate(sourceText, laraSourceCode(src), laraTarget, laraTranslateOptions(laraExtras));
+        const result = await tokenClient.translate(sourceText, laraSourceCode(src), laraTarget, laraTranslateOptions(LARA_CONNECTION_TIMEOUT_MS, laraExtras));
         if (result && typeof result.translation === 'string' && result.translation.trim()) {
           return stripMetadataWrappers(result.translation, sourceText);
         }
@@ -460,7 +385,7 @@ export async function translateBatch(
       headers: { Authorization: `DeepL-Auth-Key ${trimmedKey}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({ text: texts, source_lang: deeplSourceCode(src), target_lang: deeplTarget, ...deeplRequestFields(deeplOptions) }),
     }, 30000);
-    if (!res.ok) throw providerHttpError('DeepL', res.status);
+    if (!res.ok) throw providerHttpError(DEEPL_ERROR_NAME, res.status);
     const data = (await res.json()) as { translations?: Array<{ text?: string }> };
     return texts.map((_, i) => data.translations?.[i]?.text ?? null);
   }

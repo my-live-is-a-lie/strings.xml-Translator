@@ -15,6 +15,15 @@ import { classifyLaraError, ProviderKeyError, type LaraKeyProblem } from '../../
 import { normalizeSourceLang, deeplSourceCode, laraSourceCode } from '../../shared/sourceLang';
 import { deeplContextField, laraExtrasWithKey } from '../../shared/stringKey';
 import {
+  DEEPL_ERROR_NAME,
+  laraTargetFor,
+  laraTimeoutMs,
+  laraTranslateOptions,
+  parseLaraCredentials,
+  type LaraTranslateExtras,
+  type SharedProviderType,
+} from '../../shared/lara';
+import {
   DEFAULT_LIBRE_INSTANCE,
   libreHttpError,
   libreKeyProblemKind,
@@ -26,14 +35,21 @@ import {
   type LibreInstanceInfo,
 } from '../../shared/libre';
 
+// The shared three plus Gemini, which only the page can call: its request goes out from the browser with the
+// user's own key, so the server's list has no entry for it. The `satisfies` keeps the two lists honest.
 export const DIRECT_PROVIDER_TYPES = [
   'lara',
   'deepl',
   'gemini',
   'libretranslate',
-] as const;
+] as const satisfies readonly (SharedProviderType | 'gemini')[];
 
 export type DirectProviderType = (typeof DIRECT_PROVIDER_TYPES)[number];
+
+// `satisfies` above only says every name in this list is a known one. This says the other direction: nothing
+// the two callers share may be missing from the page's list. Both lines are compile-time only.
+type SharedTypeMissingFromDirect = Exclude<SharedProviderType, DirectProviderType>;
+const _noSharedTypeIsMissing: SharedTypeMissingFromDirect extends never ? true : never = true;
 
 export interface DirectProviderResult {
   translatedText: string;
@@ -76,87 +92,6 @@ export function assertSafeLibreBase(raw: string): string {
 }
 
 const LARA_CONNECTION_TIMEOUT_MS = 12000;
-
-/** Extra Lara translate options chosen on the provider card: Think mode (reasoning) and its effort. */
-export interface LaraTranslateExtras {
-  reasoning?: boolean;
-  reasoningEffort?: 'low' | 'medium' | 'high';
-  instructions?: string[];
-  noTrace?: boolean;
-  style?: 'faithful' | 'fluid' | 'creative';
-}
-
-/** Think (reasoning) answers are much slower, so it gets a longer timeout; Standard keeps the normal one. */
-const LARA_THINK_TIMEOUT_MS = 60000;
-function laraTimeoutMs(extras?: LaraTranslateExtras): number {
-  return extras?.reasoning ? LARA_THINK_TIMEOUT_MS : LARA_CONNECTION_TIMEOUT_MS;
-}
-
-function laraTranslateOptions(extras?: LaraTranslateExtras) {
-  return {
-    timeoutInMillis: laraTimeoutMs(extras),
-    ...(extras?.instructions?.length ? { instructions: extras.instructions } : {}),
-    ...(extras?.noTrace ? { noTrace: true } : {}),
-    ...(extras?.style ? { style: extras.style } : {}),
-    ...(extras?.reasoning
-      ? { reasoning: true, ...(extras.reasoningEffort ? { reasoningEffort: extras.reasoningEffort } : {}) }
-      : {}),
-  };
-}
-
-function parseLaraCredentials(raw: string): { id?: string; secret?: string; singleToken?: string } {
-  const cleaned = raw.trim();
-
-  // 1. JSON object format: {"id":"...", "secret":"..."}
-  if (cleaned.startsWith('{') && cleaned.endsWith('}')) {
-    try {
-      const parsed = JSON.parse(cleaned) as Record<string, string>;
-      const id = parsed.id || parsed.accessKeyId || parsed.access_key_id || parsed.LARA_ACCESS_KEY_ID;
-      const secret =
-        parsed.secret || parsed.accessKeySecret || parsed.access_key_secret || parsed.LARA_ACCESS_KEY_SECRET;
-      if (id && secret) {
-        return { id: String(id).trim(), secret: String(secret).trim() };
-      }
-    } catch {
-      // Fall through to other formats
-    }
-  }
-
-  // 2. Environment variable paste format: LARA_ACCESS_KEY_ID=... LARA_ACCESS_KEY_SECRET=...
-  const envIdMatch = cleaned.match(/LARA_ACCESS_KEY_ID\s*=\s*["']?([^\s"']+)["']?/i);
-  const envSecretMatch = cleaned.match(/LARA_ACCESS_KEY_SECRET\s*=\s*["']?([^\s"']+)["']?/i);
-  if (envIdMatch?.[1] && envSecretMatch?.[1]) {
-    return { id: envIdMatch[1].trim(), secret: envSecretMatch[1].trim() };
-  }
-
-  // 3. Delimited format: id:secret, id|secret, id,secret, or "id secret" (DeepL ":fx" keys excluded)
-  if (!cleaned.endsWith(':fx')) {
-    for (const sep of [':', '|', ',']) {
-      const idx = cleaned.indexOf(sep);
-      if (idx > 0 && idx < cleaned.length - 1) {
-        const id = cleaned.slice(0, idx).trim();
-        const secret = cleaned.slice(idx + 1).trim();
-        if (id && secret) {
-          return { id, secret };
-        }
-      }
-    }
-    const parts = cleaned.split(/\s+/);
-    if (parts.length === 2 && parts[0] && parts[1]) {
-      return { id: parts[0].trim(), secret: parts[1].trim() };
-    }
-  }
-
-  return { singleToken: cleaned };
-}
-
-function laraTargetFor(targetLang: string): string {
-  const lower = targetLang.toLowerCase();
-  if (lower === 'zh-rcn') return 'zh-CN';
-  if (lower === 'zh-rtw') return 'zh-TW';
-  if (lower === 'pt-rbr') return 'pt-BR';
-  return lower.split('-')[0];
-}
 
 /**
  * Executes a direct translation request to the provider's API.
@@ -206,9 +141,9 @@ export async function directCallProviderWithKey(
         },
       }
     );
-    if (!res.ok) throw providerHttpError('DeepL API', res.status);
+    if (!res.ok) throw providerHttpError(DEEPL_ERROR_NAME, res.status);
     const text = res.data?.translations?.[0]?.text;
-    if (!text) throw new Error('DeepL API: استجابة فارغة / Empty translation response');
+    if (!text) throw new Error(`${DEEPL_ERROR_NAME}: استجابة فارغة / Empty translation response`);
     return stripMetadataWrappers(text, sourceText);
   };
 
@@ -223,9 +158,9 @@ export async function directCallProviderWithKey(
     if (creds.id && creds.secret) {
       try {
         const lara = new LaraTranslator(new AccessKey(creds.id, creds.secret), {
-          connectionTimeoutMs: laraTimeoutMs(laraOptions),
+          connectionTimeoutMs: laraTimeoutMs(LARA_CONNECTION_TIMEOUT_MS, laraOptions),
         });
-        const result = await lara.translate(sourceText, laraSourceCode(src), laraTarget, laraTranslateOptions(laraExtras));
+        const result = await lara.translate(sourceText, laraSourceCode(src), laraTarget, laraTranslateOptions(LARA_CONNECTION_TIMEOUT_MS, laraExtras));
         if (result && typeof result.translation === 'string' && result.translation.trim()) {
           return stripMetadataWrappers(result.translation, sourceText);
         }
@@ -236,9 +171,9 @@ export async function directCallProviderWithKey(
         if (laraTarget !== baseLang) {
           try {
             const lara = new LaraTranslator(new AccessKey(creds.id, creds.secret), {
-              connectionTimeoutMs: laraTimeoutMs(laraOptions),
+              connectionTimeoutMs: laraTimeoutMs(LARA_CONNECTION_TIMEOUT_MS, laraOptions),
             });
-            const fallback = await lara.translate(sourceText, laraSourceCode(src), baseLang, laraTranslateOptions(laraExtras));
+            const fallback = await lara.translate(sourceText, laraSourceCode(src), baseLang, laraTranslateOptions(LARA_CONNECTION_TIMEOUT_MS, laraExtras));
             if (fallback && typeof fallback.translation === 'string' && fallback.translation.trim()) {
               return stripMetadataWrappers(fallback.translation, sourceText);
             }
@@ -254,9 +189,9 @@ export async function directCallProviderWithKey(
     if (creds.singleToken) {
       try {
         const tokenClient = new LaraTranslator(new AuthToken(creds.singleToken, ''), {
-          connectionTimeoutMs: laraTimeoutMs(laraOptions),
+          connectionTimeoutMs: laraTimeoutMs(LARA_CONNECTION_TIMEOUT_MS, laraOptions),
         });
-        const result = await tokenClient.translate(sourceText, laraSourceCode(src), laraTarget, laraTranslateOptions(laraExtras));
+        const result = await tokenClient.translate(sourceText, laraSourceCode(src), laraTarget, laraTranslateOptions(LARA_CONNECTION_TIMEOUT_MS, laraExtras));
         if (result && typeof result.translation === 'string' && result.translation.trim()) {
           return stripMetadataWrappers(result.translation, sourceText);
         }
