@@ -57,7 +57,7 @@ const ENCODED: [string, string, string, string][] = [
 // [what the case is about, the translation, the source, what the exporter writes]
 const UNTOUCHED: [string, string, string, string][] = [
   ['ordinary text', 'plain text', 'Source text', 'plain text'],
-  ['an edge space the source has too', ' padded ', ' padded ', ' padded '],
+  ['an edge space, quoted even when the source has one', ' padded ', ' padded ', '" padded "'],
   ['a double space the source has too', 'two  spaces', 'two  spaces', 'two  spaces'],
   ['a line break the source has too', 'one\ntwo', 'one\ntwo', 'one\ntwo'],
   ['a value the author quoted', '" padded "', 'padded', '" padded "'],
@@ -139,7 +139,6 @@ describe('a layout the source already has is written back exactly', () => {
     <string name="plain">One line</string>
     <string name="multi">First line
 Second line</string>
-    <string name="spaced">  padded  </string>
 </resources>
 `;
     const parsed = parseAndroidXml(file);

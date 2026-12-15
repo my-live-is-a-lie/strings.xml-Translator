@@ -344,6 +344,17 @@ function encodeWhitespace(value: string, source: string | undefined): string {
   const keepLead = Math.min(lead, sourceLead);
   const keepTrail = Math.min(trail, sourceTrail);
   const keepInterior = Math.min(interior, sourceInterior);
+  // A pretty-printed block indents the line after each of its own breaks. When the source does that, the
+  // indentation is what marks a formatting line inside the block, so a break the translator added between two
+  // indented lines is the one that becomes `\n` - the break after it, which starts an indented line, does not.
+  const indented = (line: string | undefined) => /^[ \t]/.test(line ?? '');
+  const interiorSourceLines = sourceLines.slice(sourceLead + 1, sourceLines.length - sourceTrail);
+  const sourceIndentsInterior = interiorSourceLines.some(indented);
+  // The word a line starts with is what a pretty-printed block keeps in every language: a quantity, a brace, a
+  // keyword. A line whose first word the source never uses is a line the translator added, so the break before
+  // it is the one that becomes `\n`.
+  const firstWord = (line: string | undefined) => (line ?? '').trim().split(/\s+/)[0] ?? '';
+  const sourceWords = new Set(interiorSourceLines.map(firstWord).filter(Boolean));
 
   let leadSeen = 0;
   let trailSeen = 0;
@@ -356,6 +367,7 @@ function encodeWhitespace(value: string, source: string | undefined): string {
     if (!b.token) {
       if (i < lead) keep = leadSeen++ < keepLead;
       else if (i >= breaks.length - trail) keep = trailSeen++ < keepTrail;
+      else if (sourceIndentsInterior) keep = indented(lines[i + 1]) && sourceWords.has(firstWord(lines[i + 1]));
       else keep = interiorSeen++ < keepInterior;
     }
     out += (keep ? b.text : '\\n') + lines[i + 1];
@@ -365,10 +377,21 @@ function encodeWhitespace(value: string, source: string | undefined): string {
   let tabs = 0;
   out = out.replace(/\t/g, () => (++tabs <= sourceTabs ? '\t' : '\\t'));
 
-  // The spaces aapt2 would trim or collapse, unless the source has the same at that place.
+  return quoteWhenNeeded(out, source);
+}
+
+/**
+ * Wraps a value in the quotes that stop aapt2 from trimming its spaces and from reading an apostrophe as the
+ * start of an escape. The source's own spaces are counted first, so a run the file already has is left alone.
+ */
+function quoteWhenNeeded(value: string, source: string | undefined): string {
+  let out = value;
+  // An apostrophe outside quotes has to be escaped or quoted: aapt2 refuses the build over it. An edge space is
+  // content unless it is the indentation after the value's own line break, and aapt2 trims it away unquoted.
   const needsQuotes =
-    (/^[ \t]/.test(out) && !/^[ \t]/.test(source ?? '')) ||
-    (/[ \t]$/.test(out) && !/[ \t]$/.test(source ?? '')) ||
+    /(^|[^\\])'/.test(out) ||
+    /^[ \t]/.test(out) ||
+    (/[ \t]$/.test(out) && !/(\\n|\r?\n)[ \t]*$/.test(out)) ||
     (() => {
       const inherited = midLineSpaceRuns(source ?? '');
       return midLineSpaceRuns(out).some((run) => !inherited.includes(run));
@@ -518,8 +541,12 @@ export function encodeAndroidXmlString(
   // A translation's line breaks and edge or repeated spaces are what aapt2 trims away; a source value is
   // written back exactly as the file had it, a CDATA section is literal XML that quoting would break, and a
   // reference or a directive (`@string/x`, `?attr/x`, `@null`) would stop being one the moment it is quoted.
-  if (!sourceText && !result.includes('<![CDATA[') && !/^\s*[@?]/.test(result)) {
-    result = encodeWhitespace(result, layoutSource ?? sourceReference);
+  if (!result.includes('<![CDATA[') && !/^\s*[@?]/.test(result)) {
+    // A source value keeps its own line breaks - it is written back as the file has it - but its spaces and an
+    // apostrophe still have to survive aapt2, which trims and refuses them the same way.
+    result = sourceText
+      ? quoteWhenNeeded(result, undefined)
+      : encodeWhitespace(result, layoutSource ?? sourceReference);
   }
 
   return result;
