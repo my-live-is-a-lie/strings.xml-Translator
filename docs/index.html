@@ -490,7 +490,7 @@ body.nav-open .side{transform:none}.shots img{height:260px}.hero{padding:22px}.t
 <li>Keys are <strong>encrypted on your device</strong> and sent only to the provider you chose. Restrict the key in the provider&#39;s console.</li>
 <li><strong>LibreTranslate:</strong> enter your server address (must start with <code>https</code>); the key is optional.<ul>
 <li>In the <strong>Android app</strong> it works: the request goes through the device&#39;s own HTTP stack, so neither CORS nor the page&#39;s security policy applies.</li>
-<li>On the <strong>published web app</strong> it does not work: the page&#39;s Content-Security-Policy only allows the app itself, Google Translate, MyMemory and Gemini as endpoints, so the browser refuses the request before it leaves the device. Use one of those engines on the web, or run your own build with your instance added to <code>connect-src</code> in <code>index.html</code> (a self-hosted instance also has to send CORS headers for this site).</li>
+<li>On the <strong>published web app</strong> it does not work: that build is static, so there is no server to call, and the same goes for the other key providers that need one (DeepL, Lara). Google Translate, MyMemory and Gemini do work there, because the browser calls them directly. Run your own copy with its server to use the others.</li>
 </ul>
 </li>
 <li>Key providers are called <strong>directly from the device</strong>.</li>
