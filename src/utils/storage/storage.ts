@@ -583,6 +583,7 @@ export function setSecret(id: string, value: string): void {
     deferredSecrets.set(id, value);
     return;
   }
+  if (initState === 'failed') return; // never write a key over a store that could not be read
   void (async () => {
     try {
       await idbPut(SECRET_STORE, id, await encryptSecret(value));

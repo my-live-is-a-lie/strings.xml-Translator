@@ -42,8 +42,9 @@ function memoryDb(failReads = false) {
           rows.delete(key);
           queueMicrotask(() => tx.oncomplete?.());
         },
-        get: () => {
-          const request = { result: undefined as unknown, onsuccess: null as null | (() => void), onerror: null };
+        get: (key: string) => {
+          // Answers with what is stored, so a later session can find the master key the first one made.
+          const request = { result: rows.get(key) as unknown, onsuccess: null as null | (() => void), onerror: null };
           queueMicrotask(() => request.onsuccess?.());
           return request;
         },
@@ -346,14 +347,22 @@ describe('an API key deleted and set again before the store was read', () => {
     secrets.set('provider_key', { iv: 'stored-iv', data: 'stored-data' });
     const { storage } = await freshModules(db);
 
+    const before = secrets.get('provider_key');
     storage.deleteSecret('provider_key');
     storage.setSecret('provider_key', 'NEW-KEY');
     await storage.initStorage();
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    await new Promise((resolve) => setTimeout(resolve, 25));
 
     expect(storage.getSecret('provider_key')).toBe('NEW-KEY');
-    // The new key reached the store: a reload would find it, not the stored copy and not a deletion.
-    expect(secrets.has('provider_key')).toBe(true);
+    // The row in the store is a new one, not the copy that was there before.
+    expect(secrets.get('provider_key')).toBeDefined();
+    expect(secrets.get('provider_key')).not.toBe(before);
+
+    // A third session reading the store finds the typed key: it really is the stored one, not just memory.
+    const third = await freshModules(db);
+    await third.storage.initStorage();
+    await new Promise((resolve) => setTimeout(resolve, 25));
+    expect(third.storage.getSecret('provider_key')).toBe('NEW-KEY');
   });
 
   it('does not let the read decrypt a key that was deleted in that window', async () => {
@@ -364,7 +373,7 @@ describe('an API key deleted and set again before the store was read', () => {
     const first = await freshModules(db);
     await first.storage.initStorage();
     first.storage.setSecret('provider_key', 'SECRET-123');
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    await new Promise((resolve) => setTimeout(resolve, 25));
     expect(secrets.has('provider_key')).toBe(true);
 
     // A second session over the same store, deleting the key while the store is still being read.
@@ -375,5 +384,31 @@ describe('an API key deleted and set again before the store was read', () => {
 
     expect(second.storage.getSecret('provider_key')).toBeUndefined();
     expect(secrets.has('provider_key')).toBe(false);
+  });
+});
+
+describe('when init fails', () => {
+  it('does not write a key over the store, but still deletes one the user removed', async () => {
+    const { db, stores } = memoryDb(true); // every read fails
+    const secrets = new Map<string, unknown>();
+    stores.set('secrets', secrets);
+    secrets.set('provider_key', { iv: 'stored-iv', data: 'stored-data' });
+    secrets.set('other_key', { iv: 'stored-iv', data: 'stored-data' });
+    const { storage } = await freshModules(db);
+
+    await storage.initStorage();
+    expect(storage.getStorageInitState()).toBe('failed');
+
+    storage.setSecret('typed_after_failure', 'TYPED');
+    storage.deleteSecret('other_key');
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    // Nothing is written over a store that could not be read, so the typed key stays in memory only.
+    expect(secrets.has('typed_after_failure')).toBe(false);
+    expect(storage.getSecret('typed_after_failure')).toBe('TYPED');
+    // A removal is the user's intent, so it goes through.
+    expect(secrets.has('other_key')).toBe(false);
+    // And the key that was already there is untouched.
+    expect(secrets.has('provider_key')).toBe(true);
   });
 });
