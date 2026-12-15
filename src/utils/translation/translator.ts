@@ -4,20 +4,24 @@ import { ResourceItem, SingleStringItem, PluralStringItem, ArrayStringItem } fro
 import { normalizePluralsForLanguage } from '../xmlParser';
 import { recordUsage } from './usageMeter';
 import { fetchWithTimeout } from '../../shared/translateCore';
-import { hasMultilineIcuBlock, validatePlaceholders } from '../qa/placeholderCheck';
 import { API_BASE, SuggestionResult, TranslationEngine, activeSourceLang, getActiveProvider, logFallback, stripMetadataLabels } from './translatorCore';
 import { cacheKeyFor, cacheSegmentResult, cachedSegmentLookup } from './translatorCache';
 import { effectiveStringKey, stringKeyRidesInBatch } from './stringKeySettings';
-import { glossaryMatch, isEchoReply, normalizeEngineReply, translateSingleSegment } from './translatorEngines';
-import { GEMINI_BATCH_MAX_CHARS, GEMINI_BATCH_MAX_TEXTS, geminiTranslateBatch } from './geminiBatch';
-import { POLLUTED_RESULT, runBatchGroups, selectBatchable, splitIntoBatches } from './batchCore';
 import { GeminiHttpError } from '../../shared/providerErrors';
 import { clearProviderRuntimeErrorOnSuccess, recordModelRuntimeSuccess, reportProviderKeyProblem } from './providerModels';
 // Public surface of the translation engine. The implementation lives in translatorCore, translatorCache and translatorEngines.
 export { LARA_INSTRUCTION_MAX_WORDS, addCustomProvider, getActiveProviderId, getActiveSourceLang, getAllTranslationProviders, getAutoTranslateEnabled, getCustomProviders, isRetryableError, migrateCustomProviderKeys, migrateRemovedProviders, migrateRetiredGeminiModels, parseLaraInstructions, removeCustomProvider, saveCustomProviders, setActiveProviderId, setActiveSourceLang, setAutoTranslateEnabled, testProviderApiKey, updateCustomProvider, withRetry, withTranslationProvider } from './translatorCore';
 export type { ProviderEngineType, ProviderTestResult, TranslationProviderConfig } from './translatorCore';
 export { cacheKeyFor, clearTranslationCache } from './translatorCache';
-export { GTX_STATUS_EVENT, engineLabel, gtxLooksUnavailable, isEchoReply, normalizeEngineReply } from './translatorEngines';
+export { GTX_STATUS_EVENT, engineLabel, gtxLooksUnavailable } from './engineStatus';
+
+/** The engine stack, loaded the first time something is translated: drawing the app needs none of it. */
+type EngineStack = typeof import('./engineStack');
+let engineStack: Promise<EngineStack> | null = null;
+function engines(): Promise<EngineStack> {
+  engineStack ??= import('./engineStack');
+  return engineStack;
+}
 
 /**
  * True when a suggestion was thrown away because it would have damaged an ICU block.
@@ -77,6 +81,7 @@ export async function suggestTranslation(
     return { text: '', source: 'glossary' };
   }
 
+  const stack = await engines();
   const baseLang = targetLang.split('-')[0].toLowerCase();
   const directLang = targetLang.toLowerCase();
 
@@ -86,16 +91,16 @@ export async function suggestTranslation(
 
   if (parts.length === 1) {
     return finishSuggestion(
-      await translateSingleSegment(sourceText, baseLang, directLang, targetLocaleName, pluralQuantity, signal, stringName)
+      await stack.translateSingleSegment(sourceText, baseLang, directLang, targetLocaleName, pluralQuantity, signal, stringName)
     );
   }
 
   // An ICU block that spans a line break cannot be split: each piece would be an unbalanced
   // fragment, invisible to the structural check, so a reply that dropped a clause would be
   // accepted. Such a string is translated whole and checked whole.
-  if (hasMultilineIcuBlock(sourceText)) {
+  if (stack.hasMultilineIcuBlock(sourceText)) {
     return finishSuggestion(
-      await translateSingleSegment(sourceText, baseLang, directLang, targetLocaleName, pluralQuantity, signal, stringName)
+      await stack.translateSingleSegment(sourceText, baseLang, directLang, targetLocaleName, pluralQuantity, signal, stringName)
     );
   }
 
@@ -109,7 +114,7 @@ export async function suggestTranslation(
         return part; // Keep exact \n / \\n / multiline separator untouched
       }
       separatorRegex.lastIndex = 0;
-      const res = await translateSingleSegment(part, baseLang, directLang, targetLocaleName, pluralQuantity, signal, stringName);
+      const res = await stack.translateSingleSegment(part, baseLang, directLang, targetLocaleName, pluralQuantity, signal, stringName);
       if (res.icuRejected) anyPartRejected = true;
       if (res.source !== 'glossary' && res.source !== 'heuristic') overallSource = res.source;
       return res.text;
@@ -121,9 +126,9 @@ export async function suggestTranslation(
   // Safety net for a block that only became unbalanced after the split: verify the
   // assembled text as a whole, and if the pieces damaged the block, retry without
   // splitting. A damaged block is never returned.
-  if (sourceText.includes('{') && !validatePlaceholders(sourceText, joined, directLang).valid) {
+  if (sourceText.includes('{') && !stack.validatePlaceholders(sourceText, joined, directLang).valid) {
     return finishSuggestion(
-      await translateSingleSegment(sourceText, baseLang, directLang, targetLocaleName, pluralQuantity, signal, stringName)
+      await stack.translateSingleSegment(sourceText, baseLang, directLang, targetLocaleName, pluralQuantity, signal, stringName)
     );
   }
 
@@ -156,11 +161,11 @@ const SERVER_BATCH_TEXTS = 50;
 const SERVER_BATCH_TIMEOUT_MS = 60000;
 
 /** The one step that turns a group reply into cache entries. A reply that is empty, polluted or an echo is dropped. */
-function cacheBatchReply(src: string, raw: string | null | undefined, directLang: string, sourceLang: string, provider: ReturnType<typeof getActiveProvider>, stringKey?: string): void {
+function cacheBatchReply(src: string, raw: string | null | undefined, directLang: string, sourceLang: string, provider: ReturnType<typeof getActiveProvider>, stringKey: string | undefined, stack: EngineStack): void {
   if (!raw) return;
-  const cleaned = normalizeEngineReply(src, stripMetadataLabels(raw, src));
-  if (!cleaned || POLLUTED_RESULT.test(cleaned)) return;
-  if (isEchoReply(src, cleaned, directLang.split('-')[0])) return;
+  const cleaned = stack.normalizeEngineReply(src, stripMetadataLabels(raw, src));
+  if (!cleaned || stack.POLLUTED_RESULT.test(cleaned)) return;
+  if (stack.isEchoReply(src, cleaned, directLang.split('-')[0])) return;
   cacheSegmentResult(cacheKeyFor(src, directLang, undefined, sourceLang, stringKey), { text: cleaned, source: provider.type });
 }
 
@@ -169,7 +174,8 @@ function batchSenderFor(
   directLang: string,
   targetLocaleName: string | undefined,
   sourceLang: string,
-  keyOf: (src: string) => string | undefined
+  keyOf: (src: string) => string | undefined,
+  stack: EngineStack
 ): BatchSender | null {
   const apiKey = provider.apiKey || '';
   const usage = (providerType: string, group: string[], startedAt: number, tokens?: { inputTokens?: number; outputTokens?: number }) =>
@@ -179,10 +185,10 @@ function batchSenderFor(
     // Gemini is called straight from the browser, so its batches need no server.
     return {
       minTexts: 2,
-      maxTexts: GEMINI_BATCH_MAX_TEXTS,
-      maxChars: GEMINI_BATCH_MAX_CHARS,
+      maxTexts: stack.GEMINI_BATCH_MAX_TEXTS,
+      maxChars: stack.GEMINI_BATCH_MAX_CHARS,
       send: async (group, { startedAt }) => {
-        const result = await geminiTranslateBatch({
+        const result = await stack.geminiTranslateBatch({
           apiKey,
           texts: group,
           targetLang: directLang,
@@ -264,14 +270,15 @@ export async function prewarmProviderBatch(
   const directLang = targetLang.toLowerCase();
   const baseLang = directLang.split('-')[0];
   const sourceLang = activeSourceLang;
-  const sender = batchSenderFor(provider, directLang, targetLocaleName, sourceLang, keyOf);
+  const stack = await engines();
+  const sender = batchSenderFor(provider, directLang, targetLocaleName, sourceLang, keyOf, stack);
   if (!sender) return;
 
   // A glossary term keeps its glossary translation (the per-string path answers it) and a cached string is never sent again.
-  const pending = selectBatchable(sources).filter(
+  const pending = stack.selectBatchable(sources).filter(
     (src) =>
       !needsSingleCall(src) &&
-      !glossaryMatch(src, directLang, baseLang) &&
+      !stack.glossaryMatch(src, directLang, baseLang) &&
       !cachedSegmentLookup(cacheKeyFor(src, directLang, undefined, sourceLang, keyOf(src)))
   );
   if (pending.length < sender.minTexts) return;
@@ -279,8 +286,8 @@ export async function prewarmProviderBatch(
   // Project or provider changed meanwhile: results would be cached under the wrong key.
   const changed = () => getActiveProvider().id !== provider.id || activeSourceLang !== sourceLang;
   try {
-    await runBatchGroups({
-      groups: splitIntoBatches(pending, sender.maxTexts, sender.maxChars),
+    await stack.runBatchGroups({
+      groups: stack.splitIntoBatches(pending, sender.maxTexts, sender.maxChars),
       timeoutMs: sender.timeoutMs,
       budgetMs: sender.budgetMs,
       shouldStop: changed,
@@ -290,7 +297,7 @@ export async function prewarmProviderBatch(
         // The key is built from the active provider, so another provider's reply must not be cached under it.
         if (getActiveProvider().id !== provider.id) return false;
         sender.onAnswered?.(res);
-        group.forEach((src, idx) => cacheBatchReply(src, res.translations[idx], directLang, sourceLang, provider, keyOf(src)));
+        group.forEach((src, idx) => cacheBatchReply(src, res.translations[idx], directLang, sourceLang, provider, keyOf(src), stack));
       },
     });
   } catch {

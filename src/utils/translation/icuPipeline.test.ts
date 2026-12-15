@@ -3,12 +3,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   bulkTranslateItems,
   clearTranslationCache,
-  isEchoReply,
   isFillableSuggestion,
   isRetryableError,
   suggestTranslation,
   suggestionRejectedForIcu,
 } from './translator';
+import { isEchoReply } from './translatorEngines';
 import type { ArrayStringItem, PluralStringItem, ResourceItem, SingleStringItem } from '../../types';
 import { getLineBreakIssues, hasMultilineIcuBlock, validatePlaceholders } from '../qa/placeholderCheck';
 

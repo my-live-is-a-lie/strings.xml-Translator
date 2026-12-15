@@ -1,12 +1,6 @@
 import type { ProviderEngineType } from './translator';
-import {
-  GEMINI_MODEL_CANDIDATES,
-  GeminiModelInfo,
-  listGeminiModels,
-  ModelProbeResult,
-  probeGeminiModel,
-  sweepProbeGeminiModel,
-} from './geminiDirect';
+import type { GeminiModelInfo, ModelProbeResult } from './geminiDirect';
+import { GEMINI_MODEL_CANDIDATES } from './geminiModelList';
 import type { ModelQuotaKind, ProviderKeyKind } from '../../shared/providerErrors';
 import { getStoredItem, removeStoredItem, setStoredItem } from '../storage/storage';
 
@@ -58,8 +52,10 @@ export function getProviderModelsSnapshot(
   const hit = modelListStore.get(storeKey);
   if (hit) return hit;
   modelListStore.set(storeKey, 'loading');
-  listGeminiModels(apiKey)
-    .then((models) => (models.length ? models : [...FALLBACK_MODELS]))
+  // The client is loaded on demand: the model list is only needed once a key is in place.
+  import('./geminiDirect')
+    .then((client) => client.listGeminiModels(apiKey))
+    .then((models: GeminiModelInfo[]) => (models.length ? models : [...FALLBACK_MODELS]))
     .catch(() => [...FALLBACK_MODELS])
     .then((models) => {
       modelListStore.set(storeKey, models);
@@ -296,7 +292,8 @@ export function getModelProbeSnapshot(
     }
   }
   modelProbeStore.set(storeKey, 'loading');
-  probeGeminiModel(key, name)
+  import('./geminiDirect')
+    .then((client) => client.probeGeminiModel(key, name))
     .catch((): ModelProbeResult => ({ availability: 'unknown', levels: [], definite: false }))
     .then((result) => {
       modelProbeStore.set(storeKey, result);
@@ -371,14 +368,14 @@ export async function sweepGeminiModels(
   if (!key || !shouldContinue()) return;
   let models;
   try {
-    models = await listGeminiModels(key);
+    models = await (await import('./geminiDirect')).listGeminiModels(key);
   } catch {
     return;
   }
   for (const m of models) {
     if (!shouldContinue()) return;
     if (peekModelProbe('gemini', key, m.name)) continue;
-    const { outcome, quotaKind } = await sweepProbeGeminiModel(key, m.name, 2000);
+    const { outcome, quotaKind } = await (await import('./geminiDirect')).sweepProbeGeminiModel(key, m.name, 2000);
     if (outcome === 'key-quota') return;
     if (outcome === 'inconclusive') continue;
     const result: ModelProbeResult =

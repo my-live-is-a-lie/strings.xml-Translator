@@ -1,4 +1,7 @@
 import { debugIgnored } from '../debug';
+import { GEMINI_MODEL_CANDIDATES } from './geminiModelList';
+
+export { GEMINI_MODEL_CANDIDATES } from './geminiModelList';
 // Calls the Gemini API straight from the browser with the user's own key.
 // The key goes from this browser to Google only; it never passes through this app's server.
 import type { ProviderTestResult } from './translator';
@@ -25,12 +28,6 @@ const API_ROOT = 'https://generativelanguage.googleapis.com/v1beta';
 // and the Flash-Lite pair answers. gemini-2.5-pro and gemini-2.5-flash are closed to new keys and shut
 // down on Dec 1, 2026 (Google routes them to gemini-3.8-flash and gemini-3.5-flash-lite); saved pins of
 // them are moved by migrateRetiredGeminiModels. gemini-2.5-flash-lite is not retired.
-export const GEMINI_MODEL_CANDIDATES = [
-  'gemini-flash-latest',
-  'gemini-3.8-flash',
-  'gemini-flash-lite-latest',
-  'gemini-3.1-flash-lite',
-];
 // High-demand spikes make a healthy model answer in 20s+ sometimes; the per-attempt timeout must
 // outlast that or every candidate times out one after another and verification always fails.
 const GEMINI_TIMEOUT_MS = 30000;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { normalizeEngineReply } from './translator';
+import { normalizeEngineReply } from './translatorEngines';
 
 describe('normalizeEngineReply restores apostrophe-quoted placeholders', () => {
   const source = "'{username}' said: ''Hello!''";

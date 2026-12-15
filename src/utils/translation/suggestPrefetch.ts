@@ -4,10 +4,8 @@
 // provider or project change drops the reply, the first failed request stops, and a free engine is untouched.
 import type { ResourceItem } from '../../types';
 import { getPrefetchCount, getPrefetchEnabled } from './prefetchSettings';
-import { isBatchSafe } from './batchCore';
 import { cacheKeyFor, cachedSegmentLookup } from './translatorCache';
 import { getActiveProvider } from './translatorCore';
-import { glossaryMatch } from './translatorEngines';
 import { effectiveStringKey, stringKeyRidesInBatch } from './stringKeySettings';
 import { prewarmProviderBatch } from './translator';
 
@@ -49,25 +47,29 @@ export async function prefetchUpcoming(
   const key = (src: string) =>
     cacheKeyFor(src, directLang, undefined, undefined, ridesInBatch ? effectiveStringKey(nameOf.get(src), src) : undefined);
 
-  const plain = upcoming.filter(
-    (s) =>
-      isBatchSafe(s) &&
-      !glossaryMatch(s, directLang, baseLang) &&
-      (ridesInBatch || !effectiveStringKey(nameOf.get(s), s))
-  );
-  const first = plain[0];
-  if (first === undefined || cachedSegmentLookup(key(first)) || attempted.has(key(first))) return;
-
-  const chosen: string[] = [];
-  for (const s of plain) {
-    if (chosen.length >= getPrefetchCount()) break;
-    if (cachedSegmentLookup(key(s)) || attempted.has(key(s)) || chosen.includes(s)) continue;
-    chosen.push(s);
-  }
-  if (chosen.length < 2) return; // one string is not worth a batch (the press itself does it)
-  chosen.forEach((s) => attempted.add(key(s)));
+  // From here on a press waits for the batch rules and the glossary, so a second press in that window must
+  // not start a second prefetch: the flag goes up before the first await.
   inFlight = true;
   try {
+    // The batch rules and the glossary are only needed when a prefetch is actually asked for.
+    const [{ isBatchSafe }, { glossaryMatch }] = await Promise.all([import('./batchCore'), import('./translatorEngines')]);
+    const plain = upcoming.filter(
+      (s) =>
+        isBatchSafe(s) &&
+        !glossaryMatch(s, directLang, baseLang) &&
+        (ridesInBatch || !effectiveStringKey(nameOf.get(s), s))
+    );
+    const first = plain[0];
+    if (first === undefined || cachedSegmentLookup(key(first)) || attempted.has(key(first))) return;
+
+    const chosen: string[] = [];
+    for (const s of plain) {
+      if (chosen.length >= getPrefetchCount()) break;
+      if (cachedSegmentLookup(key(s)) || attempted.has(key(s)) || chosen.includes(s)) continue;
+      chosen.push(s);
+    }
+    if (chosen.length < 2) return; // one string is not worth a batch (the press itself does it)
+    chosen.forEach((s) => attempted.add(key(s)));
     await prewarmProviderBatch(chosen, targetLang, targetLocaleName, chosen.map((s) => nameOf.get(s)));
   } finally {
     inFlight = false;
