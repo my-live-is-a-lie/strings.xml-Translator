@@ -415,8 +415,10 @@ function quoteWhenNeeded(
   if (/^"(?:[^"\\]|\\.)*"$/.test(out)) return out;
 
   // Inside the quotes aapt2 keeps every space and break, the file's own layout included. That layout is
-  // flattened to single spaces first, so the quoted value carries the text and not the pretty printing.
-  if (/\\n|\r?\n/.test(out)) {
+  // flattened to single spaces first, so the quoted value carries the text and not the pretty printing - but a
+  // source value the file itself quoted is written back as it is, breaks included.
+  const keepLayout = Boolean(options?.sourceValue && options?.wasQuoted);
+  if (!keepLayout && /\\n|\r?\n/.test(out)) {
     const startsWithBreak = /^[ \t]*(\\n|\r?\n)/.test(out);
     const endsWithBreak = /(\\n|\r?\n)[ \t]*$/.test(out);
     out = out.replace(/[ \t]*(\\n|\r?\n)[ \t]*/g, (_all, br: string) => (br === '\\n' ? '\\n' : ' '));

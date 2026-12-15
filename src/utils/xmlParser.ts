@@ -14,9 +14,11 @@ export function decodeAndroidXmlString(raw: string): string {
   if (!raw) return '';
   // Android drops the quotes around a quoted value and keeps what is inside them: the file's own way of
   // protecting leading, trailing or repeated spaces. Reading them as text would show the quotes to the
-  // translator and export them a second time.
-  const quoted = /^"((?:[^"\\]|\\.)*)"$/.exec(raw);
-  return quoted ? quoted[1].replace(/\\"/g, '"') : raw;
+  // translator and export them a second time. The quotes are looked for on the trimmed text - the same text
+  // `isQuoted` reads - so a value written on its own line inside an item is read the same way.
+  const trimmed = raw.trim();
+  if (!isQuoted(trimmed)) return raw;
+  return trimmed.slice(1, -1).replace(/\\"/g, '"');
 }
 
 export interface ParsedXmlResult {

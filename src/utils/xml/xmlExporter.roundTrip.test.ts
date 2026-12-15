@@ -149,3 +149,86 @@ describe('a source value the file did not quote', () => {
     expect(values[0]).toBe('a  b');
   });
 });
+
+describe('a quoted value written on its own line inside an item', () => {
+  const file = `<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string-array name="quoted">
+        <item>
+            "abc"
+        </item>
+        <item>plain</item>
+    </string-array>
+    <plurals name="quoted_count">
+        <item quantity="one">
+            "abc"
+        </item>
+        <item quantity="other">%d items</item>
+    </plurals>
+</resources>
+`;
+
+  it('is quoted once, not twice, in an array and in a plural', () => {
+    const parsed = parseAndroidXml(file);
+    const items = parsed.items.map((it): ResourceItem => {
+      if (it.type === 'array') {
+        return { ...it, items: it.items.map((x, i) => (i === 1 ? { ...x, target: 'translated' } : x)) } as ResourceItem;
+      }
+      if (it.type === 'plural') {
+        return { ...it, items: it.items.map((x) => (x.quantity === 'other' ? { ...x, target: 'تم %d' } : x)) } as ResourceItem;
+      }
+      return it;
+    });
+    const out = generateAndroidXml(items, defaultExportOptions, {
+      rawSourceXml: file,
+      resourcesAttributes: parsed.resourcesAttributes,
+      indentStyle: parsed.indentStyle,
+      itemIndentStyle: parsed.itemIndentStyle,
+      items,
+    });
+    const doc = new DOMParser().parseFromString(out, 'application/xml');
+    expect([...doc.querySelectorAll('string-array item')].map((el) => el.innerHTML)).toEqual(['"abc"', 'translated']);
+    expect([...doc.querySelectorAll('plurals item')].map((el) => el.innerHTML)).toEqual(['"abc"', 'تم %d']);
+  });
+});
+
+describe('a line break inside a quoted source value', () => {
+  const file = `<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string-array name="multiline">
+        <item>"a
+b"</item>
+        <item>plain</item>
+    </string-array>
+    <plurals name="multiline_count">
+        <item quantity="one">"a
+b"</item>
+        <item quantity="other">%d items</item>
+    </plurals>
+</resources>
+`;
+
+  it('keeps the break, in an array and in a plural', () => {
+    const parsed = parseAndroidXml(file);
+    const items = parsed.items.map((it): ResourceItem => {
+      if (it.type === 'array') {
+        return { ...it, items: it.items.map((x, i) => (i === 1 ? { ...x, target: 'translated' } : x)) } as ResourceItem;
+      }
+      if (it.type === 'plural') {
+        return { ...it, items: it.items.map((x) => (x.quantity === 'other' ? { ...x, target: 'تم %d' } : x)) } as ResourceItem;
+      }
+      return it;
+    });
+    const out = generateAndroidXml(items, defaultExportOptions, {
+      rawSourceXml: file,
+      resourcesAttributes: parsed.resourcesAttributes,
+      indentStyle: parsed.indentStyle,
+      itemIndentStyle: parsed.itemIndentStyle,
+      items,
+    });
+    const doc = new DOMParser().parseFromString(out, 'application/xml');
+    // The break is the file's own and aapt2 keeps it inside the quotes: it is written back, not flattened.
+    expect([...doc.querySelectorAll('string-array item')].map((el) => el.innerHTML)[0]).toBe('"a\nb"');
+    expect([...doc.querySelectorAll('plurals item')].map((el) => el.innerHTML)[0]).toBe('"a\nb"');
+  });
+});
