@@ -488,8 +488,12 @@ body.nav-open .side{transform:none}.shots img{height:260px}.hero{padding:22px}.t
 <ul>
 <li>Tap <strong>Add Translator API Key</strong>, type a name or pick an engine from the list (or <em>Auto-Detect Provider</em> to recognise it from the key), paste the key, then <strong>Verify &amp; Add to Providers</strong>. The key is tested first.</li>
 <li>Keys are <strong>encrypted on your device</strong> and sent only to the provider you chose. Restrict the key in the provider&#39;s console.</li>
-<li><strong>LibreTranslate:</strong> enter your server address (must start with <code>https</code>); the key is optional.</li>
-<li>Key providers are called <strong>directly from the device</strong>.</li>
+<li><strong>LibreTranslate:</strong> enter your server address (must start with <code>https</code>); the key is optional.<ul>
+<li>In the <strong>Android app</strong> it works: the request goes through the device&#39;s own HTTP stack, so neither CORS nor the page&#39;s security policy applies.</li>
+<li>On the <strong>published web app</strong> it does not work: that build is static, so there is no server to call, and the same goes for the other key providers that need one (DeepL, Lara). Google Translate, MyMemory and Gemini do work there, because the browser calls them directly. Run your own copy with its server to use the others.</li>
+</ul>
+</li>
+<li>In the <strong>Android app</strong> key providers are called <strong>directly from the device</strong>; on the web they go through the app&#39;s own server.</li>
 <li>The active provider is shown on the card. Edit or remove providers with the pencil and trash buttons.</li>
 </ul>
 <div class="figs"><figure class="shot phone reveal"><div class="frame"><div class="scroller"><img src="img/providers.jpg" alt="Translate Providers" width="442" height="934" loading="lazy" data-zoom /></div><span class="hint">Scroll ↕ · tap to zoom</span></div><figcaption>Translate Providers: add a key, verify it, pick the active engine. Scroll the screenshot or tap it to zoom.</figcaption></figure></div>
