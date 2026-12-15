@@ -65,6 +65,9 @@ jobs:
 
       - name: Add Android platform
         run: npx cap add android
+        env:
+          # Capacitor's CLI reports anonymous usage data; a run here may hold signing secrets.
+          CAP_TELEMETRY_DISABLED: "1"
 
       - name: Apply custom app icon
         run: |
@@ -77,6 +80,9 @@ jobs:
 
       - name: Sync web assets
         run: npx cap sync android
+        env:
+          # Capacitor's CLI reports anonymous usage data; a run here may hold signing secrets.
+          CAP_TELEMETRY_DISABLED: "1"
 
       - name: Harden manifest and set version
         env:

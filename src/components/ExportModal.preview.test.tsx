@@ -34,7 +34,7 @@ const project: TranslationProject = {
 
 let host: HTMLDivElement;
 let root: Root;
-let onClose: ReturnType<typeof vi.fn>;
+let onClose: ReturnType<typeof vi.fn<() => void>>;
 
 beforeEach(() => {
   // Reduced motion keeps the layer's opening and closing synchronous, so the assertions are about
@@ -52,7 +52,7 @@ beforeEach(() => {
   host = document.createElement('div');
   document.body.appendChild(host);
   root = createRoot(host);
-  onClose = vi.fn();
+  onClose = vi.fn<() => void>();
 });
 
 afterEach(() => {
