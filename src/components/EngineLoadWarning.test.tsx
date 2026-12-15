@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { EngineLoadWarning } from './EngineLoadWarning';
 import { setActiveLanguage } from '../i18n/i18n';
 import {
+  clearEngineLoadFailure,
   getEngineLoadFailed,
   reportEngineLoadFailure,
   resetEngineLoadFailed,
@@ -47,7 +48,7 @@ describe('EngineLoadWarning', () => {
   it('says the engine did not load, in the app language, word for word', () => {
     setActiveLanguage('ar');
     render();
-    act(() => reportEngineLoadFailure(new Error('Failed to fetch dynamically imported module')));
+    act(() => reportEngineLoadFailure());
 
     expect(alerts()).toHaveLength(1);
     expect(alerts()[0].querySelector('[data-i18n="engine_load_failed"]')?.textContent?.trim()).toBe(
@@ -60,12 +61,23 @@ describe('EngineLoadWarning', () => {
     );
   });
 
+  it('leaves by itself when the engine arrives after all', () => {
+    render();
+    act(() => reportEngineLoadFailure());
+    expect(alerts()).toHaveLength(1);
+
+    act(() => clearEngineLoadFailure());
+
+    expect(alerts()).toHaveLength(0);
+    expect(getEngineLoadFailed()).toBe(false);
+  });
+
   it('offers a reload that reloads the page', () => {
     const reload = vi.fn();
     const original = window.location;
     Object.defineProperty(window, 'location', { configurable: true, value: { ...original, reload } });
     render();
-    act(() => reportEngineLoadFailure(new Error('Importing a module script failed')));
+    act(() => reportEngineLoadFailure());
 
     container.querySelector<HTMLButtonElement>('#engine-load-warning-reload')?.click();
     expect(reload).toHaveBeenCalledTimes(1);
@@ -78,8 +90,8 @@ describe('reportEngineLoadFailure', () => {
     const listener = vi.fn();
     const unsubscribe = subscribeEngineLoadFailed(listener);
 
-    reportEngineLoadFailure(new Error('Failed to fetch dynamically imported module'));
-    reportEngineLoadFailure(new Error('Failed to fetch dynamically imported module'));
+    reportEngineLoadFailure();
+    reportEngineLoadFailure();
 
     expect(getEngineLoadFailed()).toBe(true);
     expect(listener).toHaveBeenCalledTimes(1);

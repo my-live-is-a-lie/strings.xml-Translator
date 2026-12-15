@@ -9,7 +9,7 @@ import { cacheKeyFor, cacheSegmentResult, cachedSegmentLookup } from './translat
 import { effectiveStringKey, stringKeyRidesInBatch } from './stringKeySettings';
 import { GeminiHttpError } from '../../shared/providerErrors';
 import { clearProviderRuntimeErrorOnSuccess, recordModelRuntimeSuccess, reportProviderKeyProblem } from './providerModels';
-import { reportEngineLoadFailure } from './engineLoadNotice';
+import { clearEngineLoadFailure, reportEngineLoadFailure } from './engineLoadNotice';
 // Public surface of the translation engine. The implementation lives in translatorCore, translatorCache and translatorEngines.
 export { LARA_INSTRUCTION_MAX_WORDS, addCustomProvider, getActiveProviderId, getActiveSourceLang, getAllTranslationProviders, getAutoTranslateEnabled, getCustomProviders, isRetryableError, migrateCustomProviderKeys, migrateRemovedProviders, migrateRetiredGeminiModels, parseLaraInstructions, removeCustomProvider, saveCustomProviders, setActiveProviderId, setActiveSourceLang, setAutoTranslateEnabled, testProviderApiKey, updateCustomProvider, withRetry, withTranslationProvider } from './translatorCore';
 export type { ProviderEngineType, ProviderTestResult, TranslationProviderConfig } from './translatorCore';
@@ -23,13 +23,19 @@ function engines(): Promise<EngineStack> {
   // One import however many calls ask at once: the promise is shared, and a load that failed (a chunk that
   // did not arrive, a flaky connection) is not kept, so the next translation tries again instead of every
   // later one failing on a cached rejection.
-  engineStack ??= import('./engineStack').catch((err: unknown) => {
-    engineStack = null;
-    // The code did not arrive: a stale tab after a deploy reloads itself, and anything else tells the user
-    // that the engine is missing instead of leaving the press looking broken.
-    reportEngineLoadFailure(err);
-    throw err;
-  });
+  engineStack ??= import('./engineStack')
+    .then((stack) => {
+      // A load that succeeds after a failed one takes the banner away again.
+      clearEngineLoadFailure();
+      return stack;
+    })
+    .catch((err: unknown) => {
+      engineStack = null;
+      // The code did not arrive: the banner says the engine is missing instead of leaving the press looking
+      // broken, and the next press tries the load again.
+      reportEngineLoadFailure();
+      throw err;
+    });
   return engineStack;
 }
 

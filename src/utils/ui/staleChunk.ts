@@ -7,7 +7,7 @@
  * and both reload at most once per guard window.
  */
 const CHUNK_LOAD_FAILURE =
-  /Failed to fetch dynamically imported module|error loading dynamically imported module|Importing a module script failed|error loading dynamically imported module/i;
+  /Failed to fetch dynamically imported module|error loading dynamically imported module|Importing a module script failed/i;
 // Where the last automatic reload is stamped, so a broken build cannot loop the page.
 const RELOAD_STAMP = 'chunk-reload-at';
 const RELOAD_GUARD_MS = 30_000;

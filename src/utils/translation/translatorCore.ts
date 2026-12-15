@@ -35,7 +35,6 @@ export function serverProvidersAvailable(): boolean {
   return API_BASE !== '' || !isNativeApp();
 }
 
-/** Native app: key providers are called straight from the device through CapacitorHttp (no CORS). */
 /** The provider clients, loaded once: a key test or a direct call is the only thing that needs them. */
 let directProvidersModule: Promise<typeof import('./directProviders')> | null = null;
 function loadDirectProviders(): Promise<typeof import('./directProviders')> {
@@ -46,6 +45,7 @@ function loadDirectProviders(): Promise<typeof import('./directProviders')> {
   return directProvidersModule;
 }
 
+/** Native app: key providers are called straight from the device through CapacitorHttp (no CORS). */
 export function directProvidersAvailable(): boolean {
   return isNativeApp();
 }
@@ -660,7 +660,7 @@ export async function testProviderApiKey(
     // The clients did not arrive: that says nothing about the key, so it is reported as unreachable rather
     // than as a rejected key with the browser's own message.
     if (isChunkLoadFailure(err)) {
-      reportEngineLoadFailure(err);
+      reportEngineLoadFailure();
       return { success: false, matched: false, errorKind: 'unreachable' };
     }
     return {

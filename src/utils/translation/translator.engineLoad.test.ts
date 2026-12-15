@@ -1,15 +1,15 @@
 // @vitest-environment jsdom
 // The engine stack is a chunk fetched on demand, so the one failure that never existed before this split is the
-// chunk itself not arriving. These tests pin what the app does then: it reports it once, in a way the interface
-// can show, and it does not keep a failed load for the rest of the session.
+// chunk itself not arriving. This pins what the app does then: the press fails loudly instead of looking broken,
+// the banner goes up, and the next press tries the load again and takes the banner away.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const state = vi.hoisted(() => ({ failures: 1 }));
+const state = vi.hoisted(() => ({ firstImport: true }));
 
-// The chunk is gone: the first import rejects the way the browser reports a missing hashed file.
+// The chunk is gone the first time it is asked for: the browser reports a missing hashed file exactly like this.
 vi.mock('./engineStack', () => {
-  if (state.failures > 0) {
-    state.failures -= 1;
+  if (state.firstImport) {
+    state.firstImport = false;
     throw new Error('Failed to fetch dynamically imported module: https://app.test/assets/engineStack-OLD.js');
   }
   return {
@@ -27,14 +27,14 @@ beforeEach(() => {
 });
 
 describe('a translation whose engine chunk did not arrive', () => {
-  it('reports the failure instead of leaving the press looking broken', async () => {
+  it('fails the press, says the engine is missing, and works again on the next one', async () => {
     // The mock's own message is Vitest's; what matters is that the press rejects and the failure is reported.
     await expect(suggestTranslation('Hello', 'ar')).rejects.toThrow();
     expect(getEngineLoadFailed()).toBe(true);
-  });
 
-  it('tries the load again on the next press rather than failing for the session', async () => {
+    // The failed load is not kept: the next press fetches again, and a load that works clears the banner.
     const res = await suggestTranslation('Hello', 'ar');
     expect(res.text).toBe('مرحبا');
+    expect(getEngineLoadFailed()).toBe(false);
   });
 });
