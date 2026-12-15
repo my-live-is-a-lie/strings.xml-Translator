@@ -320,15 +320,24 @@ export function normalizePluralsForLanguage(
 
     const normalizedItems: PluralQuantityItem[] = sortedQuantities.map((qty) => {
       const existing = existingMap.get(qty);
+      // A category the source does not have copies its text from a sibling, and the quoting that text came
+      // with belongs to it: without it the copy is written back unquoted, and aapt2 reads its quotes as the
+      // end of the value and drops them.
+      const donor =
+        qty === 'one'
+          ? (existingMap.get('one') ?? existingMap.get('other'))
+          : (existingMap.get('other') ?? existingMap.get('one'));
       if (existing) {
         return {
           ...existing,
           source: existing.source || (qty === 'one' ? oneSource : otherSource),
+          sourceQuoted: existing.source ? existing.sourceQuoted : donor?.sourceQuoted,
         };
       }
       return {
         quantity: qty,
         source: qty === 'one' ? oneSource : otherSource,
+        sourceQuoted: donor?.sourceQuoted,
         target: '',
         // Marked so the editor's character counter never counts this copied source as source text.
         added: true,
