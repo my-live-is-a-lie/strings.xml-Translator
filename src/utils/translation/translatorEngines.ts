@@ -18,6 +18,7 @@ import { libreKeyProblemKind, libreNeedsRecheck, libreSupportsTarget, libreTarge
 import { FallbackEngine, firedFallbackEngines, isFallbackEngine, reportProviderFallback } from './providerFallbackNotice';
 import { splitIcuBlocks, validatePlaceholders } from '../qa/placeholderCheck';
 import { API_BASE, SuggestionResult, TranslationEngine, activeSourceLang, decodeHtmlEntities, directProvidersAvailable, getActiveProvider, laraExtrasFor, logFallback, serverProvidersAvailable, stripMetadataLabels, testProviderApiKey, toArabicIndicDigits, updateCustomProvider, withRetry } from './translatorCore';
+import { reportProviderUnavailable } from './providerFallbackNotice';
 import { cacheKeyFor, cacheSegmentResult, cachedSegmentLookup } from './translatorCache';
 /** Outer whitespace of a segment and of a reply. `\s` already covers U+00A0 and U+FEFF. */
 const OUTER_WHITESPACE_LEADING = /^\s+/;
@@ -531,6 +532,10 @@ async function translateSingleSegmentUncached(
         }
       } catch (err) {
         logFallback('server provider', err);
+        // A host that does not have the route (404/405) is a build with no translation server, not a provider
+        // problem: the user chose this provider and is owed the reason it never answered.
+        const status = err instanceof Error ? err.message.match(/HTTP (\d{3})/)?.[1] : undefined;
+        if (status === '404' || status === '405') reportProviderUnavailable(activeProvider.name);
       }
     }
 

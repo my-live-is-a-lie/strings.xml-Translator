@@ -10,6 +10,7 @@ import { useT } from '../../i18n/i18n';
 import { readClipboardText } from '../../utils/storage/clipboard';
 import { textDirection } from '../../utils/editor/direction';
 import { useKeyTest } from './useKeyTest';
+import { ServerNeededNote } from './ServerNeededNote';
 import { inferEngineFromName } from './engineInference';
 import { testErrorText as testErrorTextFor } from './testErrorText';
 import { isPublicLibreInstance, libreSupportsTarget } from '../../shared/libre';
@@ -184,6 +185,7 @@ export const ProviderEditForm: React.FC<ProviderEditFormProps> = ({
             ? t('lara_access_key_id_or')
             : t('edit_api_key')}
         </label>
+        <ServerNeededNote engine={prov.type || inferEngineFromName(editProviderName, 'auto')} className="mb-1.5" />
         <div className="relative flex items-center" dir="ltr">
           <input
             ref={editKeyInputRef}
