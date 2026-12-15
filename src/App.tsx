@@ -6,6 +6,7 @@ import { applyAppTheme, getInitialAppTheme, AppTheme } from './utils/ui/theme';
 import { applyAppDirection } from './utils/editor/direction';
 import { StringList } from './components/StringList';
 import { StorageWarning } from './components/StorageWarning';
+import { EngineLoadWarning } from './components/EngineLoadWarning';
 import { backupXml } from './utils/xml/backup';
 import { isLockedItem } from './utils/items/translatable';
 import { saveToDevice } from './utils/storage/saveFile';
@@ -1118,6 +1119,7 @@ export default function App() {
       <DialogSheetHandles />
 
       <StorageWarning onSaveCopy={handleSaveCopy} />
+      <EngineLoadWarning />
 
       {!splitActive && (activeView === 'editor' ? slideAway(headerNode) : headerNode)}
 

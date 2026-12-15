@@ -1,5 +1,9 @@
 // Translation engine chain: free engines and provider calls for one segment, with reply normalization.
 import { sanitizeDeeplOptions } from '../../shared/deeplOptions';
+import { protectSegmentSyntax, restoreSegmentSyntax } from './segmentSyntax';
+import { noteGtxResult } from './engineStatus';
+
+export { GTX_STATUS_EVENT, engineLabel, gtxLooksUnavailable } from './engineStatus';
 import { noTranslationNeeded } from '../qa/noTranslationNeeded';
 import { countLineBreaks } from '../newlines';
 import { ANDROID_LOCALIZATION_DICTIONARY, CASE_INSENSITIVE_GLOSSARY, ARABIC_PLURAL_GLOSSARY } from '../glossary';
@@ -13,35 +17,13 @@ import { GeminiHttpError, ProviderKeyError } from '../../shared/providerErrors';
 import { libreKeyProblemKind, libreNeedsRecheck, libreSupportsTarget, libreTarget, libreTextTooLong } from '../../shared/libre';
 import { FallbackEngine, firedFallbackEngines, isFallbackEngine, reportProviderFallback } from './providerFallbackNotice';
 import { splitIcuBlocks, validatePlaceholders } from '../qa/placeholderCheck';
-import { API_BASE, SuggestionResult, TranslationEngine, activeSourceLang, decodeHtmlEntities, directProvidersAvailable, getActiveProvider, laraExtrasFor, logFallback, protectSegmentSyntax, restoreSegmentSyntax, serverProvidersAvailable, stripMetadataLabels, testProviderApiKey, toArabicIndicDigits, updateCustomProvider, withRetry } from './translatorCore';
+import { API_BASE, SuggestionResult, TranslationEngine, activeSourceLang, decodeHtmlEntities, directProvidersAvailable, getActiveProvider, laraExtrasFor, logFallback, serverProvidersAvailable, stripMetadataLabels, testProviderApiKey, toArabicIndicDigits, updateCustomProvider, withRetry } from './translatorCore';
 import { cacheKeyFor, cacheSegmentResult, cachedSegmentLookup } from './translatorCache';
 /** Outer whitespace of a segment and of a reply. `\s` already covers U+00A0 and U+FEFF. */
 const OUTER_WHITESPACE_LEADING = /^\s+/;
 const OUTER_WHITESPACE_TRAILING = /\s+$/;
 /** A byte-order mark inside a translated core is invisible in the editor and breaks the exported XML. */
 const INTERIOR_BOM = /\ufeff/g;
-
-const ENGINE_LABELS: Record<string, string> = {
-  google: 'Google',
-  gemini: 'Gemini API',
-  mymemory: 'MyMemory',
-  lara: 'Lara Translate',
-  deepl: 'DeepL API',
-  libretranslate: 'LibreTranslate',
-  glossary: 'Glossary',
-  heuristic: 'Heuristic',
-};
-
-// The free Google engine uses an unofficial endpoint that can stop working without notice. After a few
-// failed requests in a row the UI is told so it can suggest an official or self-hosted provider.
-// A reply that arrives but is rejected for its content does not count: the engine answered.
-const GTX_FAILURE_THRESHOLD = 3;
-let gtxConsecutiveFailures = 0;
-// The warning describes the engine NOW, not the last time it was used. Nothing calls GTX while the
-// user works with another provider (it is only a fallback), so without an expiry the warning could
-// stay on for the whole session after the engine recovered or was never needed again.
-const GTX_UNAVAILABLE_WINDOW_MS = 10 * 60 * 1000;
-let gtxLastFailureAt = 0;
 
 // One in-flight language-list re-check per instance and target, so a page of strings asking at the
 // same moment still costs one request. A failed check is remembered for the session so a dead
@@ -68,36 +50,7 @@ export async function runFallbacks(
   );
 }
 
-export const GTX_STATUS_EVENT = 'gtx-status-change';
 
-function noteGtxResult(answered: boolean): void {
-  const wasUnavailable = gtxLooksUnavailable();
-  if (answered) {
-    gtxConsecutiveFailures = 0;
-  } else {
-    // A streak that ended long ago does not count: the next failure starts a new one.
-    if (Date.now() - gtxLastFailureAt >= GTX_UNAVAILABLE_WINDOW_MS) gtxConsecutiveFailures = 0;
-    gtxConsecutiveFailures += 1;
-    gtxLastFailureAt = Date.now();
-  }
-  const isUnavailable = gtxLooksUnavailable();
-  if (wasUnavailable !== isUnavailable && typeof window !== 'undefined') {
-    window.dispatchEvent(new Event(GTX_STATUS_EVENT));
-  }
-}
-
-export function gtxLooksUnavailable(): boolean {
-  return (
-    gtxConsecutiveFailures >= GTX_FAILURE_THRESHOLD &&
-    Date.now() - gtxLastFailureAt < GTX_UNAVAILABLE_WINDOW_MS
-  );
-}
-
-/** Human-readable name of the engine that produced a suggestion. */
-export function engineLabel(engine: string | undefined): string {
-  if (!engine) return '';
-  return ENGINE_LABELS[engine] ?? engine;
-}
 
 
 /**

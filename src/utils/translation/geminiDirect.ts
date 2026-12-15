@@ -1,6 +1,11 @@
-import { debugIgnored } from '../debug';
 // Calls the Gemini API straight from the browser with the user's own key.
 // The key goes from this browser to Google only; it never passes through this app's server.
+// The model list a new key starts from lives in geminiModelList, so the settings can show it without this
+// client being loaded.
+export { GEMINI_MODEL_CANDIDATES } from './geminiModelList';
+
+import { debugIgnored } from '../debug';
+import { GEMINI_MODEL_CANDIDATES } from './geminiModelList';
 import type { ProviderTestResult } from './translator';
 import { sourceLangName } from '../../shared/sourceLang';
 import { SHORT_INSTRUCTION, SYSTEM_INSTRUCTION, fetchWithTimeout } from '../../shared/translateCore';
@@ -22,15 +27,7 @@ const API_ROOT = 'https://generativelanguage.googleapis.com/v1beta';
 // name is trusted: the alias that always points at the current Flash model goes first, then pinned names,
 // and as a last resort the list of models the key can actually use is asked for.
 // Checked against a real free-tier key on Nov 29, 2026: the two Flash names exist but have no free quota,
-// and the Flash-Lite pair answers. gemini-2.5-pro and gemini-2.5-flash are closed to new keys and shut
-// down on Dec 1, 2026 (Google routes them to gemini-3.8-flash and gemini-3.5-flash-lite); saved pins of
-// them are moved by migrateRetiredGeminiModels. gemini-2.5-flash-lite is not retired.
-export const GEMINI_MODEL_CANDIDATES = [
-  'gemini-flash-latest',
-  'gemini-3.8-flash',
-  'gemini-flash-lite-latest',
-  'gemini-3.1-flash-lite',
-];
+// and the Flash-Lite pair answers. Which names are tried, and why, is documented with the list itself.
 // High-demand spikes make a healthy model answer in 20s+ sometimes; the per-attempt timeout must
 // outlast that or every candidate times out one after another and verification always fails.
 const GEMINI_TIMEOUT_MS = 30000;
