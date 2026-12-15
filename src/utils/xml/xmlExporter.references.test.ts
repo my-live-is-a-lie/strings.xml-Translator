@@ -20,30 +20,36 @@ const parses = (xml: string): boolean =>
   new DOMParser().parseFromString(xml, 'application/xml').querySelector('parsererror') === null;
 
 /**
- * What the app receives for a value: aapt2 trims the edges of a value with no spans, then drops the
- * backslash that keeps a leading @ or ? literal. The trim is part of the model, so a case that only
- * differs by surrounding whitespace has to be compared with its trimmed text.
+ * What the app receives for a value. aapt2 drops the quotes of a quoted value and keeps the whitespace inside,
+ * turns the escapes it understands back into their characters, drops the backslash that keeps a leading @ or ?
+ * literal, and trims the edges of a value that is not quoted.
  */
-const shownByAndroid = (value: string): string => value.trim().replace(/^\\(?=[@?])/, '');
+const shownByAndroid = (value: string): string => {
+  const quoted = /^"(?:[^"\\]|\\.)*"$/.test(value);
+  const text = quoted ? value.slice(1, -1) : value.trim();
+  return text
+    .replace(/\\([nt])/g, (_all, letter: string) => (letter === 'n' ? '\n' : '\t'))
+    .replace(/\\([@?"'\\])/g, '$1');
+};
 
 /** The value of the exported <string>, as the file holds it. */
 const exportedValue = (xml: string): string | null =>
   new DOMParser().parseFromString(xml, 'application/xml').querySelector('string')?.textContent ?? null;
 
-// [what the case is about, the translation, what the exporter writes]
-const ESCAPED: [string, string, string][] = [
-  ['an at sign at the start', '@someone', '\\@someone'],
-  ['a question mark at the start', '?question', '\\?question'],
-  ['a bare at sign', '@', '\\@'],
-  ['a bare question mark', '?', '\\?'],
-  ['a resource alias', '@string/other', '\\@string/other'],
-  ['a theme attribute', '?attr/colorPrimary', '\\?attr/colorPrimary'],
-  ['an at sign in a sentence', '@username wrote this', '\\@username wrote this'],
-  ['an at sign after a leading space', ' @leading', ' \\@leading'],
-  ['an at sign after a leading tab', '\t@tab', '\t\\@tab'],
-  ['an at sign after a leading newline', '\n@nl', '\n\\@nl'],
-  ['a question mark after leading spaces', '   ?q', '   \\?q'],
-  ['an upper-case directive name', '@NULL', '\\@NULL'],
+// [what the case is about, the translation, what the exporter writes, what the reader sees]
+const ESCAPED: [string, string, string, string][] = [
+  ['an at sign at the start', '@someone', '\\@someone', '@someone'],
+  ['a question mark at the start', '?question', '\\?question', '?question'],
+  ['a bare at sign', '@', '\\@', '@'],
+  ['a bare question mark', '?', '\\?', '?'],
+  ['a resource alias', '@string/other', '\\@string/other', '@string/other'],
+  ['a theme attribute', '?attr/colorPrimary', '\\?attr/colorPrimary', '?attr/colorPrimary'],
+  ['an at sign in a sentence', '@username wrote this', '\\@username wrote this', '@username wrote this'],
+  ['an at sign after a leading space', ' @leading', '" \\@leading"', ' @leading'],
+  ['an at sign after a leading tab', '\t@tab', '\\t\\@tab', '\t@tab'],
+  ['an at sign after a leading newline', '\n@nl', '\\n\\@nl', '\n@nl'],
+  ['a question mark after leading spaces', '   ?q', '"   \\?q"', '   ?q'],
+  ['an upper-case directive name', '@NULL', '\\@NULL', '@NULL'],
 ];
 
 const KEPT: [string, string, string][] = [
@@ -73,19 +79,19 @@ describe('a translation that starts with @ or ?', () => {
     expect(shownByAndroid('@null ')).toBe('@null');
   });
 
-  it.each(ESCAPED)('keeps %s as the text the reader sees', (_label, input) => {
-    expect(shownByAndroid(encodeAndroidXmlString(input))).toBe(input.trim());
+  it.each(ESCAPED)('keeps %s as the text the reader sees', (_label, input, _expected, shown) => {
+    expect(shownByAndroid(encodeAndroidXmlString(input))).toBe(shown);
   });
 
-  it.each([...ESCAPED, ...KEPT])('the exported file for %s parses', (_label, input) => {
+  it.each([...ESCAPED, ...KEPT].map(([label, input]) => [label, input] as [string, string]))('the exported file for %s parses', (_label, input) => {
     const out = exportOne(input);
     expect(parses(out), `${JSON.stringify(input)} exported as ${JSON.stringify(out)}`).toBe(true);
   });
 
-  it.each(ESCAPED)('the exported file for %s still reads as the same text', (_label, input) => {
+  it.each(ESCAPED)('the exported file for %s still reads as the same text', (_label, input, _expected, shown) => {
     const value = exportedValue(exportOne(input));
     expect(value).not.toBeNull();
-    expect(shownByAndroid(value as string)).toBe(input.trim());
+    expect(shownByAndroid(value as string)).toBe(shown);
   });
 
   it('escapes an at sign that only becomes the first character after an invalid one is dropped', () => {

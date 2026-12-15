@@ -10,6 +10,7 @@ import {
   SourceFilter,
 } from '../../types';
 import { isLockedItem } from '../items/translatable';
+import { hasMidLineDoubleSpaces } from '../newlines';
 
 export interface ExportOptions {
   fallbackToSource: boolean; // If untranslated, use source string instead of skipping
@@ -311,7 +312,54 @@ function escapeMarkup(text: string): { text: string; hasInlineTag: boolean } {
 }
 
 /**
- * Encodes text for Android strings.xml without altering newlines, tabs, or existing escape syntax.
+ * The whitespace aapt2 would lose, written the way it keeps it, for the part of it the source does not already have.
+ *
+ * aapt2 trims a value that is not quoted and collapses every run of spaces inside it, so a line break, an edge
+ * space or a double space written by the translator reaches `resources.arsc` as a single space or not at all. But
+ * a value can also carry the source's own layout: a pretty-printed block whose line breaks are indentation. Those
+ * breaks collapse in the source today and must keep collapsing, or the translation would gain line breaks the
+ * source never had. So the two are counted the same way in both texts, and only what the value has beyond the
+ * source is written as `\n` / `\t` or put inside double quotes.
+ */
+function encodeWhitespace(value: string, source: string | undefined): string {
+  const breaksIn = (text: string | undefined) => (text ? (text.match(/\r?\n/g) ?? []).length : 0);
+  const tabsIn = (text: string | undefined) => (text ? (text.match(/\t/g) ?? []).length : 0);
+  const inheritedBreaks = breaksIn(source);
+  const inheritedTabs = tabsIn(source);
+
+  let breaks = 0;
+  let tabs = 0;
+  let out = value
+    .replace(/\r\n?/g, '\n')
+    .replace(/\n/g, () => (++breaks <= inheritedBreaks ? '\n' : '\\n'))
+    .replace(/\t/g, () => (++tabs <= inheritedTabs ? '\t' : '\\t'));
+
+  // The spaces aapt2 would trim or collapse, unless the source has the same run at the same end.
+  const edge = (text: string | undefined) => ({
+    lead: /^[ \t]/.test(text ?? ''),
+    trail: /[ \t]$/.test(text ?? ''),
+  });
+  const valueEdge = edge(out);
+  const sourceEdge = edge(source);
+  const needsQuotes =
+    (valueEdge.lead && !sourceEdge.lead) ||
+    (valueEdge.trail && !sourceEdge.trail) ||
+    (hasMidLineDoubleSpaces(out) && !hasMidLineDoubleSpaces(source ?? ''));
+  if (!needsQuotes) return out;
+  // A value the author already quoted keeps its whitespace, and re-quoting it would change its text.
+  if (/^"(?:[^"\\]|\\.)*"$/.test(out)) return out;
+  // Inside the quotes a raw `"` would end the value early, so it is escaped (one already escaped stays).
+  out = out.replace(/(\\*)"/g, (run, backslashes: string) =>
+    backslashes.length % 2 === 1 ? run : `${backslashes}\\"`
+  );
+  // An odd run of backslashes at the end would escape the closing quote instead of standing for itself.
+  const trailing = out.match(/\\+$/)?.[0].length ?? 0;
+  if (trailing % 2 === 1) out += '\\';
+  return `"${out}"`;
+}
+
+/**
+ * Encodes text for Android strings.xml: XML markup, and the whitespace aapt2 would otherwise trim or collapse.
  *
  * `sourceText` marks text taken from the source file rather than from a translation. A source value is
  * written back exactly as it was, so a reference it already holds (`@string/other`, `?attr/x`) stays a
@@ -321,7 +369,9 @@ export function encodeAndroidXmlString(
   text: string,
   autoEscapeApostrophes: boolean = false,
   sourceReference?: string,
-  sourceText: boolean = false
+  sourceText: boolean = false,
+  // The source text the layout is compared with when `sourceReference` is not the source's own inner text.
+  layoutSource?: string
 ): string {
   if (!text) return '';
 
@@ -380,6 +430,13 @@ export function encodeAndroidXmlString(
     const lead = result.match(/^[ \t\r\n]*/)?.[0] ?? '';
     const rest = result.slice(lead.length);
     if (/^[@?]/.test(rest)) result = `${lead}\\${rest}`;
+  }
+
+  // A translation's line breaks and edge or repeated spaces are what aapt2 trims away; a source value is
+  // written back exactly as the file had it, a CDATA section is literal XML that quoting would break, and a
+  // reference or a directive (`@string/x`, `?attr/x`, `@null`) would stop being one the moment it is quoted.
+  if (!sourceText && !result.includes('<![CDATA[') && !/^\s*[@?]/.test(result)) {
+    result = encodeWhitespace(result, layoutSource ?? sourceReference);
   }
 
   return result;
@@ -504,7 +561,7 @@ export function generateAndroidXml(
         if (!item.target || !item.target.trim()) {
           return options.fallbackToSource ? fullMatch : ''; // untranslated: stays as it is (or is left out)
         }
-        return `${openTagStart}>${encodeAndroidXmlString(item.target, options.autoEscapeApostrophes)}</string>${tail}`;
+        return `${openTagStart}>${encodeAndroidXmlString(item.target, options.autoEscapeApostrophes, undefined, false, item.source)}</string>${tail}`;
       }
     );
 
