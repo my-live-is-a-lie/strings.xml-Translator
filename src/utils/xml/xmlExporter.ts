@@ -61,7 +61,9 @@ const renderArrayItems = (arr: ArrayStringItem, itemIndent: string, options: Exp
       arrayElementText(el),
       options.autoEscapeApostrophes,
       el.source,
-      fromSource
+      fromSource,
+      undefined,
+      fromSource ? el.sourceQuoted : undefined
     );
     return `${itemIndent}<item>${encoded}</item>`;
   });
@@ -341,20 +343,19 @@ function encodeWhitespace(value: string, source: string | undefined): string {
   const lead = leadingBlanks(lines);
   const trail = trailingBlanks(lines);
   const interior = Math.max(0, lines.length - 1 - lead - trail);
+  const keepInterior = Math.min(interior, sourceInterior);
   const keepLead = Math.min(lead, sourceLead);
   const keepTrail = Math.min(trail, sourceTrail);
-  const keepInterior = Math.min(interior, sourceInterior);
   // A pretty-printed block indents the line after each of its own breaks. When the source does that, the
   // indentation is what marks a formatting line inside the block, so a break the translator added between two
   // indented lines is the one that becomes `\n` - the break after it, which starts an indented line, does not.
-  const indented = (line: string | undefined) => /^[ \t]/.test(line ?? '');
-  const interiorSourceLines = sourceLines.slice(sourceLead + 1, sourceLines.length - sourceTrail);
-  const sourceIndentsInterior = interiorSourceLines.some(indented);
-  // The word a line starts with is what a pretty-printed block keeps in every language: a quantity, a brace, a
-  // keyword. A line whose first word the source never uses is a line the translator added, so the break before
-  // it is the one that becomes `\n`.
-  const firstWord = (line: string | undefined) => (line ?? '').trim().split(/\s+/)[0] ?? '';
-  const sourceWords = new Set(interiorSourceLines.map(firstWord).filter(Boolean));
+  // A pretty-printed block is written one branch or one brace per line. Those lines are layout in every
+  // language - the Arabic plural categories the source does not have are still branch lines - so they are what
+  // marks a formatting line when the translation has more lines than the source.
+  const layoutLine = (line: string | undefined) => /^[ \t]*(?:=?[\p{L}\p{N}_]+\s*\{|\{|\})/u.test(line ?? '');
+  const blockLike =
+    sourceLines.slice(sourceLead + 1, sourceLines.length - sourceTrail).some(layoutLine) ||
+    lines.slice(lead + 1, lines.length - trail).some(layoutLine);
 
   let leadSeen = 0;
   let trailSeen = 0;
@@ -367,7 +368,12 @@ function encodeWhitespace(value: string, source: string | undefined): string {
     if (!b.token) {
       if (i < lead) keep = leadSeen++ < keepLead;
       else if (i >= breaks.length - trail) keep = trailSeen++ < keepTrail;
-      else if (sourceIndentsInterior) keep = indented(lines[i + 1]) && sourceWords.has(firstWord(lines[i + 1]));
+      // A translation with no more lines than the source kept the source's layout: nothing to escape. More
+      // lines than the source means the translator added one, and only a line that is not a branch or a brace
+      // can be it.
+      else if (interior <= sourceInterior) keep = true;
+      else if (blockLike) keep = layoutLine(lines[i + 1]);
+      // Plain text has no branch to recognise, so the source's own breaks are the first ones it has.
       else keep = interiorSeen++ < keepInterior;
     }
     out += (keep ? b.text : '\\n') + lines[i + 1];
@@ -384,18 +390,26 @@ function encodeWhitespace(value: string, source: string | undefined): string {
  * Wraps a value in the quotes that stop aapt2 from trimming its spaces and from reading an apostrophe as the
  * start of an escape. The source's own spaces are counted first, so a run the file already has is left alone.
  */
-function quoteWhenNeeded(value: string, source: string | undefined): string {
+function quoteWhenNeeded(
+  value: string,
+  source: string | undefined,
+  options?: { sourceValue?: boolean; wasQuoted?: boolean }
+): string {
   let out = value;
   // An apostrophe outside quotes has to be escaped or quoted: aapt2 refuses the build over it. An edge space is
   // content unless it is the indentation after the value's own line break, and aapt2 trims it away unquoted.
-  const needsQuotes =
-    /(^|[^\\])'/.test(out) ||
-    /^[ \t]/.test(out) ||
-    (/[ \t]$/.test(out) && !/(\\n|\r?\n)[ \t]*$/.test(out)) ||
-    (() => {
-      const inherited = midLineSpaceRuns(source ?? '');
-      return midLineSpaceRuns(out).some((run) => !inherited.includes(run));
-    })();
+  const apostrophe = /(^|[^\\])'/.test(out);
+  const needsQuotes = options?.sourceValue
+    ? // A source value is written back as the file has it: quoted when it was quoted, and quoted when aapt2
+      // would otherwise refuse it. Its spaces are the file's own, so they alone never add quotes.
+      Boolean(options.wasQuoted) || apostrophe
+    : apostrophe ||
+      /^[ \t]/.test(out) ||
+      (/[ \t]$/.test(out) && !/(\\n|\r?\n)[ \t]*$/.test(out)) ||
+      (() => {
+        const inherited = midLineSpaceRuns(source ?? '');
+        return midLineSpaceRuns(out).some((run) => !inherited.includes(run));
+      })();
   if (!needsQuotes) return out;
   // A value the author already quoted keeps its whitespace, and re-quoting it would change its text.
   if (/^"(?:[^"\\]|\\.)*"$/.test(out)) return out;
@@ -477,7 +491,9 @@ export function encodeAndroidXmlString(
   sourceReference?: string,
   sourceText: boolean = false,
   // The source text the layout is compared with when `sourceReference` is not the source's own inner text.
-  layoutSource?: string
+  layoutSource?: string,
+  // A source value the file wrote inside quotes: Android drops them, so the export puts them back.
+  sourceQuoted?: boolean
 ): string {
   if (!text) return '';
 
@@ -545,7 +561,7 @@ export function encodeAndroidXmlString(
     // A source value keeps its own line breaks - it is written back as the file has it - but its spaces and an
     // apostrophe still have to survive aapt2, which trims and refuses them the same way.
     result = sourceText
-      ? quoteWhenNeeded(result, undefined)
+      ? quoteWhenNeeded(result, undefined, { sourceValue: true, wasQuoted: sourceQuoted })
       : encodeWhitespace(result, layoutSource ?? sourceReference);
   }
 
@@ -730,7 +746,14 @@ export function generateAndroidXml(
             val = q.source;
             fromSource = true;
           }
-          const encoded = encodeAndroidXmlString(val, options.autoEscapeApostrophes, q.source, fromSource);
+          const encoded = encodeAndroidXmlString(
+            val,
+            options.autoEscapeApostrophes,
+            q.source,
+            fromSource,
+            undefined,
+            fromSource ? q.sourceQuoted : undefined
+          );
           childLines.push(`${localItemIndent}<item quantity="${q.quantity}">${encoded}</item>`);
         }
 
@@ -814,7 +837,9 @@ export function generateAndroidXml(
         if (!effectiveFallbackToSource) {
           continue;
         }
-        const rawSource = single.rawSourceInner ?? encodeAndroidXmlString(single.source, false, undefined, true);
+        const rawSource =
+          single.rawSourceInner ??
+          encodeAndroidXmlString(single.source, false, undefined, true, undefined, single.sourceQuoted);
         lines.push(`${indent}<string name="${single.name}"${translatableAttr}${formattedAttr}>${rawSource}</string>`);
       } else {
         const encoded = encodeAndroidXmlString(

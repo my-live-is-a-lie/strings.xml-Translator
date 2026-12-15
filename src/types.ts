@@ -9,6 +9,8 @@ export interface BaseResourceItem {
   comment?: string; // Preceding XML comment <!-- ... -->
   rawComments?: string[]; // Exact raw comment contents preserving whitespace
   rawSourceInner?: string; // Exact raw inner XML from source file
+  /** The source value was written inside double quotes: Android drops them, so the export has to put them back. */
+  sourceQuoted?: boolean;
   translatable?: boolean; // translatable="false"
   formatted?: boolean; // formatted="false"
   order: number;
@@ -31,6 +33,8 @@ export interface PluralQuantityItem {
   quantity: 'zero' | 'one' | 'two' | 'few' | 'many' | 'other';
   source: string;
   target: string;
+  /** The source value was written inside double quotes (see BaseResourceItem.sourceQuoted). */
+  sourceQuoted?: boolean;
   /**
    * True for a category the target language uses but the source has no form for, which the
    * editor adds empty (its `source` is a copy of the `other` form, kept as the reference to
@@ -50,6 +54,8 @@ export interface ArrayElementItem {
   index: number;
   source: string;
   target: string;
+  /** The source value was written inside double quotes (see BaseResourceItem.sourceQuoted). */
+  sourceQuoted?: boolean;
 }
 
 export interface ArrayStringItem extends BaseResourceItem {

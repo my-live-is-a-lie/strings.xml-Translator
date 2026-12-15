@@ -5,6 +5,11 @@ import { getCldrPluralCategories } from './pluralCategories';
  * Preserves Android XML string content verbatim without stripping escape sequences
  * like \', \", \?, \n, \\n, \t, or leading/trailing spaces.
  */
+/** True when the value is written inside Android's double quotes. */
+export function isQuoted(raw: string): boolean {
+  return /^"(?:[^"\\]|\\.)*"$/.test(raw);
+}
+
 export function decodeAndroidXmlString(raw: string): string {
   if (!raw) return '';
   // Android drops the quotes around a quoted value and keeps what is inside them: the file's own way of
@@ -166,6 +171,7 @@ function parseDomTree(xmlDoc: Document, rawXmlContent: string): { items: Resourc
         comment: lastComment || undefined,
         rawComments: lastRawComments.length > 0 ? [...lastRawComments] : undefined,
         rawSourceInner: rawInner,
+        sourceQuoted: isQuoted(rawInner.trim()),
         translatable,
         formatted,
         order: order++,
@@ -188,6 +194,7 @@ function parseDomTree(xmlDoc: Document, rawXmlContent: string): { items: Resourc
             quantity: qty,
             source: decodeAndroidXmlString(raw),
             target: '',
+            sourceQuoted: isQuoted(raw.trim()),
           });
         }
       });
@@ -217,6 +224,7 @@ function parseDomTree(xmlDoc: Document, rawXmlContent: string): { items: Resourc
           index: idx,
           source: decodeAndroidXmlString(raw),
           target: '',
+          sourceQuoted: isQuoted(raw.trim()),
         });
       });
 

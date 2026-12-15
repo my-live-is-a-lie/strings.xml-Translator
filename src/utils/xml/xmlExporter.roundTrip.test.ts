@@ -111,3 +111,41 @@ describe('a line added inside a formatted block', () => {
     expect(out.replace(/\\n/, '\n')).toBe(target);
   });
 });
+
+describe('a translation in another language keeps the layout it inherited', () => {
+  it('an Arabic text with the same number of lines adds no line break', () => {
+    const source = '\n    Hello world\n    second line\n';
+    const target = '\n    مرحبا بالعالم\n    السطر الثاني\n';
+    expect(encodeAndroidXmlString(target, false, source)).toBe(target);
+  });
+
+  it('Arabic plural categories the source does not have are still layout lines', () => {
+    const source = '\n        {count, plural,\n            one {# notification}\n            other {# notifications}\n        }\n    ';
+    // Arabic uses zero, two, few and many as well, so the translation has more lines than the source.
+    const target =
+      '\n        {count, plural,\n            zero {لا إشعارات}\n            one {إشعار واحد}\n            two {إشعاران}\n            few {# إشعارات}\n            many {# إشعاراً}\n            other {# إشعار}\n        }\n    ';
+    expect(encodeAndroidXmlString(target, false, source)).toBe(target);
+  });
+});
+
+describe('a source value the file did not quote', () => {
+  it('keeps its own double space without gaining quotes', () => {
+    const file = `<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string-array name="plain">
+        <item>a  b</item>
+        <item>second</item>
+    </string-array>
+</resources>
+`;
+    const { out } = roundTrip(file, (items) =>
+      items.map((it) =>
+        it.type === 'array' ? ({ ...it, items: it.items.map((x, i) => (i === 0 ? { ...x, target: 'a  b' } : x)) } as ResourceItem) : it
+      )
+    );
+    const values = [...new DOMParser().parseFromString(out, 'application/xml').querySelectorAll('string-array item')].map(
+      (el) => el.innerHTML
+    );
+    expect(values[0]).toBe('a  b');
+  });
+});
