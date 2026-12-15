@@ -305,3 +305,35 @@ describe('when init fails', () => {
     expect(kv().has(FILE_BODY_PREFIX + 'b')).toBe(false);
   });
 });
+
+describe('a key removed before the store was read', () => {
+  it('stays removed once the store has been read', async () => {
+    const { db, kv } = memoryDb();
+    kv().set('android_strings_translator_recents_v1', '["stored"]');
+    const { storage } = await freshModules(db);
+
+    // The store has not been read yet, and the key is deleted in that window.
+    storage.removeStoredItem('android_strings_translator_recents_v1');
+    await storage.initStorage();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    // Reading the store must not put the deleted key back, in memory or on disk.
+    expect(kv().has('android_strings_translator_recents_v1')).toBe(false);
+    expect(storage.getStoredItem('android_strings_translator_recents_v1')).toBeNull();
+  });
+
+  it('does not bring back an API key removed in that window', async () => {
+    const { db, stores } = memoryDb();
+    const secrets = new Map<string, unknown>();
+    stores.set('secrets', secrets);
+    secrets.set('provider_key', { iv: 'stored-iv', data: 'stored-data' });
+    const { storage } = await freshModules(db);
+
+    storage.deleteSecret('provider_key');
+    await storage.initStorage();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(secrets.has('provider_key')).toBe(false);
+    expect(storage.getSecret('provider_key')).toBeUndefined();
+  });
+});

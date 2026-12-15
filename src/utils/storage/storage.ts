@@ -39,6 +39,12 @@ let initState: StorageInitState = 'pending';
 /** Writes made before the store was readable: the newest value per key, in the order the keys were first written. */
 const deferredWrites = new Map<string, { value?: string; remove?: boolean }>();
 
+/**
+ * Secrets removed before the store was readable. The removal is applied once it has been read, and the read
+ * leaves those keys out, so an API key deleted in that window cannot come back from the stored copy.
+ */
+const deferredSecretDeletes = new Set<string>();
+
 const readyListeners = new Set<() => void>();
 
 /** Told once, when the store has been read and its writes are being applied. */
@@ -139,6 +145,8 @@ export function initStorage(): Promise<void> {
       await getMasterKey();
 
       for (const { key, value } of await idbGetAllEntries<string>(KV_STORE)) {
+        // A key removed while the store was being read stays removed: loading it again would undo the removal.
+        if (deferredWrites.get(key)?.remove) continue;
         // A value written while the store was being read is newer than the stored one, and stays.
         if (!memoryStore.has(key)) memoryStore.set(key, value);
       }
@@ -148,7 +156,7 @@ export function initStorage(): Promise<void> {
       try {
         for (let i = 0; i < window.localStorage.length; i++) {
           const key = window.localStorage.key(i);
-          if (!key || key.startsWith(APP_PREFIX) || memoryStore.has(key)) continue;
+          if (!key || key.startsWith(APP_PREFIX) || memoryStore.has(key) || deferredWrites.get(key)?.remove) continue;
           const value = window.localStorage.getItem(key);
           if (value !== null) {
             memoryStore.set(key, value);
@@ -161,6 +169,7 @@ export function initStorage(): Promise<void> {
       for (const key of legacyKeys) void persistKv(key, memoryStore.get(key)!);
 
       for (const { key, value } of await idbGetAllEntries<{ iv: string; data: string }>(SECRET_STORE)) {
+        if (deferredSecretDeletes.has(key)) continue;
         const plain = await decryptSecret(value).catch(() => null);
         if (plain !== null) secretCache.set(key, plain);
       }
@@ -189,6 +198,10 @@ export function initStorage(): Promise<void> {
       // The held writes are applied before this resolves, so anything the app does next (its own migrations,
       // for one) cannot race a stale held value into the same key.
       if (initState === 'ready') await flushDeferredWrites();
+    }).catch((err: unknown) => {
+      // Applying the held writes must never leave initStorage rejected: the app waits on it to draw, and a
+      // rejected promise would take the whole session down over one key that could not be written.
+      console.error('Failed to apply the writes held during storage initialization:', err);
     });
   }
   return initPromise;
@@ -210,7 +223,16 @@ export function getStorageInitState(): StorageInitState {
  */
 async function flushDeferredWrites(): Promise<void> {
   try {
-    for (const [key, op] of [...deferredWrites]) {
+    // The removals go first: a key whose held write throws must not keep a secret the user deleted.
+    for (const id of [...deferredSecretDeletes]) {
+      deferredSecretDeletes.delete(id);
+      await idbDelete(SECRET_STORE, id).catch(() => undefined);
+    }
+    for (const key of [...deferredWrites.keys()]) {
+      // Read again inside the loop: a key whose held write was replaced or dropped meanwhile must not be
+      // applied from the copy the loop started with.
+      const op = deferredWrites.get(key);
+      if (!op) continue;
       deferredWrites.delete(key);
       if (op.remove) {
         // A value written after the store became readable is newer than the removal that was held.
@@ -551,6 +573,12 @@ export function setSecret(id: string, value: string): void {
 
 export function deleteSecret(id: string): void {
   secretCache.delete(id);
+  if (initState === 'pending') {
+    // The store is still being read: the delete waits for it, and the read leaves the key out, or the stored
+    // copy would put the key back after the user removed it.
+    deferredSecretDeletes.add(id);
+    return;
+  }
   void idbDelete(SECRET_STORE, id).catch(() => undefined);
 }
 
