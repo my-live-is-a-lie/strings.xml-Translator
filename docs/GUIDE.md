@@ -220,6 +220,8 @@ Open **Translate Providers** in the settings drawer. Supported: **Gemini, DeepL,
 - Tap **Add Translator API Key**, type a name or pick an engine from the list (or *Auto-Detect Provider* to recognise it from the key), paste the key, then **Verify & Add to Providers**. The key is tested first.
 - Keys are **encrypted on your device** and sent only to the provider you chose. Restrict the key in the provider's console.
 - **LibreTranslate:** enter your server address (must start with `https`); the key is optional.
+  - In the **Android app** it works: the request goes through the device's own HTTP stack, so neither CORS nor the page's security policy applies.
+  - On the **published web app** it does not work: the page's Content-Security-Policy only allows the app itself, Google Translate, MyMemory and Gemini as endpoints, so the browser refuses the request before it leaves the device. Use one of those engines on the web, or run your own build with your instance added to `connect-src` in `index.html` (a self-hosted instance also has to send CORS headers for this site).
 - Key providers are called **directly from the device**.
 - The active provider is shown on the card. Edit or remove providers with the pencil and trash buttons.
 
