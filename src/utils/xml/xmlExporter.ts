@@ -217,11 +217,6 @@ export function syncTargetStructureWithSource(source: string, target: string): s
     res = `"${stripped}"`;
   }
 
-  // 5. Match quote escaping style of source: if source has unescaped " (like exit_app_confirmation_message), don't force \"
-  if (source.includes('"') && !source.includes('\\"') && res.includes('\\"')) {
-    res = res.replace(/\\"/g, '"');
-  }
-
   return res;
 }
 
@@ -229,11 +224,21 @@ export function syncTargetStructureWithSource(source: string, target: string): s
 const INLINE_TAGS: ReadonlySet<string> = new Set(['b', 'i', 'u', 'a', 'small', 'sub', 'sup', 'font']);
 
 /**
+ * Tags that stay tags in the exported file. The inline ones Android renders, plus `xliff:g`, which is not
+ * markup the reader sees but a placeholder the build replaces: escaping it writes the tag itself into the app.
+ */
+const KEPT_TAGS: ReadonlySet<string> = new Set([...INLINE_TAGS, 'xliff:g']);
+
+/** The namespace `xliff:g` needs on `<resources>`, or the file will not compile. */
+const XLIFF_NAMESPACE = 'xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2"';
+
+/**
  * One tag-shaped run: an opening tag whose attributes are all quoted, or a closing tag with none.
  * Group 1 is the closing slash, 2 the name as written, 3 the attributes, 4 a self-closing slash.
  * Whitespace is XML's own four characters, so a tag written with any other space is text, not markup.
  */
-const TAG_SHAPE = /<(\/?)([a-z][a-z0-9]*)((?:[ \t\r\n]+[\w:-]+[ \t\r\n]*=[ \t\r\n]*(?:"[^"<]*"|'[^'<]*'))*)[ \t\r\n]*(\/?)>/gi;
+const TAG_SHAPE =
+  /<(\/?)([a-z][a-z0-9]*(?::[a-z][a-z0-9]*)?)((?:[ \t\r\n]+[\w:-]+[ \t\r\n]*=[ \t\r\n]*(?:"[^"<]*"|'[^'<]*'))*)[ \t\r\n]*(\/?)>/gi;
 
 /** A CDATA section is literal XML: it is lifted out and put back untouched after the rest is escaped. */
 const CDATA_BLOCK = /<!\[CDATA\[[\s\S]*?\]\]>/g;
@@ -263,7 +268,7 @@ function markerFor(text: string): string | null {
 }
 
 /**
- * Escapes every `<` that does not belong to an inline tag Android renders: a name outside the inline list,
+ * Escapes every `<` that does not belong to a tag that has to survive: a name outside that list,
  * an opening tag with no closing tag, or a closing tag that does not match the tag still open. `<string>`
  * and `</string>` are text inside a translation, and leaving their `<` raw is what used to make the whole
  * exported file invalid.
@@ -297,7 +302,7 @@ function escapeMarkup(text: string): { text: string; hasInlineTag: boolean } {
       }
       continue;
     }
-    if (!INLINE_TAGS.has(name.toLowerCase())) {
+    if (!KEPT_TAGS.has(name.toLowerCase())) {
       escapeTag();
       continue;
     }
@@ -314,6 +319,43 @@ function escapeMarkup(text: string): { text: string; hasInlineTag: boolean } {
   }
 
   return { text: tokens.map((token) => token.text).join(''), hasInlineTag: tokens.some((token) => token.keep) };
+}
+
+/**
+ * Which line of the source each line of the translation came from, matched by the text the two share. A line
+ * the translator added matches nothing, so the breaks on either side of it are the translator's. A translation
+ * whose lines are all its own matches nothing either, which is the case the positional rule still answers.
+ * Both sides are a handful of lines, so the plain quadratic alignment is enough.
+ */
+function alignLinesByContent(sourceLines: string[], targetLines: string[]): number[] {
+  const src = sourceLines.map((line) => line.trim());
+  const tgt = targetLines.map((line) => line.trim());
+  const score: number[][] = Array.from({ length: src.length + 1 }, () =>
+    new Array<number>(tgt.length + 1).fill(0)
+  );
+  for (let i = src.length - 1; i >= 0; i--) {
+    for (let j = tgt.length - 1; j >= 0; j--) {
+      score[i][j] =
+        src[i] !== '' && src[i] === tgt[j]
+          ? score[i + 1][j + 1] + 1
+          : Math.max(score[i + 1][j], score[i][j + 1]);
+    }
+  }
+  const matched = new Array<number>(tgt.length).fill(-1);
+  let i = 0;
+  let j = 0;
+  while (i < src.length && j < tgt.length) {
+    if (src[i] !== '' && src[i] === tgt[j]) {
+      matched[j] = i;
+      i++;
+      j++;
+    } else if (score[i + 1][j] >= score[i][j + 1]) {
+      i++;
+    } else {
+      j++;
+    }
+  }
+  return matched;
 }
 
 /**
@@ -360,9 +402,27 @@ function encodeWhitespace(value: string, source: string | undefined, wasQuoted?:
     sourceLines.slice(sourceLead + 1, sourceLines.length - sourceTrail).some(layoutLine) ||
     lines.slice(lead + 1, lines.length - trail).some(layoutLine);
 
+  // A translation with more lines than its source: the breaks that belong to the source's own layout are the
+  // ones right before a line the source has as well. Matching the lines by their text puts the source's break
+  // back where it sits even when the translator added a line above it, which counting from the top cannot do.
+  // When no line matches - a translation whose every line is its own - the source's own breaks are the first
+  // ones it has, which is what the position rule says.
+  const plainLayoutBreaks = new Set<number>();
+  if (!blockLike && interior > sourceInterior) {
+    const sourceInteriorLines = sourceLines.slice(sourceLead + 1, sourceLines.length - sourceTrail);
+    const targetInteriorLines = lines.slice(lead + 1, lines.length - trail);
+    const matched = alignLinesByContent(sourceInteriorLines, targetInteriorLines);
+    if (matched.some((line) => line >= 0)) {
+      for (let k = 0; k < targetInteriorLines.length; k++) {
+        if (matched[k] >= 0) plainLayoutBreaks.add(lead + k);
+      }
+    } else {
+      for (let k = 0; k < keepInterior; k++) plainLayoutBreaks.add(lead + k);
+    }
+  }
+
   let leadSeen = 0;
   let trailSeen = 0;
-  let interiorSeen = 0;
   let out = lines[0];
   for (let i = 0; i < breaks.length; i++) {
     const b = breaks[i];
@@ -376,8 +436,7 @@ function encodeWhitespace(value: string, source: string | undefined, wasQuoted?:
       // can be it.
       else if (interior <= sourceInterior) keep = true;
       else if (blockLike) keep = layoutLine(lines[i + 1]);
-      // Plain text has no branch to recognise, so the source's own breaks are the first ones it has.
-      else keep = interiorSeen++ < keepInterior;
+      else keep = plainLayoutBreaks.has(i);
     }
     out += (keep ? b.text : '\\n') + lines[i + 1];
   }
@@ -386,7 +445,26 @@ function encodeWhitespace(value: string, source: string | undefined, wasQuoted?:
   let tabs = 0;
   out = out.replace(/\t/g, () => (++tabs <= sourceTabs ? '\t' : '\\t'));
 
-  return quoteWhenNeeded(out, source, { wasQuoted });
+  const encoded = quoteWhenNeeded(out, source, { wasQuoted });
+  // A value that is quoted as a whole already keeps every space inside it. A value that is not gets the run
+  // of spaces that opens a line quoted on its own, when the source's matching line has no such run: that run
+  // is content the translator typed, and unquoted aapt2 swallows it with the break before it.
+  if (wasQuoted || /^"(?:[^"\\]|\\.)*"$/.test(encoded)) return encoded;
+  // A source whose own lines are indented is a pretty-printed block: those runs are its layout, and the
+  // translation's are the same layout in another language.
+  const sourceIndented = (source ?? '')
+    .split('\n')
+    .slice(1)
+    .some((line) => /^ {2,}/.test(line));
+  if (sourceIndented) return encoded;
+  return encoded
+    .split('\n')
+    .map((text, index) => {
+      if (index === 0) return text;
+      const run = text.match(/^ {2,}/)?.[0].length ?? 0;
+      return run === 0 ? text : `"${' '.repeat(run)}"${text.slice(run)}`;
+    })
+    .join('\n');
 }
 
 /**
@@ -416,11 +494,16 @@ function quoteWhenNeeded(
         return midLineSpaceRuns(value).some((run) => !inherited.includes(run));
       })();
   // A raw quote is what aapt2 reads as the end of the value, so it is escaped wherever it is text: inside the
-  // quotes this adds, in a value whose source quoting was decoded away (every quote left in it is text), and in
-  // one the file already quoted. A quote inside an inline tag belongs to the tag, so it stays as written. A
-  // value that is not quoted and whose source kept its quotes as delimiters (`"abc"` inside a formatted line)
-  // is written as the file has it, or its delimiters would turn into visible quotes.
-  const escapesQuotes = Boolean(options?.wasQuoted) || (needsQuotes && !alreadyQuoted);
+  // quotes this adds, in a value whose source quoting was decoded away (every quote left in it is text), in one
+  // the file already quoted, and in a translation whose source has no quote of its own - the translator wrote
+  // that quote to be seen, and an unescaped one is what aapt2 reads as the end of the value. A quote inside an
+  // inline tag belongs to the tag, so it stays as written, and a value whose source kept its quotes as
+  // delimiters (`"abc"` inside a formatted line) keeps that style. A source value is never re-escaped: it is
+  // the file's own text.
+  const sourceHasRawQuote = /(^|[^\\])"/.test(source ?? '');
+  const translatorQuote =
+    !options?.sourceValue && !alreadyQuoted && !sourceHasRawQuote && /(^|[^\\])"/.test(value);
+  const escapesQuotes = Boolean(options?.wasQuoted) || translatorQuote || (needsQuotes && !alreadyQuoted);
   let out = escapesQuotes
     ? value
         .split(/(<[^<>]*>)/g)
@@ -431,8 +514,14 @@ function quoteWhenNeeded(
         )
         .join('')
     : value;
-  if (!needsQuotes) return out;
-  if (alreadyQuoted) return out;
+  // A trailing odd run of backslashes escapes whatever follows it, and at the end of the value there is
+  // nothing to escape: aapt2 drops it, and `c:\` reaches the app as `c:`. One more backslash closes the run.
+  const closeTrailingRun = (text: string) => {
+    const run = text.match(/\\+$/)?.[0].length ?? 0;
+    return run % 2 === 1 ? `${text}\\` : text;
+  };
+  if (!needsQuotes) return closeTrailingRun(out);
+  if (alreadyQuoted) return closeTrailingRun(out);
 
   // Inside the quotes aapt2 keeps every space and break, the file's own layout included. That layout is
   // flattened to single spaces first, so the quoted value carries the text and not the pretty printing - but a
@@ -450,9 +539,7 @@ function quoteWhenNeeded(
     if (endsWithBreak && !sourceKeepsTrail) out = out.replace(/ +$/, '');
   }
   // An odd run of backslashes at the end would escape the closing quote instead of standing for itself.
-  const trailing = out.match(/\\+$/)?.[0].length ?? 0;
-  if (trailing % 2 === 1) out += '\\';
-  return `"${out}"`;
+  return `"${closeTrailingRun(out)}"`;
 }
 
 /**
@@ -648,6 +735,18 @@ export function generateAndroidXml(
         ? 'tools:ignore="MissingTranslation" xmlns:tools="http://schemas.android.com/tools"'
         : '';
 
+  // `xliff:g` is a tag the build reads, so the namespace it needs has to be declared. A rebuilt file does not
+  // inherit the source's own `<resources>` attributes, so the namespace is added when a value uses the tag.
+  const usesXliff = items.some((item) =>
+    item.type === 'string'
+      ? /<xliff:/i.test(`${item.target ?? ''}${item.source ?? ''}`)
+      : item.items.some((x) => /<xliff:/i.test(`${x.target ?? ''}${x.source ?? ''}`))
+  );
+  const resourcesAttrsWithXliff =
+    usesXliff && !resourcesAttrs.includes('xmlns:xliff')
+      ? `${resourcesAttrs}${resourcesAttrs ? ' ' : ''}${XLIFF_NAMESPACE}`
+      : resourcesAttrs;
+
   const isPartialSubset = Boolean(
     options.onlyMatchingFilter ||
       (project?.items && items.length !== project.items.length)
@@ -809,7 +908,9 @@ export function generateAndroidXml(
   }
 
   // Fallback builder when rawSourceXml is not stored on the project
-  const openResourcesTag = resourcesAttrs ? `<resources ${resourcesAttrs}>` : '<resources>';
+  const openResourcesTag = resourcesAttrsWithXliff
+    ? `<resources ${resourcesAttrsWithXliff}>`
+    : '<resources>';
   const lines: string[] = [
     '<?xml version="1.0" encoding="utf-8"?>',
     openResourcesTag,
