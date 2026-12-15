@@ -337,3 +337,43 @@ describe('a key removed before the store was read', () => {
     expect(storage.getSecret('provider_key')).toBeUndefined();
   });
 });
+
+describe('an API key deleted and set again before the store was read', () => {
+  it('keeps the new value, not the deletion', async () => {
+    const { db, stores } = memoryDb();
+    const secrets = new Map<string, unknown>();
+    stores.set('secrets', secrets);
+    secrets.set('provider_key', { iv: 'stored-iv', data: 'stored-data' });
+    const { storage } = await freshModules(db);
+
+    storage.deleteSecret('provider_key');
+    storage.setSecret('provider_key', 'NEW-KEY');
+    await storage.initStorage();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(storage.getSecret('provider_key')).toBe('NEW-KEY');
+    // The new key reached the store: a reload would find it, not the stored copy and not a deletion.
+    expect(secrets.has('provider_key')).toBe(true);
+  });
+
+  it('does not let the read decrypt a key that was deleted in that window', async () => {
+    const { db, stores } = memoryDb();
+    const secrets = new Map<string, unknown>();
+    stores.set('secrets', secrets);
+    // A real session first, so the store holds a genuinely encrypted key and the master key it needs.
+    const first = await freshModules(db);
+    await first.storage.initStorage();
+    first.storage.setSecret('provider_key', 'SECRET-123');
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(secrets.has('provider_key')).toBe(true);
+
+    // A second session over the same store, deleting the key while the store is still being read.
+    const second = await freshModules(db);
+    second.storage.deleteSecret('provider_key');
+    await second.storage.initStorage();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(second.storage.getSecret('provider_key')).toBeUndefined();
+    expect(secrets.has('provider_key')).toBe(false);
+  });
+});

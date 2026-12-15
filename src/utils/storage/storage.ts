@@ -45,6 +45,9 @@ const deferredWrites = new Map<string, { value?: string; remove?: boolean }>();
  */
 const deferredSecretDeletes = new Set<string>();
 
+/** Secrets set before the store was readable: encrypted and written once it has been read. */
+const deferredSecrets = new Map<string, string>();
+
 const readyListeners = new Set<() => void>();
 
 /** Told once, when the store has been read and its writes are being applied. */
@@ -169,7 +172,8 @@ export function initStorage(): Promise<void> {
       for (const key of legacyKeys) void persistKv(key, memoryStore.get(key)!);
 
       for (const { key, value } of await idbGetAllEntries<{ iv: string; data: string }>(SECRET_STORE)) {
-        if (deferredSecretDeletes.has(key)) continue;
+        // Removed in that window, or replaced by a key typed in it: the memory copy is the newer one either way.
+        if (deferredSecretDeletes.has(key) || deferredSecrets.has(key)) continue;
         const plain = await decryptSecret(value).catch(() => null);
         if (plain !== null) secretCache.set(key, plain);
       }
@@ -227,6 +231,16 @@ async function flushDeferredWrites(): Promise<void> {
     for (const id of [...deferredSecretDeletes]) {
       deferredSecretDeletes.delete(id);
       await idbDelete(SECRET_STORE, id).catch(() => undefined);
+    }
+    // Then the keys typed while the store was being read. An id deleted and set again is no longer in the set
+    // above, so its new value is the one that lands.
+    for (const [id, value] of [...deferredSecrets]) {
+      deferredSecrets.delete(id);
+      try {
+        await idbPut(SECRET_STORE, id, await encryptSecret(value));
+      } catch (err) {
+        console.error('Failed to store encrypted API key:', err);
+      }
     }
     for (const key of [...deferredWrites.keys()]) {
       // Read again inside the loop: a key whose held write was replaced or dropped meanwhile must not be
@@ -562,6 +576,13 @@ export function getSecret(id: string): string | undefined {
 export function setSecret(id: string, value: string): void {
   if (secretCache.get(id) === value) return;
   secretCache.set(id, value);
+  if (initState === 'pending') {
+    // The store is still being read: the value is encrypted and written once it has been. A removal held for
+    // the same id is dropped, or the flush would delete the key that was just set.
+    deferredSecretDeletes.delete(id);
+    deferredSecrets.set(id, value);
+    return;
+  }
   void (async () => {
     try {
       await idbPut(SECRET_STORE, id, await encryptSecret(value));
@@ -576,9 +597,12 @@ export function deleteSecret(id: string): void {
   if (initState === 'pending') {
     // The store is still being read: the delete waits for it, and the read leaves the key out, or the stored
     // copy would put the key back after the user removed it.
+    deferredSecrets.delete(id);
     deferredSecretDeletes.add(id);
     return;
   }
+  // A removal is the user's intent, so it goes through even when the store could not be read: nothing is
+  // written over unknown data, but a key the user asked to delete should not stay.
   void idbDelete(SECRET_STORE, id).catch(() => undefined);
 }
 
