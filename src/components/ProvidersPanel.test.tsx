@@ -30,7 +30,7 @@ const TXT = {
 
 let container: HTMLDivElement;
 let root: Root;
-let onChanged: ReturnType<typeof vi.fn>;
+let onChanged: ReturnType<typeof vi.fn<() => void>>;
 
 beforeEach(() => {
   localStorage.clear();
@@ -39,7 +39,7 @@ beforeEach(() => {
   testProviderApiKey.mockReset();
   container = document.createElement('div');
   document.body.appendChild(container);
-  onChanged = vi.fn();
+  onChanged = vi.fn<() => void>();
 });
 
 afterEach(() => {

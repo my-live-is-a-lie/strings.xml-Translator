@@ -43,12 +43,12 @@ const unreadable = { id: 'bad', name: 'bad', createdAt: 1, lastModified: 1, targ
 
 let host: HTMLDivElement;
 let root: Root;
-let onSelectFile: ReturnType<typeof vi.fn>;
-let onClose: ReturnType<typeof vi.fn>;
+let onSelectFile: ReturnType<typeof vi.fn<(id: string) => void>>;
+let onClose: ReturnType<typeof vi.fn<() => void>>;
 
 beforeEach(() => {
-  onSelectFile = vi.fn();
-  onClose = vi.fn();
+  onSelectFile = vi.fn<(id: string) => void>();
+  onClose = vi.fn<() => void>();
   host = document.createElement('div');
   document.body.appendChild(host);
   root = createRoot(host);

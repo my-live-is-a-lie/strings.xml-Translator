@@ -15,6 +15,25 @@ import * as storage from '../utils/storage/storage';
 
 type HookResult = ReturnType<typeof useColumnSwap>;
 
+/**
+ * The test environment has no `matchMedia` of its own, so the reduced-motion preference is installed here and
+ * taken away again by `afterEach`. (The app only ever reads it, and only when the browser provides it.)
+ */
+function stubReducedMotion(): void {
+  window.matchMedia = ((query: string) =>
+    ({
+      matches: query === '(prefers-reduced-motion: reduce)',
+      media: query,
+      onchange: null,
+      addListener: () => {},
+      removeListener: () => {},
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      dispatchEvent: () => false,
+    }) as MediaQueryList) as typeof window.matchMedia;
+}
+
+
 function pointerEvent(overrides: Partial<{ clientX: number; clientY: number; pointerId: number; pointerType: string; button: number }> = {}): ReactPointerEvent<HTMLButtonElement> {
   return {
     pointerId: 1,
@@ -146,6 +165,7 @@ describe('useColumnSwap', () => {
   afterEach(() => {
     vi.useRealTimers();
     vi.restoreAllMocks();
+    delete (window as { matchMedia?: unknown }).matchMedia;
   });
 
   it('swaps the bottom button after hold + upward drag, and remembers the choice', () => {
@@ -638,19 +658,7 @@ describe('useColumnSwap', () => {
 
   it('does not drag-follow when prefers-reduced-motion is set', () => {
     const h = renderSwapHookWithButtons(freshKey());
-    vi.spyOn(window, 'matchMedia').mockImplementation(
-      (query: string) =>
-        ({
-          matches: query === '(prefers-reduced-motion: reduce)',
-          media: query,
-          onchange: null,
-          addListener: () => {},
-          removeListener: () => {},
-          addEventListener: () => {},
-          removeEventListener: () => {},
-          dispatchEvent: () => false,
-        }) as MediaQueryList
-    );
+    stubReducedMotion();
     const rectSpy = mockButtonRects();
     act(() => {
       h.result.bind('top').onPointerDown(pointerEvent());
@@ -670,19 +678,7 @@ describe('useColumnSwap', () => {
 
   it('does not slide when prefers-reduced-motion is set', () => {
     const h = renderSwapHookWithButtons(freshKey());
-    vi.spyOn(window, 'matchMedia').mockImplementation(
-      (query: string) =>
-        ({
-          matches: query === '(prefers-reduced-motion: reduce)',
-          media: query,
-          onchange: null,
-          addListener: () => {},
-          removeListener: () => {},
-          addEventListener: () => {},
-          removeEventListener: () => {},
-          dispatchEvent: () => false,
-        }) as MediaQueryList
-    );
+    stubReducedMotion();
     swap(h, 'bottom');
     expect(h.result.swapped).toBe(true);
     expect(h.topBtn().style.transform).toBe('');
