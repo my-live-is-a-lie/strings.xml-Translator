@@ -367,15 +367,17 @@ export async function sweepGeminiModels(
   const key = apiKey.trim();
   if (!key || !shouldContinue()) return;
   let models;
+  let client: typeof import('./geminiDirect');
   try {
-    models = await (await import('./geminiDirect')).listGeminiModels(key);
+    client = await import('./geminiDirect');
+    models = await client.listGeminiModels(key);
   } catch {
     return;
   }
   for (const m of models) {
     if (!shouldContinue()) return;
     if (peekModelProbe('gemini', key, m.name)) continue;
-    const { outcome, quotaKind } = await (await import('./geminiDirect')).sweepProbeGeminiModel(key, m.name, 2000);
+    const { outcome, quotaKind } = await client.sweepProbeGeminiModel(key, m.name, 2000);
     if (outcome === 'key-quota') return;
     if (outcome === 'inconclusive') continue;
     const result: ModelProbeResult =

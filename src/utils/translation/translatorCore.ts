@@ -6,6 +6,8 @@ import { getStoredItem, setStoredItem, removeStoredItem, getSecret, setSecret, d
 import { fetchWithTimeout } from '../../shared/translateCore';
 import { type ProviderKeyKind } from '../../shared/providerErrors';
 import { normalizeSourceLang } from '../../shared/sourceLang';
+import { isChunkLoadFailure } from '../ui/staleChunk';
+import { reportEngineLoadFailure } from './engineLoadNotice';
 
 /** Source language of the open project (base ISO code). Set by the app when a project opens or its source language changes. */
 export let activeSourceLang = 'en';
@@ -34,6 +36,16 @@ export function serverProvidersAvailable(): boolean {
 }
 
 /** Native app: key providers are called straight from the device through CapacitorHttp (no CORS). */
+/** The provider clients, loaded once: a key test or a direct call is the only thing that needs them. */
+let directProvidersModule: Promise<typeof import('./directProviders')> | null = null;
+function loadDirectProviders(): Promise<typeof import('./directProviders')> {
+  directProvidersModule ??= import('./directProviders').catch((err: unknown) => {
+    directProvidersModule = null; // a load that failed is tried again rather than kept
+    throw err;
+  });
+  return directProvidersModule;
+}
+
 export function directProvidersAvailable(): boolean {
   return isNativeApp();
 }
@@ -640,11 +652,17 @@ export async function testProviderApiKey(
   }
   try {
     // The provider clients are only needed when a key is actually tested, so they are not loaded with the app.
-    const { directTestProviderApiKey } = await import('./directProviders');
+    const { directTestProviderApiKey } = await loadDirectProviders();
     const directRes = await directTestProviderApiKey(providerType, trimmedKey, trimmedFolder, signal);
     return directRes as ProviderTestResult;
   } catch (err) {
     if (signal?.aborted) return { success: false, matched: false, error: 'Cancelled' };
+    // The clients did not arrive: that says nothing about the key, so it is reported as unreachable rather
+    // than as a rejected key with the browser's own message.
+    if (isChunkLoadFailure(err)) {
+      reportEngineLoadFailure(err);
+      return { success: false, matched: false, errorKind: 'unreachable' };
+    }
     return {
       success: false,
       matched: false,

@@ -215,6 +215,8 @@ export const UI_STRINGS: Record<string, { en: string; ar: string }> = {
   "save_a_copy": { en: "Save a copy", ar: "احفظ نسخة" },
   "copy_saved": { en: "Copy saved", ar: "تم حفظ النسخة" },
   "copy_save_failed": { en: "The copy could not be saved", ar: "تعذّر حفظ النسخة" },
+  "engine_load_failed": { en: "The translation engine did not load. Your file is fine; reload the app to continue.", ar: "لم يتم تحميل محرّك الترجمة. ملفك سليم؛ أعد تحميل التطبيق للمتابعة." },
+  "reload_app": { en: "Reload", ar: "إعادة التحميل" },
   "install_android_strings_translator_on": { en: "Install Android Strings Translator on your device", ar: "تثبيت تطبيق مترجم نصوص أندرويد على جهازك" },
   "install_app": { en: "Install App", ar: "تثبيت التطبيق" },
   "install": { en: "Install", ar: "تثبيت" },

@@ -9,6 +9,7 @@ import { cacheKeyFor, cacheSegmentResult, cachedSegmentLookup } from './translat
 import { effectiveStringKey, stringKeyRidesInBatch } from './stringKeySettings';
 import { GeminiHttpError } from '../../shared/providerErrors';
 import { clearProviderRuntimeErrorOnSuccess, recordModelRuntimeSuccess, reportProviderKeyProblem } from './providerModels';
+import { reportEngineLoadFailure } from './engineLoadNotice';
 // Public surface of the translation engine. The implementation lives in translatorCore, translatorCache and translatorEngines.
 export { LARA_INSTRUCTION_MAX_WORDS, addCustomProvider, getActiveProviderId, getActiveSourceLang, getAllTranslationProviders, getAutoTranslateEnabled, getCustomProviders, isRetryableError, migrateCustomProviderKeys, migrateRemovedProviders, migrateRetiredGeminiModels, parseLaraInstructions, removeCustomProvider, saveCustomProviders, setActiveProviderId, setActiveSourceLang, setAutoTranslateEnabled, testProviderApiKey, updateCustomProvider, withRetry, withTranslationProvider } from './translatorCore';
 export type { ProviderEngineType, ProviderTestResult, TranslationProviderConfig } from './translatorCore';
@@ -24,6 +25,9 @@ function engines(): Promise<EngineStack> {
   // later one failing on a cached rejection.
   engineStack ??= import('./engineStack').catch((err: unknown) => {
     engineStack = null;
+    // The code did not arrive: a stale tab after a deploy reloads itself, and anything else tells the user
+    // that the engine is missing instead of leaving the press looking broken.
+    reportEngineLoadFailure(err);
     throw err;
   });
   return engineStack;
