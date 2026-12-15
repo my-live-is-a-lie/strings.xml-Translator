@@ -63,7 +63,7 @@ const renderArrayItems = (arr: ArrayStringItem, itemIndent: string, options: Exp
       el.source,
       fromSource,
       undefined,
-      fromSource ? el.sourceQuoted : undefined
+      el.sourceQuoted
     );
     return `${itemIndent}<item>${encoded}</item>`;
   });
@@ -195,11 +195,14 @@ export function syncTargetStructureWithSource(source: string, target: string): s
     }
   }
 
-  // 3. Preserve leading/trailing single space if present in source (e.g. need_login_hint, app_description_new)
-  if (source.startsWith(' ') && !res.startsWith(' ')) {
+  // 3. Preserve leading/trailing single space if present in source (e.g. need_login_hint, app_description_new).
+  // A space that only sits at the end of the file's own pretty printing is layout, not content.
+  const sourceKeepsLeadSpace = source.startsWith(' ') && !/^[ \t]*(\r?\n|\\n)/.test(source);
+  const sourceKeepsTrailSpace = source.endsWith(' ') && !/(\r?\n|\\n)[ \t]*$/.test(source);
+  if (sourceKeepsLeadSpace && !res.startsWith(' ')) {
     res = ' ' + res;
   }
-  if (source.endsWith(' ') && !res.endsWith(' ')) {
+  if (sourceKeepsTrailSpace && !res.endsWith(' ')) {
     res = res + ' ';
   }
 
@@ -323,7 +326,7 @@ function escapeMarkup(text: string): { text: string; hasInlineTag: boolean } {
  * source never had. So the two are lined up first - the blank lines at both ends, then the breaks between them -
  * and only the breaks the source has no counterpart for become `\n`, only the extra spaces are quoted.
  */
-function encodeWhitespace(value: string, source: string | undefined): string {
+function encodeWhitespace(value: string, source: string | undefined, wasQuoted?: boolean): string {
   const { lines, breaks } = splitBreaks(value);
   const sourceLines = (source ? toEditorText(source) : '').split('\n');
   const blank = (line: string) => line.trim() === '';
@@ -383,7 +386,7 @@ function encodeWhitespace(value: string, source: string | undefined): string {
   let tabs = 0;
   out = out.replace(/\t/g, () => (++tabs <= sourceTabs ? '\t' : '\\t'));
 
-  return quoteWhenNeeded(out, source);
+  return quoteWhenNeeded(out, source, { wasQuoted });
 }
 
 /**
@@ -395,29 +398,46 @@ function quoteWhenNeeded(
   source: string | undefined,
   options?: { sourceValue?: boolean; wasQuoted?: boolean }
 ): string {
-  let out = value;
+  // A value the file (or the sync) already wrote inside quotes keeps them: re-quoting would change its text.
+  const alreadyQuoted = /^"(?:[^"\\]|\\.)*"$/.test(value);
   // An apostrophe outside quotes has to be escaped or quoted: aapt2 refuses the build over it. An edge space is
   // content unless it is the indentation after the value's own line break, and aapt2 trims it away unquoted.
-  const apostrophe = /(^|[^\\])'/.test(out);
+  const apostrophe = /(^|[^\\])'/.test(value);
   const needsQuotes = options?.sourceValue
     ? // A source value is written back as the file has it: quoted when it was quoted, and quoted when aapt2
       // would otherwise refuse it. Its spaces are the file's own, so they alone never add quotes.
       Boolean(options.wasQuoted) || apostrophe
-    : apostrophe ||
-      /^[ \t]/.test(out) ||
-      (/[ \t]$/.test(out) && !/(\\n|\r?\n)[ \t]*$/.test(out)) ||
+    : Boolean(options?.wasQuoted) ||
+      apostrophe ||
+      /^[ \t]/.test(value) ||
+      (/[ \t]$/.test(value) && !/(\\n|\r?\n)[ \t]*$/.test(value)) ||
       (() => {
         const inherited = midLineSpaceRuns(source ?? '');
-        return midLineSpaceRuns(out).some((run) => !inherited.includes(run));
+        return midLineSpaceRuns(value).some((run) => !inherited.includes(run));
       })();
+  // A raw quote is what aapt2 reads as the end of the value, so it is escaped wherever it is text: inside the
+  // quotes this adds, in a value whose source quoting was decoded away (every quote left in it is text), and in
+  // one the file already quoted. A quote inside an inline tag belongs to the tag, so it stays as written. A
+  // value that is not quoted and whose source kept its quotes as delimiters (`"abc"` inside a formatted line)
+  // is written as the file has it, or its delimiters would turn into visible quotes.
+  const escapesQuotes = Boolean(options?.wasQuoted) || (needsQuotes && !alreadyQuoted);
+  let out = escapesQuotes
+    ? value
+        .split(/(<[^<>]*>)/g)
+        .map((part, index) =>
+          index % 2 === 1
+            ? part
+            : part.replace(/(\\*)"/g, (run, backslashes: string) => (backslashes.length % 2 === 1 ? run : `${backslashes}\\"`))
+        )
+        .join('')
+    : value;
   if (!needsQuotes) return out;
-  // A value the author already quoted keeps its whitespace, and re-quoting it would change its text.
-  if (/^"(?:[^"\\]|\\.)*"$/.test(out)) return out;
+  if (alreadyQuoted) return out;
 
   // Inside the quotes aapt2 keeps every space and break, the file's own layout included. That layout is
   // flattened to single spaces first, so the quoted value carries the text and not the pretty printing - but a
   // source value the file itself quoted is written back as it is, breaks included.
-  const keepLayout = Boolean(options?.sourceValue && options?.wasQuoted);
+  const keepLayout = Boolean(options?.wasQuoted);
   if (!keepLayout && /\\n|\r?\n/.test(out)) {
     const startsWithBreak = /^[ \t]*(\\n|\r?\n)/.test(out);
     const endsWithBreak = /(\\n|\r?\n)[ \t]*$/.test(out);
@@ -429,12 +449,6 @@ function quoteWhenNeeded(
     if (startsWithBreak && !sourceKeepsLead) out = out.replace(/^ +/, '');
     if (endsWithBreak && !sourceKeepsTrail) out = out.replace(/ +$/, '');
   }
-  // A raw quote inside the text would end the value early, so it is escaped - but a quote inside an inline tag
-  // belongs to the tag, and escaping it would leave Android with a tag it cannot read.
-  out = out
-    .split(/(<[^<>]*>)/g)
-    .map((part, index) => (index % 2 === 1 ? part : part.replace(/(\\*)"/g, (run, backslashes: string) => (backslashes.length % 2 === 1 ? run : `${backslashes}\\"`))))
-    .join('');
   // An odd run of backslashes at the end would escape the closing quote instead of standing for itself.
   const trailing = out.match(/\\+$/)?.[0].length ?? 0;
   if (trailing % 2 === 1) out += '\\';
@@ -564,7 +578,7 @@ export function encodeAndroidXmlString(
     // apostrophe still have to survive aapt2, which trims and refuses them the same way.
     result = sourceText
       ? quoteWhenNeeded(result, undefined, { sourceValue: true, wasQuoted: sourceQuoted })
-      : encodeWhitespace(result, layoutSource ?? sourceReference);
+      : encodeWhitespace(result, layoutSource ?? sourceReference, sourceQuoted);
   }
 
   return result;
@@ -713,7 +727,10 @@ export function generateAndroidXml(
         const encoded = encodeAndroidXmlString(
           item.target,
           options.autoEscapeApostrophes,
-          rawOriginalInner
+          item.sourceQuoted ? item.source : rawOriginalInner,
+          false,
+          undefined,
+          item.sourceQuoted
         );
         return `${openTag}${encoded}${closeTag}`;
       }
@@ -754,7 +771,7 @@ export function generateAndroidXml(
             q.source,
             fromSource,
             undefined,
-            fromSource ? q.sourceQuoted : undefined
+            q.sourceQuoted
           );
           childLines.push(`${localItemIndent}<item quantity="${q.quantity}">${encoded}</item>`);
         }
@@ -847,7 +864,10 @@ export function generateAndroidXml(
         const encoded = encodeAndroidXmlString(
           single.target,
           options.autoEscapeApostrophes,
-          single.source
+          single.source,
+          false,
+          undefined,
+          single.sourceQuoted
         );
         lines.push(`${indent}<string name="${single.name}"${translatableAttr}${formattedAttr}>${encoded}</string>`);
       }
@@ -863,7 +883,14 @@ export function generateAndroidXml(
           val = q.source;
           fromSource = true;
         }
-        const encoded = encodeAndroidXmlString(val, options.autoEscapeApostrophes, q.source, fromSource);
+        const encoded = encodeAndroidXmlString(
+          val,
+          options.autoEscapeApostrophes,
+          q.source,
+          fromSource,
+          undefined,
+          q.sourceQuoted
+        );
         childLines.push(`${itemIndent}<item quantity="${q.quantity}">${encoded}</item>`);
       }
 

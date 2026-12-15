@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { encodeAndroidXmlString, generateAndroidXml, defaultExportOptions } from './xmlExporter';
 import { decodeAndroidXmlString, parseAndroidXml } from '../xmlParser';
+import { toEditorText, toStoredText } from '../newlines';
 import type { SingleStringItem } from '../../types';
 
 const item = (target: string, source = 'Source text'): SingleStringItem => ({
@@ -102,5 +103,97 @@ describe('quotes read back from a file', () => {
     const items = [item(' padded ', 'padded')];
     const parsed = parseAndroidXml(generateAndroidXml(items, { ...defaultExportOptions, fallbackToSource: false }));
     expect((parsed.items[0] as SingleStringItem).source).toBe(' padded ');
+  });
+});
+
+/**
+ * The three cases the review of the whitespace PR raised: a quote the file escaped, a quoted value that
+ * spans two lines, and a value the file quoted inside a formatted string. Each is exported both ways, and
+ * what a reader gets back is what the source gives today.
+ */
+const roundTripFile = (file: string) => {
+  const parsed = parseAndroidXml(file);
+  const items = parsed.items.map((it) => {
+    if (it.type === 'string') {
+      return { ...it, target: toStoredText(toEditorText(it.source)), status: 'translated' as const };
+    }
+    return {
+      ...it,
+      items: it.items.map((x) => ({ ...x, target: toStoredText(toEditorText(x.source)) })),
+    } as typeof it;
+  });
+  const project = {
+    rawSourceXml: file,
+    resourcesAttributes: parsed.resourcesAttributes,
+    indentStyle: parsed.indentStyle,
+    itemIndentStyle: parsed.itemIndentStyle,
+    items,
+  };
+  const options = { ...defaultExportOptions, fallbackToSource: false };
+  return {
+    items,
+    inPlace: generateAndroidXml(items, options, project),
+    rebuilt: generateAndroidXml(items, options),
+  };
+};
+
+const innerOf = (xml: string, tag: string, index = 0): string => {
+  const doc = new DOMParser().parseFromString(xml, 'application/xml');
+  return (index === 0 ? doc.querySelector(tag) : doc.querySelectorAll(tag)[index])?.innerHTML ?? '';
+};
+
+describe('a quote the file escaped is still a quote after export', () => {
+  const file = rawFile(`<string name="sample">"say \\"hi\\""</string>`);
+
+  it.each(['inPlace', 'rebuilt'] as const)('keeps it escaped in the %s path', (path) => {
+    const out = roundTripFile(file)[path];
+    expect(parses(out)).toBe(true);
+    // The quotes are the value, not the file syntax: the exported text quotes the value and escapes them.
+    expect(innerOf(out, 'string')).toBe('"say \\"hi\\""');
+    expect(decodeAndroidXmlString(innerOf(out, 'string'))).toBe('say "hi"');
+  });
+
+  it('reads back as the text the source has', () => {
+    const parsed = parseAndroidXml(roundTripFile(file).inPlace);
+    expect((parsed.items[0] as SingleStringItem).source).toBe('say "hi"');
+  });
+});
+
+describe('a quoted value that spans two lines keeps its break', () => {
+  const arrayFile = rawFile(`<string-array name="lines">
+        <item>"a
+b"</item>
+        <item>plain</item>
+    </string-array>`);
+
+  it.each(['inPlace', 'rebuilt'] as const)('in an array, on the %s path', (path) => {
+    const out = roundTripFile(arrayFile)[path];
+    expect(parses(out)).toBe(true);
+    expect(innerOf(out, 'item')).toBe('"a\nb"');
+    expect(decodeAndroidXmlString(innerOf(out, 'item'))).toBe('a\nb');
+  });
+
+  it('in a plural, on the in-place path', () => {
+    const pluralFile = rawFile(`<plurals name="lines">
+        <item quantity="one">"a
+b"</item>
+        <item quantity="other">plain</item>
+    </plurals>`);
+    const out = roundTripFile(pluralFile).inPlace;
+    expect(innerOf(out, 'item')).toBe('"a\nb"');
+    expect(decodeAndroidXmlString(innerOf(out, 'item'))).toBe('a\nb');
+  });
+});
+
+describe('a value the file quoted inside a formatted string', () => {
+  const inner = '<b>bold</b>\n        "abc"\n    ';
+  const file = rawFile(`<string name="sample">${inner}</string>`);
+
+  it.each(['inPlace', 'rebuilt'] as const)('is written as the file has it, with no space added (%s)', (path) => {
+    const out = roundTripFile(file)[path];
+    expect(parses(out)).toBe(true);
+    // Byte for byte the source's own inner text: the trailing layout is not content, and the quotes stay the
+    // file's syntax instead of turning into visible quotes.
+    expect(innerOf(out, 'string')).toBe(inner);
   });
 });
