@@ -58,7 +58,8 @@ describe('edge-case strings.xml: parsing', () => {
     expect(src(items, 'intro_description')).toContain('href=\\"%1$s\\"');
     expect(src(items, 'cannot_connect')).toBe("Can\\'t connect to the service.");
     expect(src(items, 'enable_notice')).toContain('\\n\\nNote');
-    expect(src(items, 'button_deny')).toBe('"Deny"');
+    // The file quotes the value; Android drops the quotes, so the text is what the reader sees.
+    expect(src(items, 'button_deny')).toBe('Deny');
     expect(src(items, 'notification_starting')).toBe('Service is starting…');
     expect(src(items, 'terms_notice')).toBe('Terms &amp; conditions apply, see &lt;docs&gt;.');
     expect(src(items, 'help_text').startsWith('<![CDATA[\n')).toBe(true);

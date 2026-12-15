@@ -42,7 +42,8 @@ const project = {
 const pinned =
   '<?xml version="1.0" encoding="utf-8"?>\n' +
   '<resources>\n' +
-  '    <string name="greeting">Hello %1$s it\'s</string>\n' +
+  // The apostrophe is quoted: aapt2 refuses an unquoted one, and inside quotes the text is unchanged.
+  '    <string name="greeting">"Hello %1$s it\'s"</string>\n' +
   '    <string-array name="planets">\n' +
   '        <item>Mercury</item>\n' +
   '        <item>Venus</item>\n' +

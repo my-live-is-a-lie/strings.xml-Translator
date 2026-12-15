@@ -5,9 +5,20 @@ import { getCldrPluralCategories } from './pluralCategories';
  * Preserves Android XML string content verbatim without stripping escape sequences
  * like \', \", \?, \n, \\n, \t, or leading/trailing spaces.
  */
+/** True when the value is written inside Android's double quotes. */
+export function isQuoted(raw: string): boolean {
+  return /^"(?:[^"\\]|\\.)*"$/.test(raw);
+}
+
 export function decodeAndroidXmlString(raw: string): string {
   if (!raw) return '';
-  return raw;
+  // Android drops the quotes around a quoted value and keeps what is inside them: the file's own way of
+  // protecting leading, trailing or repeated spaces. Reading them as text would show the quotes to the
+  // translator and export them a second time. The quotes are looked for on the trimmed text - the same text
+  // `isQuoted` reads - so a value written on its own line inside an item is read the same way.
+  const trimmed = raw.trim();
+  if (!isQuoted(trimmed)) return raw;
+  return trimmed.slice(1, -1).replace(/\\"/g, '"');
 }
 
 export interface ParsedXmlResult {
@@ -162,6 +173,7 @@ function parseDomTree(xmlDoc: Document, rawXmlContent: string): { items: Resourc
         comment: lastComment || undefined,
         rawComments: lastRawComments.length > 0 ? [...lastRawComments] : undefined,
         rawSourceInner: rawInner,
+        sourceQuoted: isQuoted(rawInner.trim()),
         translatable,
         formatted,
         order: order++,
@@ -184,6 +196,7 @@ function parseDomTree(xmlDoc: Document, rawXmlContent: string): { items: Resourc
             quantity: qty,
             source: decodeAndroidXmlString(raw),
             target: '',
+            sourceQuoted: isQuoted(raw.trim()),
           });
         }
       });
@@ -213,6 +226,7 @@ function parseDomTree(xmlDoc: Document, rawXmlContent: string): { items: Resourc
           index: idx,
           source: decodeAndroidXmlString(raw),
           target: '',
+          sourceQuoted: isQuoted(raw.trim()),
         });
       });
 
@@ -306,15 +320,24 @@ export function normalizePluralsForLanguage(
 
     const normalizedItems: PluralQuantityItem[] = sortedQuantities.map((qty) => {
       const existing = existingMap.get(qty);
+      // A category the source does not have copies its text from a sibling, and the quoting that text came
+      // with belongs to it: without it the copy is written back unquoted, and aapt2 reads its quotes as the
+      // end of the value and drops them.
+      const donor =
+        qty === 'one'
+          ? (existingMap.get('one') ?? existingMap.get('other'))
+          : (existingMap.get('other') ?? existingMap.get('one'));
       if (existing) {
         return {
           ...existing,
           source: existing.source || (qty === 'one' ? oneSource : otherSource),
+          sourceQuoted: existing.source ? existing.sourceQuoted : donor?.sourceQuoted,
         };
       }
       return {
         quantity: qty,
         source: qty === 'one' ? oneSource : otherSource,
+        sourceQuoted: donor?.sourceQuoted,
         target: '',
         // Marked so the editor's character counter never counts this copied source as source text.
         added: true,
