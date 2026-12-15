@@ -7,7 +7,11 @@ import { getCldrPluralCategories } from './pluralCategories';
  */
 export function decodeAndroidXmlString(raw: string): string {
   if (!raw) return '';
-  return raw;
+  // Android drops the quotes around a quoted value and keeps what is inside them: the file's own way of
+  // protecting leading, trailing or repeated spaces. Reading them as text would show the quotes to the
+  // translator and export them a second time.
+  const quoted = /^"((?:[^"\\]|\\.)*)"$/.exec(raw);
+  return quoted ? quoted[1].replace(/\\"/g, '"') : raw;
 }
 
 export interface ParsedXmlResult {

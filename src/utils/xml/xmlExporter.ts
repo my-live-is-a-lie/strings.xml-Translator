@@ -10,7 +10,7 @@ import {
   SourceFilter,
 } from '../../types';
 import { isLockedItem } from '../items/translatable';
-import { hasMidLineDoubleSpaces } from '../newlines';
+import { toEditorText } from '../newlines';
 
 export interface ExportOptions {
   fallbackToSource: boolean; // If untranslated, use source string instead of skipping
@@ -312,50 +312,133 @@ function escapeMarkup(text: string): { text: string; hasInlineTag: boolean } {
 }
 
 /**
- * The whitespace aapt2 would lose, written the way it keeps it, for the part of it the source does not already have.
+ * The whitespace aapt2 would lose, written the way it keeps it, for the part of it the source does not have.
  *
  * aapt2 trims a value that is not quoted and collapses every run of spaces inside it, so a line break, an edge
- * space or a double space written by the translator reaches `resources.arsc` as a single space or not at all. But
- * a value can also carry the source's own layout: a pretty-printed block whose line breaks are indentation. Those
- * breaks collapse in the source today and must keep collapsing, or the translation would gain line breaks the
- * source never had. So the two are counted the same way in both texts, and only what the value has beyond the
- * source is written as `\n` / `\t` or put inside double quotes.
+ * space or a double space written by the translator reaches `resources.arsc` as a single space or not at all.
+ * But a value also carries the source's own layout: a pretty-printed block whose line breaks are indentation.
+ * Those collapse in the source today and must keep collapsing, or the translation would gain line breaks the
+ * source never had. So the two are lined up first - the blank lines at both ends, then the breaks between them -
+ * and only the breaks the source has no counterpart for become `\n`, only the extra spaces are quoted.
  */
 function encodeWhitespace(value: string, source: string | undefined): string {
-  const breaksIn = (text: string | undefined) => (text ? (text.match(/\r?\n/g) ?? []).length : 0);
-  const tabsIn = (text: string | undefined) => (text ? (text.match(/\t/g) ?? []).length : 0);
-  const inheritedBreaks = breaksIn(source);
-  const inheritedTabs = tabsIn(source);
+  const { lines, breaks } = splitBreaks(value);
+  const sourceLines = (source ? toEditorText(source) : '').split('\n');
+  const blank = (line: string) => line.trim() === '';
+  const leadingBlanks = (ls: string[]) => {
+    let n = 0;
+    while (n < ls.length - 1 && blank(ls[n])) n++;
+    return n;
+  };
+  const trailingBlanks = (ls: string[]) => {
+    let n = 0;
+    while (n < ls.length - 1 && blank(ls[ls.length - 1 - n])) n++;
+    return n;
+  };
+  const sourceLead = leadingBlanks(sourceLines);
+  const sourceTrail = trailingBlanks(sourceLines);
+  const sourceInterior = Math.max(0, sourceLines.length - 1 - sourceLead - sourceTrail);
+  const lead = leadingBlanks(lines);
+  const trail = trailingBlanks(lines);
+  const interior = Math.max(0, lines.length - 1 - lead - trail);
+  const keepLead = Math.min(lead, sourceLead);
+  const keepTrail = Math.min(trail, sourceTrail);
+  const keepInterior = Math.min(interior, sourceInterior);
 
-  let breaks = 0;
+  let leadSeen = 0;
+  let trailSeen = 0;
+  let interiorSeen = 0;
+  let out = lines[0];
+  for (let i = 0; i < breaks.length; i++) {
+    const b = breaks[i];
+    // A `\n` already in the text is an escape: it stays one.
+    let keep = b.token;
+    if (!b.token) {
+      if (i < lead) keep = leadSeen++ < keepLead;
+      else if (i >= breaks.length - trail) keep = trailSeen++ < keepTrail;
+      else keep = interiorSeen++ < keepInterior;
+    }
+    out += (keep ? b.text : '\\n') + lines[i + 1];
+  }
+  // A real tab is the same story as a break: the ones the source has are its indentation.
+  const sourceTabs = (source?.match(/\t/g) ?? []).length;
   let tabs = 0;
-  let out = value
-    .replace(/\r\n?/g, '\n')
-    .replace(/\n/g, () => (++breaks <= inheritedBreaks ? '\n' : '\\n'))
-    .replace(/\t/g, () => (++tabs <= inheritedTabs ? '\t' : '\\t'));
+  out = out.replace(/\t/g, () => (++tabs <= sourceTabs ? '\t' : '\\t'));
 
-  // The spaces aapt2 would trim or collapse, unless the source has the same run at the same end.
-  const edge = (text: string | undefined) => ({
-    lead: /^[ \t]/.test(text ?? ''),
-    trail: /[ \t]$/.test(text ?? ''),
-  });
-  const valueEdge = edge(out);
-  const sourceEdge = edge(source);
+  // The spaces aapt2 would trim or collapse, unless the source has the same at that place.
   const needsQuotes =
-    (valueEdge.lead && !sourceEdge.lead) ||
-    (valueEdge.trail && !sourceEdge.trail) ||
-    (hasMidLineDoubleSpaces(out) && !hasMidLineDoubleSpaces(source ?? ''));
+    (/^[ \t]/.test(out) && !/^[ \t]/.test(source ?? '')) ||
+    (/[ \t]$/.test(out) && !/[ \t]$/.test(source ?? '')) ||
+    (() => {
+      const inherited = midLineSpaceRuns(source ?? '');
+      return midLineSpaceRuns(out).some((run) => !inherited.includes(run));
+    })();
   if (!needsQuotes) return out;
   // A value the author already quoted keeps its whitespace, and re-quoting it would change its text.
   if (/^"(?:[^"\\]|\\.)*"$/.test(out)) return out;
-  // Inside the quotes a raw `"` would end the value early, so it is escaped (one already escaped stays).
-  out = out.replace(/(\\*)"/g, (run, backslashes: string) =>
-    backslashes.length % 2 === 1 ? run : `${backslashes}\\"`
-  );
+
+  // Inside the quotes aapt2 keeps every space and break, the file's own layout included. That layout is
+  // flattened to single spaces first, so the quoted value carries the text and not the pretty printing.
+  if (/\\n|\r?\n/.test(out)) {
+    const startsWithBreak = /^[ \t]*(\\n|\r?\n)/.test(out);
+    const endsWithBreak = /(\\n|\r?\n)[ \t]*$/.test(out);
+    out = out.replace(/[ \t]*(\\n|\r?\n)[ \t]*/g, (_all, br: string) => (br === '\\n' ? '\\n' : ' '));
+    // The space a collapsed break leaves at an end is layout too, unless the source keeps a real space there
+    // (an edge space of its own, not the indentation after its own break).
+    const sourceKeepsLead = /^[ \t]/.test(source ?? '') && !/^[ \t]*(\\n|\r?\n)/.test(source ?? '');
+    const sourceKeepsTrail = /[ \t]$/.test(source ?? '') && !/(\\n|\r?\n)[ \t]*$/.test(source ?? '');
+    if (startsWithBreak && !sourceKeepsLead) out = out.replace(/^ +/, '');
+    if (endsWithBreak && !sourceKeepsTrail) out = out.replace(/ +$/, '');
+  }
+  // A raw quote inside the text would end the value early, so it is escaped - but a quote inside an inline tag
+  // belongs to the tag, and escaping it would leave Android with a tag it cannot read.
+  out = out
+    .split(/(<[^<>]*>)/g)
+    .map((part, index) => (index % 2 === 1 ? part : part.replace(/(\\*)"/g, (run, backslashes: string) => (backslashes.length % 2 === 1 ? run : `${backslashes}\\"`))))
+    .join('');
   // An odd run of backslashes at the end would escape the closing quote instead of standing for itself.
   const trailing = out.match(/\\+$/)?.[0].length ?? 0;
   if (trailing % 2 === 1) out += '\\';
   return `"${out}"`;
+}
+
+/**
+ * The runs of two or more spaces inside a line, each with the characters on either side of it. A run a line
+ * starts with is the file's indentation, not a run the reader would see, so it is left out. Comparing the
+ * characters around the run is what tells a run the source already had from one the translator added.
+ */
+function midLineSpaceRuns(text: string): string[] {
+  const runs: string[] = [];
+  const editor = toEditorText(text);
+  for (const match of editor.matchAll(/(?<=\S) {2,}(?=\S)/g)) {
+    const at = match.index ?? 0;
+    runs.push(`${editor[at - 1]}|${editor[at + match[0].length]}`);
+  }
+  return runs;
+}
+
+/**
+ * A value cut at every break the export can carry: the `\n` the text already holds, and the real line breaks.
+ * A real break written right before a `\n` is the raw file's pretty printing - it does not start a line - so it
+ * stays inside the line's own text and is never touched.
+ */
+function splitBreaks(value: string): { lines: string[]; breaks: { text: string; token: boolean }[] } {
+  const lines: string[] = [];
+  const breaks: { text: string; token: boolean }[] = [];
+  const found = [...value.matchAll(/(?<!\\)\\n|\r\n|\r|\n/g)];
+  let last = 0;
+  for (let i = 0; i < found.length; i++) {
+    const match = found[i];
+    const at = match.index ?? 0;
+    const token = match[0] === '\\n';
+    const next = found[i + 1];
+    if (!token && next?.index === at + match[0].length && next[0] === '\\n') continue;
+    lines.push(value.slice(last, at));
+    breaks.push({ text: match[0], token });
+    last = at + match[0].length;
+  }
+  lines.push(value.slice(last));
+  return { lines, breaks };
 }
 
 /**
