@@ -15,7 +15,14 @@ import { fetchGoogleGtxRaw, fetchWithTimeout, providerHttpError } from '../../sh
 import { directCallProviderWithKey } from './directProviders';
 import { GeminiHttpError, ProviderKeyError } from '../../shared/providerErrors';
 import { libreKeyProblemKind, libreNeedsRecheck, libreSupportsTarget, libreTarget, libreTextTooLong } from '../../shared/libre';
-import { FallbackEngine, firedFallbackEngines, isFallbackEngine, reportProviderFallback } from './providerFallbackNotice';
+import {
+  FallbackEngine,
+  firedFallbackEngines,
+  isFallbackEngine,
+  reportProviderFallback,
+  reportProviderUnavailable,
+} from './providerFallbackNotice';
+import { probeTranslationServer } from './serverCapability';
 import { splitIcuBlocks, validatePlaceholders } from '../qa/placeholderCheck';
 import { API_BASE, SuggestionResult, TranslationEngine, activeSourceLang, decodeHtmlEntities, directProvidersAvailable, getActiveProvider, laraExtrasFor, logFallback, serverProvidersAvailable, stripMetadataLabels, testProviderApiKey, toArabicIndicDigits, updateCustomProvider, withRetry } from './translatorCore';
 import { cacheKeyFor, cacheSegmentResult, cachedSegmentLookup } from './translatorCache';
@@ -531,6 +538,16 @@ async function translateSingleSegmentUncached(
         }
       } catch (err) {
         logFallback('server provider', err);
+        // A host with no translation server answers 404/405 - but a real provider can answer 404 too (a model
+        // that does not exist), so the probe decides: it asks the server once and only a build without one
+        // earns the note. It runs off the fallback path, which is already under way.
+        const status = (err as { status?: number } | null)?.status;
+        if (status === 404 || status === 405) {
+          const providerName = activeProvider.name;
+          void probeTranslationServer().then((state) => {
+            if (state === 'no-server') reportProviderUnavailable(providerName);
+          });
+        }
       }
     }
 

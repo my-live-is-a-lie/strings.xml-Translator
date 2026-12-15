@@ -16,6 +16,11 @@ export type ProviderFallbackNotice = {
   providerName: string;
   /** Every engine that received this text, in the order they were called */
   engines: FallbackEngine[];
+  /**
+   * Why the provider did not answer. `no-server` is its own case: this build has no translation server, so the
+   * provider could not even be asked. The text then goes to the free engines like any other fallback.
+   */
+  reason?: 'no-server';
 };
 
 const sameEngines = (a: FallbackEngine[], b: FallbackEngine[]) =>
@@ -37,8 +42,19 @@ export function firedFallbackEngines(
 /** Records which engines received the text instead of the selected provider. One note per session. */
 export function reportProviderFallback(providerName: string, engines: FallbackEngine[]): void {
   if (dismissed || engines.length === 0) return;
+  // The reason the provider never answered is the more useful note: the engines that took the text are a
+  // consequence of it, and they change from string to string.
+  if (notice?.reason === 'no-server' && notice.providerName === providerName) return;
   if (notice && notice.providerName === providerName && sameEngines(notice.engines, engines)) return;
   notice = { providerName, engines: [...engines] };
+  emit();
+}
+
+/** Records that the chosen provider could not run here because the build has no translation server. */
+export function reportProviderUnavailable(providerName: string): void {
+  if (dismissed) return;
+  if (notice && notice.reason === 'no-server' && notice.providerName === providerName) return;
+  notice = { providerName, engines: [], reason: 'no-server' };
   emit();
 }
 

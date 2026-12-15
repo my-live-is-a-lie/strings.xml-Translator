@@ -13,6 +13,7 @@ import { useT } from '../../i18n/i18n';
 import { SecretField } from '../SecretField';
 import { textDirection } from '../../utils/editor/direction';
 import { useKeyTest } from './useKeyTest';
+import { ServerNeededNote } from './ServerNeededNote';
 import { inferEngineFromName } from './engineInference';
 import { testErrorText as testErrorTextFor } from './testErrorText';
 import { isPublicLibreInstance, libreSupportsTarget } from '../../shared/libre';
@@ -232,6 +233,9 @@ export const AddProviderForm: React.FC<AddProviderFormProps> = ({ open, isAr, on
                         })}
                       </div>
                     </div>
+
+                    {/* A provider that needs the translation server, in a build that has none. */}
+                    <ServerNeededNote engine={inferEngineFromName(newProviderName, newProviderEngine)} />
 
                     {/* API Key Input */}
                     <SecretField
