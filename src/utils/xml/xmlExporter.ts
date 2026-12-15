@@ -445,26 +445,26 @@ function encodeWhitespace(value: string, source: string | undefined, wasQuoted?:
   let tabs = 0;
   out = out.replace(/\t/g, () => (++tabs <= sourceTabs ? '\t' : '\\t'));
 
-  const encoded = quoteWhenNeeded(out, source, { wasQuoted });
-  // A value that is quoted as a whole already keeps every space inside it. A value that is not gets the run
-  // of spaces that opens a line quoted on its own, when the source's matching line has no such run: that run
-  // is content the translator typed, and unquoted aapt2 swallows it with the break before it.
-  if (wasQuoted || /^"(?:[^"\\]|\\.)*"$/.test(encoded)) return encoded;
-  // A source whose own lines are indented is a pretty-printed block: those runs are its layout, and the
-  // translation's are the same layout in another language.
+  // A run of spaces that opens a line, where the source has no such line, is content the translator typed: it
+  // has to survive aapt2, which collapses it together with the break before it. A break that is the source's
+  // layout becomes the space it stands for, so the run is written next to it and the value is quoted as a
+  // whole - the shape the reader decodes, so a re-import gives the same text back.
   const sourceIndented = (source ?? '')
     .split('\n')
     .slice(1)
     .some((line) => /^ {2,}/.test(line));
-  if (sourceIndented) return encoded;
-  return encoded
-    .split('\n')
-    .map((text, index) => {
-      if (index === 0) return text;
-      const run = text.match(/^ {2,}/)?.[0].length ?? 0;
-      return run === 0 ? text : `"${' '.repeat(run)}"${text.slice(run)}`;
-    })
-    .join('\n');
+  let runAfterBreak = false;
+  if (!wasQuoted && !sourceIndented) {
+    if (/\r?\n[ \t]{2,}/.test(out)) {
+      out = out.replace(/(\r?\n)([ \t]{2,})/g, ' $2');
+      runAfterBreak = true;
+    } else if (/\\n[ \t]{2,}/.test(out)) {
+      // The break here is the translator's own escape: it stays a break, and only the run needs the quotes.
+      runAfterBreak = true;
+    }
+  }
+
+  return quoteWhenNeeded(out, source, { wasQuoted, keepRun: runAfterBreak });
 }
 
 /**
@@ -474,7 +474,7 @@ function encodeWhitespace(value: string, source: string | undefined, wasQuoted?:
 function quoteWhenNeeded(
   value: string,
   source: string | undefined,
-  options?: { sourceValue?: boolean; wasQuoted?: boolean }
+  options?: { sourceValue?: boolean; wasQuoted?: boolean; keepRun?: boolean }
 ): string {
   // A value the file (or the sync) already wrote inside quotes keeps them: re-quoting would change its text.
   const alreadyQuoted = /^"(?:[^"\\]|\\.)*"$/.test(value);
@@ -486,6 +486,7 @@ function quoteWhenNeeded(
       // would otherwise refuse it. Its spaces are the file's own, so they alone never add quotes.
       Boolean(options.wasQuoted) || apostrophe
     : Boolean(options?.wasQuoted) ||
+      Boolean(options?.keepRun) ||
       apostrophe ||
       /^[ \t]/.test(value) ||
       (/[ \t]$/.test(value) && !/(\\n|\r?\n)[ \t]*$/.test(value)) ||
@@ -500,9 +501,12 @@ function quoteWhenNeeded(
   // inline tag belongs to the tag, so it stays as written, and a value whose source kept its quotes as
   // delimiters (`"abc"` inside a formatted line) keeps that style. A source value is never re-escaped: it is
   // the file's own text.
-  const sourceHasRawQuote = /(^|[^\\])"/.test(source ?? '');
+  // A tag's own attribute quotes are the tag's, not the file's way of quoting the value: `" <a href="u">here</a>"`
+  // has no quote of its own to copy, so a quote the translator wrote is still the translator's.
+  const outsideTags = (text: string) => text.replace(/<[^<>]*>/g, '');
+  const sourceHasRawQuote = /(^|[^\\])"/.test(outsideTags(source ?? ''));
   const translatorQuote =
-    !options?.sourceValue && !alreadyQuoted && !sourceHasRawQuote && /(^|[^\\])"/.test(value);
+    !options?.sourceValue && !alreadyQuoted && !sourceHasRawQuote && /(^|[^\\])"/.test(outsideTags(value));
   const escapesQuotes = Boolean(options?.wasQuoted) || translatorQuote || (needsQuotes && !alreadyQuoted);
   let out = escapesQuotes
     ? value
@@ -526,7 +530,7 @@ function quoteWhenNeeded(
   // Inside the quotes aapt2 keeps every space and break, the file's own layout included. That layout is
   // flattened to single spaces first, so the quoted value carries the text and not the pretty printing - but a
   // source value the file itself quoted is written back as it is, breaks included.
-  const keepLayout = Boolean(options?.wasQuoted);
+  const keepLayout = Boolean(options?.wasQuoted) || Boolean(options?.keepRun);
   if (!keepLayout && /\\n|\r?\n/.test(out)) {
     const startsWithBreak = /^[ \t]*(\\n|\r?\n)/.test(out);
     const endsWithBreak = /(\\n|\r?\n)[ \t]*$/.test(out);

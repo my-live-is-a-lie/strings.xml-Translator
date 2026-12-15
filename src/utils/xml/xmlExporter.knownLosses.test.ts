@@ -82,6 +82,18 @@ describe('a quote the translator wrote is escaped, so the app shows it', () => {
     expect(innerOf(out)).toBe('<b>bold</b>\n        "abc"\n    ');
   });
 
+  it('even when the source carries a tag with quoted attributes', () => {
+    const out = exportBoth(`<string name="s"><a href="u">Say hi</a></string>`, `قل "مرحبا"`).inPlace;
+    expect(innerOf(out)).toBe(`قل ${bs}"مرحبا${bs}"`);
+  });
+
+  it('even when the source carries an xliff placeholder', () => {
+    const attrs = ' xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2"';
+    const source = `<string name="s"><xliff:g id="count">%1$d</xliff:g> files</string>`;
+    const out = exportBoth(source, `<xliff:g id="count">%1$d</xliff:g> قل "مرحبا"`, attrs).inPlace;
+    expect(rawStringInner(out)).toBe(`<xliff:g id="count">%1$d</xliff:g> قل ${bs}"مرحبا${bs}"`);
+  });
+
   it('and an old project that stored the escape keeps it', () => {
     const out = exportBoth(`<string name="s">say "hi"</string>`, `say ${bs}"hi${bs}"`).inPlace;
     expect(innerOf(out)).toBe(`say ${bs}"hi${bs}"`);
@@ -123,9 +135,26 @@ describe('a backslash at the end of the value', () => {
 });
 
 describe('a run of spaces that opens a line', () => {
-  it('is quoted on its own when the source has none, so the break and the run both survive', () => {
+  it('is kept by quoting the value as a whole, with the layout break as the space it stands for', () => {
     const out = exportBoth(`<string name="s">a\nb</string>`, `a\n  b`).inPlace;
-    expect(innerOf(out)).toBe(`a\n"  "b`);
+    expect(innerOf(out)).toBe('"a   b"');
+  });
+
+  it('reads back the same after an import and a second export', () => {
+    // The reader decodes a value quoted as a whole, so a second export must produce the same file.
+    const first = exportBoth(`<string name="s">a\nb</string>`, `a\n  b`).inPlace;
+    const again = parseAndroidXml(first).items[0] as SingleStringItem;
+    const second = generateAndroidXml(
+      [{ ...again, target: again.source, status: 'translated' as const }],
+      defaultExportOptions
+    );
+    expect(rawStringInner(second)).toBe('"a   b"');
+    expect(innerOf(first)).toBe(rawStringInner(second));
+  });
+
+  it('keeps a break the translator stored as an escape, with the run after it', () => {
+    const out = exportBoth(`<string name="s">a b</string>`, `a${bs}n   b`).inPlace;
+    expect(innerOf(out)).toBe(`"a${bs}n   b"`);
   });
 
   it('is left as the block’s layout when the source is indented too', () => {
