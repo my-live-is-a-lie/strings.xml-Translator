@@ -27,6 +27,19 @@ describe('a provider that could not run because the build has no server', () => 
     expect(getProviderFallbackNotice()?.reason).toBe('no-server');
   });
 
+  it('is not overwritten when the free engines answer afterwards', () => {
+    // The fallback runs after the provider failed, so its note comes second - and the reason is what matters.
+    reportProviderUnavailable('DeepL API');
+    reportProviderFallback('DeepL API', ['google']);
+    expect(getProviderFallbackNotice()).toEqual({ providerName: 'DeepL API', engines: [], reason: 'no-server' });
+  });
+
+  it('is still written for another provider, whose own fallback is the news', () => {
+    reportProviderUnavailable('DeepL API');
+    reportProviderFallback('Lara Translate', ['mymemory']);
+    expect(getProviderFallbackNotice()).toEqual({ providerName: 'Lara Translate', engines: ['mymemory'] });
+  });
+
   it('stays quiet after the user dismissed it', () => {
     dismissProviderFallback();
     reportProviderUnavailable('Lara Translate');

@@ -66,6 +66,15 @@ describe('the note beside a provider key', () => {
     expect(container.querySelector('[data-testid="server-needed-warning"]')).toBeNull();
   });
 
+  it('drops the previous engine’s warning when the engine changes', async () => {
+    probe.mockResolvedValue('no-server');
+    await render('deepl');
+    expect(container.querySelector('[data-testid="server-needed-warning"]')).not.toBeNull();
+    probe.mockReturnValue(new Promise(() => {}));
+    await render('gemini');
+    expect(container.querySelector('[data-testid="server-needed-warning"]')).toBeNull();
+  });
+
   it('shows nothing for a provider that runs in the browser, and never probes for it', async () => {
     await render('gemini');
     expect(probe).not.toHaveBeenCalled();

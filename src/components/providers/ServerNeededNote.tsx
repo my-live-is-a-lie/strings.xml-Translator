@@ -12,15 +12,18 @@ import { probeTranslationServer, providerNeedsServer, type ServerState } from '.
 export const ServerNeededNote: React.FC<{ engine: string; className?: string }> = ({ engine, className = '' }) => {
   const { t } = useT();
   const needed = providerNeedsServer(engine);
-  const [state, setState] = useState<ServerState | null>(null);
+  // The answer belongs to the engine it was asked for: switching engines shows nothing until the new answer
+  // arrives, instead of the previous provider's warning.
+  const [answer, setAnswer] = useState<{ engine: string; state: ServerState } | null>(null);
+  const state = answer && answer.engine === engine ? answer.state : null;
 
   // Only a provider that needs the server is probed, and the answer arrives asynchronously: nothing is set
   // while the effect runs, so a form opening stays one render.
   useEffect(() => {
     if (!needed) return;
     let live = true;
-    void probeTranslationServer().then((answer) => {
-      if (live) setState(answer);
+    void probeTranslationServer().then((state) => {
+      if (live) setAnswer({ engine, state });
     });
     return () => {
       live = false;

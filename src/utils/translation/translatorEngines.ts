@@ -15,10 +15,16 @@ import { fetchGoogleGtxRaw, fetchWithTimeout, providerHttpError } from '../../sh
 import { directCallProviderWithKey } from './directProviders';
 import { GeminiHttpError, ProviderKeyError } from '../../shared/providerErrors';
 import { libreKeyProblemKind, libreNeedsRecheck, libreSupportsTarget, libreTarget, libreTextTooLong } from '../../shared/libre';
-import { FallbackEngine, firedFallbackEngines, isFallbackEngine, reportProviderFallback } from './providerFallbackNotice';
+import {
+  FallbackEngine,
+  firedFallbackEngines,
+  isFallbackEngine,
+  reportProviderFallback,
+  reportProviderUnavailable,
+} from './providerFallbackNotice';
+import { probeTranslationServer } from './serverCapability';
 import { splitIcuBlocks, validatePlaceholders } from '../qa/placeholderCheck';
 import { API_BASE, SuggestionResult, TranslationEngine, activeSourceLang, decodeHtmlEntities, directProvidersAvailable, getActiveProvider, laraExtrasFor, logFallback, serverProvidersAvailable, stripMetadataLabels, testProviderApiKey, toArabicIndicDigits, updateCustomProvider, withRetry } from './translatorCore';
-import { reportProviderUnavailable } from './providerFallbackNotice';
 import { cacheKeyFor, cacheSegmentResult, cachedSegmentLookup } from './translatorCache';
 /** Outer whitespace of a segment and of a reply. `\s` already covers U+00A0 and U+FEFF. */
 const OUTER_WHITESPACE_LEADING = /^\s+/;
@@ -532,10 +538,16 @@ async function translateSingleSegmentUncached(
         }
       } catch (err) {
         logFallback('server provider', err);
-        // A host that does not have the route (404/405) is a build with no translation server, not a provider
-        // problem: the user chose this provider and is owed the reason it never answered.
-        const status = err instanceof Error ? err.message.match(/HTTP (\d{3})/)?.[1] : undefined;
-        if (status === '404' || status === '405') reportProviderUnavailable(activeProvider.name);
+        // A host with no translation server answers 404/405 - but a real provider can answer 404 too (a model
+        // that does not exist), so the probe decides: it asks the server once and only a build without one
+        // earns the note. It runs off the fallback path, which is already under way.
+        const status = (err as { status?: number } | null)?.status;
+        if (status === 404 || status === 405) {
+          const providerName = activeProvider.name;
+          void probeTranslationServer().then((state) => {
+            if (state === 'no-server') reportProviderUnavailable(providerName);
+          });
+        }
       }
     }
 

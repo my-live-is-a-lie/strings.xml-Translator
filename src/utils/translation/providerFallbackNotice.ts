@@ -42,6 +42,9 @@ export function firedFallbackEngines(
 /** Records which engines received the text instead of the selected provider. One note per session. */
 export function reportProviderFallback(providerName: string, engines: FallbackEngine[]): void {
   if (dismissed || engines.length === 0) return;
+  // The reason the provider never answered is the more useful note: the engines that took the text are a
+  // consequence of it, and they change from string to string.
+  if (notice?.reason === 'no-server' && notice.providerName === providerName) return;
   if (notice && notice.providerName === providerName && sameEngines(notice.engines, engines)) return;
   notice = { providerName, engines: [...engines] };
   emit();

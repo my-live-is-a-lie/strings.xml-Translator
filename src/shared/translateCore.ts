@@ -69,16 +69,20 @@ export function fetchWithTimeout(
 }
 
 /** Maps an HTTP status from a provider to a message the user can act on (Arabic first). */
-export function providerHttpError(providerName: string, status: number): Error {
+/** An HTTP failure from a provider, with the status kept as a field so callers do not parse the message. */
+export type ProviderHttpError = Error & { status: number };
+
+export function providerHttpError(providerName: string, status: number): ProviderHttpError {
+  const build = (message: string): ProviderHttpError => Object.assign(new Error(message), { status });
   if (status === 401 || status === 403) {
-    return new Error(
+    return build(
       `${providerName}: المفتاح غير صالح أو لا يملك الصلاحية المطلوبة / Invalid key or missing permission (HTTP ${status})`
     );
   }
   if (status === 429) {
-    return new Error(`${providerName}: تجاوزت حد الطلبات، حاول لاحقاً / Rate limit reached, try again later (HTTP 429)`);
+    return build(`${providerName}: تجاوزت حد الطلبات، حاول لاحقاً / Rate limit reached, try again later (HTTP 429)`);
   }
-  return new Error(`${providerName}: فشل الطلب / Request failed (HTTP ${status})`);
+  return build(`${providerName}: فشل الطلب / Request failed (HTTP ${status})`);
 }
 
 export function stripMetadataWrappers(text: string, sourceText: string): string {
