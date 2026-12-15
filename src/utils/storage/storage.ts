@@ -25,7 +25,42 @@ let dbRef: IDBDatabase | null = null;
 let initPromise: Promise<void> | null = null;
 let masterKeyPromise: Promise<CryptoKey | null> | null = null;
 let vaultReady = false;
-let storageInitDone = false;
+
+/**
+ * Whether the store has been read yet. Nothing is written until it has.
+ *
+ * The app renders after a short wait even when IndexedDB is slow, and what it reads in that window can be a
+ * short list: the file list it holds is then missing entries it never saw. Writing that list back would drop
+ * them, and the next session would take their bodies for orphans and delete them.
+ */
+export type StorageInitState = 'pending' | 'ready' | 'failed';
+let initState: StorageInitState = 'pending';
+
+/** Writes made before the store was readable: the newest value per key, in the order the keys were first written. */
+const deferredWrites = new Map<string, { value?: string; remove?: boolean }>();
+
+/**
+ * Secrets removed before the store was readable. The removal is applied once it has been read, and the read
+ * leaves those keys out, so an API key deleted in that window cannot come back from the stored copy.
+ */
+const deferredSecretDeletes = new Set<string>();
+
+/** Secrets set before the store was readable: encrypted and written once it has been read. */
+const deferredSecrets = new Map<string, string>();
+
+const readyListeners = new Set<() => void>();
+
+/** Told once, when the store has been read and its writes are being applied. */
+export function onStorageReady(listener: () => void): () => void {
+  if (initState === 'ready') {
+    listener();
+    return () => undefined;
+  }
+  readyListeners.add(listener);
+  return () => {
+    readyListeners.delete(listener);
+  };
+}
 
 // ---------- IndexedDB helpers ----------
 
@@ -105,12 +140,17 @@ function idbGetAllEntries<T>(store: string): Promise<Array<{ key: string; value:
  */
 export function initStorage(): Promise<void> {
   if (!initPromise) {
-    initPromise = (async () => {
+    // One read of the store: opens it, loads what it holds into memory, moves legacy localStorage over and
+    // decrypts the API keys.
+    const readStore = async (): Promise<void> => {
       dbRef = await openDb();
-      if (!dbRef) return; // Falls back to localStorage for everything
+      if (!dbRef) return; // No IndexedDB at all: localStorage is the store, so there is nothing to read.
       await getMasterKey();
 
       for (const { key, value } of await idbGetAllEntries<string>(KV_STORE)) {
+        // A key removed while the store was being read stays removed: loading it again would undo the removal.
+        if (deferredWrites.get(key)?.remove) continue;
+        // A value written while the store was being read is newer than the stored one, and stays.
         if (!memoryStore.has(key)) memoryStore.set(key, value);
       }
 
@@ -119,7 +159,7 @@ export function initStorage(): Promise<void> {
       try {
         for (let i = 0; i < window.localStorage.length; i++) {
           const key = window.localStorage.key(i);
-          if (!key || key.startsWith(APP_PREFIX) || memoryStore.has(key)) continue;
+          if (!key || key.startsWith(APP_PREFIX) || memoryStore.has(key) || deferredWrites.get(key)?.remove) continue;
           const value = window.localStorage.getItem(key);
           if (value !== null) {
             memoryStore.set(key, value);
@@ -132,23 +172,105 @@ export function initStorage(): Promise<void> {
       for (const key of legacyKeys) void persistKv(key, memoryStore.get(key)!);
 
       for (const { key, value } of await idbGetAllEntries<{ iv: string; data: string }>(SECRET_STORE)) {
+        // Removed in that window, or replaced by a key typed in it: the memory copy is the newer one either way.
+        if (deferredSecretDeletes.has(key) || deferredSecrets.has(key)) continue;
         const plain = await decryptSecret(value).catch(() => null);
         if (plain !== null) secretCache.set(key, plain);
       }
-    })()
-      .catch((err) => {
-        console.error('Storage initialization failed; using localStorage only:', err);
-      })
-      .finally(() => {
-        storageInitDone = true;
-      });
+    };
+
+    initPromise = (async () => {
+      try {
+        await readStore();
+        initState = 'ready';
+      } catch (firstError) {
+        // One more attempt before giving up: a database that is briefly blocked or slow often answers the
+        // second time, and the alternative is a session that saves nothing.
+        try {
+          await new Promise((resolve) => setTimeout(resolve, 250));
+          dbRef = null;
+          await readStore();
+          initState = 'ready';
+        } catch (secondError) {
+          // The store could not be read, so what it holds is unknown: nothing is written over it.
+          initState = 'failed';
+          console.error('Storage initialization failed; nothing will be written over it:', secondError, firstError);
+          updateSaveHealth();
+        }
+      }
+    })().then(async () => {
+      // The held writes are applied before this resolves, so anything the app does next (its own migrations,
+      // for one) cannot race a stale held value into the same key.
+      if (initState === 'ready') await flushDeferredWrites();
+    }).catch((err: unknown) => {
+      // Applying the held writes must never leave initStorage rejected: the app waits on it to draw, and a
+      // rejected promise would take the whole session down over one key that could not be written.
+      console.error('Failed to apply the writes held during storage initialization:', err);
+    });
   }
   return initPromise;
 }
 
-/** True once `initStorage` has finished (or given up). Before that, removals may not reach IndexedDB. */
+/** True once `initStorage` has read the store. Before that (and after a failed init) nothing is written. */
 export function isStorageInitialized(): boolean {
-  return storageInitDone;
+  return initState === 'ready';
+}
+
+/** Whether the store is still being read, is readable, or could not be read at all. */
+export function getStorageInitState(): StorageInitState {
+  return initState;
+}
+
+/**
+ * Applies the writes that were held while the store was being read, in the order their keys were first
+ * written, with the value the key holds now.
+ */
+async function flushDeferredWrites(): Promise<void> {
+  try {
+    // The removals go first: a key whose held write throws must not keep a secret the user deleted.
+    for (const id of [...deferredSecretDeletes]) {
+      deferredSecretDeletes.delete(id);
+      await idbDelete(SECRET_STORE, id).catch(() => undefined);
+    }
+    // Then the keys typed while the store was being read. An id deleted and set again is no longer in the set
+    // above, so its new value is the one that lands.
+    for (const [id, value] of [...deferredSecrets]) {
+      deferredSecrets.delete(id);
+      try {
+        await idbPut(SECRET_STORE, id, await encryptSecret(value));
+      } catch (err) {
+        console.error('Failed to store encrypted API key:', err);
+      }
+    }
+    for (const key of [...deferredWrites.keys()]) {
+      // Read again inside the loop: a key whose held write was replaced or dropped meanwhile must not be
+      // applied from the copy the loop started with.
+      const op = deferredWrites.get(key);
+      if (!op) continue;
+      deferredWrites.delete(key);
+      if (op.remove) {
+        // A value written after the store became readable is newer than the removal that was held.
+        if (memoryStore.has(key)) continue;
+        await idbDelete(KV_STORE, key).catch(() => undefined);
+        continue;
+      }
+      // Memory holds what the key is now: the held snapshot is only the fallback for a key that never made
+      // it there (a removal, or a value the app replaced before the store was readable).
+      const value = memoryStore.get(key) ?? op.value;
+      if (value !== undefined) await persistKv(key, value);
+    }
+  } finally {
+    // The listeners run even when a write threw: they are how the app learns the store is readable, and a
+    // held list must not stay held because one key could not be written.
+    for (const listener of [...readyListeners]) {
+      try {
+        listener();
+      } catch (err) {
+        debugIgnored('storage-ready', err);
+      }
+    }
+    readyListeners.clear();
+  }
 }
 
 // ---------- Save health ----------
@@ -180,7 +302,7 @@ export function subscribeSaveHealth(listener: () => void): () => void {
  * that are still failing, so a small write that goes through cannot clear a warning that is still true.
  */
 function updateSaveHealth(): void {
-  const next: SaveHealth = failedKeys.size > 0 ? 'failed' : 'ok';
+  const next: SaveHealth = initState === 'failed' || failedKeys.size > 0 ? 'failed' : 'ok';
   if (next === saveHealth) return;
   saveHealth = next;
   // One listener that throws must not keep the others from hearing the change.
@@ -200,6 +322,13 @@ const writeAttempts = new Map<string, number>();
 
 /** Writes one value to IndexedDB, or to localStorage when IndexedDB is unavailable or refuses it. */
 async function persistKv(key: string, value: string): Promise<void> {
+  if (initState === 'pending') {
+    // The store has not been read yet: keep the newest value and write it once it has been.
+    deferredWrites.set(key, { value });
+    return;
+  }
+  if (initState === 'failed') return; // never write over a store that could not be read
+  deferredWrites.delete(key); // this write is newer than anything still held for the key
   const isWork = isWorkKey(key);
   // A slow write that fails after a newer write of the same key succeeded must not put the warning back.
   const attempt = (writeAttempts.get(key) ?? 0) + 1;
@@ -354,6 +483,11 @@ export function removeStoredItem(key: string): void {
   } catch (err) {
     debugIgnored('storage', err);
   }
+  if (initState === 'pending') {
+    deferredWrites.set(key, { remove: true });
+    return;
+  }
+  if (initState === 'failed') return;
   void idbDelete(KV_STORE, key).catch(() => undefined);
 }
 
@@ -442,6 +576,14 @@ export function getSecret(id: string): string | undefined {
 export function setSecret(id: string, value: string): void {
   if (secretCache.get(id) === value) return;
   secretCache.set(id, value);
+  if (initState === 'pending') {
+    // The store is still being read: the value is encrypted and written once it has been. A removal held for
+    // the same id is dropped, or the flush would delete the key that was just set.
+    deferredSecretDeletes.delete(id);
+    deferredSecrets.set(id, value);
+    return;
+  }
+  if (initState === 'failed') return; // never write a key over a store that could not be read
   void (async () => {
     try {
       await idbPut(SECRET_STORE, id, await encryptSecret(value));
@@ -453,6 +595,15 @@ export function setSecret(id: string, value: string): void {
 
 export function deleteSecret(id: string): void {
   secretCache.delete(id);
+  if (initState === 'pending') {
+    // The store is still being read: the delete waits for it, and the read leaves the key out, or the stored
+    // copy would put the key back after the user removed it.
+    deferredSecrets.delete(id);
+    deferredSecretDeletes.add(id);
+    return;
+  }
+  // A removal is the user's intent, so it goes through even when the store could not be read: nothing is
+  // written over unknown data, but a key the user asked to delete should not stay.
   void idbDelete(SECRET_STORE, id).catch(() => undefined);
 }
 

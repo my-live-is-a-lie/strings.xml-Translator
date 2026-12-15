@@ -9,12 +9,40 @@ const PROJECT_KEY = 'android_strings_translator_project_v1';
 const RECENTS_KEY = 'android_strings_translator_recents_v1';
 const SETTING_KEY = 'app_accent_color';
 
-/** A database that refuses every write, the way a full disk or a private window does. */
+/**
+ * A database that refuses every write, the way a full disk or a private window does, while its reads still
+ * work: the store can be read (so initialization succeeds), and the writes are the thing under test.
+ */
 function refusingDb(): IDBDatabase {
   return {
     objectStoreNames: { contains: () => true },
     transaction: () => {
-      throw new Error('QuotaExceededError');
+      const tx: {
+        error: Error | null;
+        oncomplete: null | (() => void);
+        onerror: null | (() => void);
+        onabort: null | (() => void);
+        objectStore: () => unknown;
+      } = { error: null, oncomplete: null, onerror: null, onabort: null, objectStore: () => undefined };
+      tx.objectStore = () => ({
+        put: () => {
+          throw new Error('QuotaExceededError');
+        },
+        delete: () => {
+          throw new Error('QuotaExceededError');
+        },
+        get: () => {
+          const request = { result: undefined as unknown, onsuccess: null as null | (() => void), onerror: null };
+          queueMicrotask(() => request.onsuccess?.());
+          return request;
+        },
+        openCursor: () => {
+          const request = { result: null as unknown, onsuccess: null as null | (() => void), onerror: null };
+          queueMicrotask(() => request.onsuccess?.());
+          return request;
+        },
+      });
+      return tx;
     },
   } as unknown as IDBDatabase;
 }

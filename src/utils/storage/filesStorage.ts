@@ -1,6 +1,6 @@
 import { debugIgnored } from '../debug';
 import { StoredXmlFile, ResourceItem } from '../../types';
-import { getStoredItem, setStoredItem, removeStoredItem, scheduleStoredWrite, listStoredKeys, isStorageInitialized } from './storage';
+import { getStoredItem, setStoredItem, removeStoredItem, scheduleStoredWrite, flushStoredWrites, listStoredKeys, isStorageInitialized, getStorageInitState, onStorageReady } from './storage';
 import { ACTIVE_FILE_STORAGE_KEY, FILE_BODY_PREFIX, SAVED_FILES_STORAGE_KEY } from './storageKeys';
 
 /**
@@ -142,10 +142,71 @@ export function getStoredFiles(): StoredXmlFile[] {
   }
 }
 
+// The newest list this session wanted to write while the store was still being read. The store has not been
+// read yet at that point, so the list may be a short one; it is applied once the store is readable, merged
+// with what is really there (see applyPendingListWrite).
+let pendingListWrite: StoredXmlFile[] | null = null;
+
+const reloadListeners = new Set<() => void>();
+
+/** Told once the store has been read, so an app that started before that can re-read the list it saw short. */
+export function subscribeStoredFilesReloaded(listener: () => void): () => void {
+  reloadListeners.add(listener);
+  return () => {
+    reloadListeners.delete(listener);
+  };
+}
+
 /**
  * Persist all saved XML files: the list (metadata only), plus the body of each file that changed.
+ *
+ * Nothing is written while the store is still being read: the list in hand can then be missing files the
+ * store has, and writing it would drop them for good. A list from that window is held and applied after
+ * the store is readable, merged with the stored one. After a failed init nothing is written at all: the
+ * banner says so, and a blind write over a store that could not be read would be worse than no write.
  */
 export function saveStoredFiles(files: StoredXmlFile[]): void {
+  const state = getStorageInitState();
+  if (state === 'pending') {
+    pendingListWrite = files;
+    return;
+  }
+  if (state === 'failed') return;
+  writeStoredFiles(files);
+}
+
+/** The stored list, plus every file the held list knew about; a file both know takes the held copy. */
+function mergeWithStored(held: StoredXmlFile[]): StoredXmlFile[] {
+  const stored = getStoredFiles();
+  const heldById = new Map(held.map((f) => [f.id, f]));
+  const storedIds = new Set(stored.map((f) => f.id));
+  const added = held.filter((f) => !storedIds.has(f.id));
+  return [...added, ...stored.map((f) => heldById.get(f.id) ?? f)];
+}
+
+function applyPendingListWrite(): void {
+  const held = pendingListWrite;
+  pendingListWrite = null;
+  if (held) {
+    writeStoredFiles(mergeWithStored(held));
+    // The write is debounced: flush it now, so the list a listener reads below is the merged one and not
+    // the short list it saw before.
+    flushStoredWrites();
+  }
+  // Whether or not a save was held, the list read before the store was ready can be short: say so, and let
+  // the app read it again.
+  for (const listener of [...reloadListeners]) {
+    try {
+      listener();
+    } catch (err) {
+      console.error('A stored-files listener failed:', err);
+    }
+  }
+}
+
+onStorageReady(applyPendingListWrite);
+
+function writeStoredFiles(files: StoredXmlFile[]): void {
   try {
     const meta = files.map((f) => {
       const { project, originalItems, originalRawXml, ...rest } = f;
