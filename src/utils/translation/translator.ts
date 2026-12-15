@@ -19,7 +19,13 @@ export { GTX_STATUS_EVENT, engineLabel, gtxLooksUnavailable } from './engineStat
 type EngineStack = typeof import('./engineStack');
 let engineStack: Promise<EngineStack> | null = null;
 function engines(): Promise<EngineStack> {
-  engineStack ??= import('./engineStack');
+  // One import however many calls ask at once: the promise is shared, and a load that failed (a chunk that
+  // did not arrive, a flaky connection) is not kept, so the next translation tries again instead of every
+  // later one failing on a cached rejection.
+  engineStack ??= import('./engineStack').catch((err: unknown) => {
+    engineStack = null;
+    throw err;
+  });
   return engineStack;
 }
 
