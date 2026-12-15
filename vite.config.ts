@@ -20,8 +20,10 @@ const cspPlugin = {
       // Dev server injects inline scripts (React refresh), which the policy would block.
       return html.replace(/\s*<meta http-equiv="Content-Security-Policy"[^>]*>/, '');
     }
+    // Anchored to the meta tag itself, never a bare "connect-src 'self'": the same words in a
+    // comment above the tag would otherwise take the origin and leave the real policy without it.
     return apiBaseOrigin
-      ? html.replace("connect-src 'self'", `connect-src 'self' ${apiBaseOrigin}`)
+      ? html.replace(/(<meta http-equiv="Content-Security-Policy"[^>]*connect-src )'self'/, `$1'self' ${apiBaseOrigin}`)
       : html;
   },
 };
