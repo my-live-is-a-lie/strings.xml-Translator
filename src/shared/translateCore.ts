@@ -68,10 +68,10 @@ export function fetchWithTimeout(
   return fetch(url, { ...init, signal: combined }).finally(cleanup);
 }
 
-/** Maps an HTTP status from a provider to a message the user can act on (Arabic first). */
 /** An HTTP failure from a provider, with the status kept as a field so callers do not parse the message. */
 export type ProviderHttpError = Error & { status: number };
 
+/** Maps an HTTP status from a provider to a message the user can act on (Arabic first). */
 export function providerHttpError(providerName: string, status: number): ProviderHttpError {
   const build = (message: string): ProviderHttpError => Object.assign(new Error(message), { status });
   if (status === 401 || status === 403) {
