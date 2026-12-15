@@ -1,9 +1,7 @@
-import { debugIgnored } from '../debug';
-import { GEMINI_MODEL_CANDIDATES } from './geminiModelList';
-
-export { GEMINI_MODEL_CANDIDATES } from './geminiModelList';
 // Calls the Gemini API straight from the browser with the user's own key.
 // The key goes from this browser to Google only; it never passes through this app's server.
+import { debugIgnored } from '../debug';
+import { GEMINI_MODEL_CANDIDATES } from './geminiModelList';
 import type { ProviderTestResult } from './translator';
 import { sourceLangName } from '../../shared/sourceLang';
 import { SHORT_INSTRUCTION, SYSTEM_INSTRUCTION, fetchWithTimeout } from '../../shared/translateCore';
@@ -30,6 +28,8 @@ const API_ROOT = 'https://generativelanguage.googleapis.com/v1beta';
 // them are moved by migrateRetiredGeminiModels. gemini-2.5-flash-lite is not retired.
 // High-demand spikes make a healthy model answer in 20s+ sometimes; the per-attempt timeout must
 // outlast that or every candidate times out one after another and verification always fails.
+export { GEMINI_MODEL_CANDIDATES } from './geminiModelList';
+
 const GEMINI_TIMEOUT_MS = 30000;
 // Candidates run hedged, not sequentially: the first model starts alone, and every HEDGE_DELAY_MS
 // another candidate joins in parallel. A hanging or overloaded model no longer serializes the wait
